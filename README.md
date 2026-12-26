@@ -3,6 +3,9 @@
 Sprachgesteuerter KI-Desktop auf Raspberry Pi 5: lokale STT/TTS (Whisper.cpp + Piper),
 OpenRouter GLM 5.3 Flash als Cloud-Gehirn (Pro-Modus).
 
+> Modelle, Datenbanken, `venv` und Rohdaten liegen als Release-Assets bereit –
+> siehe [`ASSETS.md`](ASSETS.md) bzw. das [Release `assets-v1`](https://github.com/FouaadAI/LiveFlow-Board/releases/tag/assets-v1).
+
 ## Schnellstart (Entwickler)
 
 ```bash
