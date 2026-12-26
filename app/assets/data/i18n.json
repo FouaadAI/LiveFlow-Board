@@ -2248,6 +2248,31 @@
       "en-GB": "GitHub token (optional, private release)",
       "de": "GitHub-Token (optional, privates Release)"
     },
+    "settings.quran_audio": {
+      "en": "Quran audio",
+      "en-GB": "Quran audio",
+      "de": "Koran-Audio"
+    },
+    "settings.quran_audio_base_url": {
+      "en": "Audio mirror base URL(s), comma separated",
+      "en-GB": "Audio mirror base URL(s), comma separated",
+      "de": "Audio-Mirror-Basis-URL(s), kommagetrennt"
+    },
+    "settings.quran_audio_hash_url": {
+      "en": "SHA-256 hash manifest URL",
+      "en-GB": "SHA-256 hash manifest URL",
+      "de": "SHA-256-Hash-Manifest-URL"
+    },
+    "settings.quran_audio_hint": {
+      "en": "No Quran audio is hosted in assets-v1. Configure one or more HTTPS mirrors serving quran/audio/<reciter>/<surah>/ayat<n>.mp3 plus a hash manifest (rel_path -> sha256, size_bytes) to enable verified downloads.",
+      "en-GB": "No Quran audio is hosted in assets-v1. Configure one or more HTTPS mirrors serving quran/audio/<reciter>/<surah>/ayat<n>.mp3 plus a hash manifest (rel_path -> sha256, size_bytes) to enable verified downloads.",
+      "de": "In assets-v1 ist kein Koran-Audio enthalten. Konfiguriere HTTPS-Mirror für quran/audio/<reciter>/<surah>/ayat<n>.mp3 und ein Hash-Manifest (rel_path -> sha256, size_bytes), um verifizierte Downloads zu ermöglichen."
+    },
+    "settings.token_stored_secure": {
+      "en": "Token is stored in the Android Keystore-protected secure store, not in SQLite.",
+      "en-GB": "Token is stored in the Android Keystore-protected secure store, not in SQLite.",
+      "de": "Der Token liegt im Android-Keystore-geschützten Speicher, nicht in SQLite."
+    },
     "settings.save": {
       "en": "Save",
       "en-GB": "Save",
@@ -2527,6 +2552,131 @@
       "en": "{count} ayahs",
       "en-GB": "{count} ayahs",
       "de": "{count} Verse"
+    },
+    "mushaf.audio_pack": {
+      "en": "Quran audio (Alafasy)",
+      "en-GB": "Quran audio (Alafasy)",
+      "de": "Koran-Audio (Alafasy)"
+    },
+    "mushaf.audio_pack_desc": {
+      "en": "Per-ayah MP3 recitation. No audio files are bundled or hosted in assets-v1; files are downloaded from a configured mirror and verified against the SHA-256 hash manifest.",
+      "en-GB": "Per-ayah MP3 recitation. No audio files are bundled or hosted in assets-v1; files are downloaded from a configured mirror and verified against the SHA-256 hash manifest.",
+      "de": "MP3-Rezitation pro Vers. In assets-v1 sind keine Audiodateien enthalten; Dateien werden von einem konfigurierten Mirror geladen und gegen das SHA-256-Hash-Manifest geprüft."
+    },
+    "mushaf.audio_missing": {
+      "en": "Audio for this ayah is not downloaded yet.",
+      "en-GB": "Audio for this ayah is not downloaded yet.",
+      "de": "Audio für diesen Vers ist noch nicht heruntergeladen."
+    },
+    "mushaf.audio_source_missing": {
+      "en": "No audio mirror configured. Set a base URL in Settings > Quran audio.",
+      "en-GB": "No audio mirror configured. Set a base URL in Settings > Quran audio.",
+      "de": "Kein Audio-Mirror konfiguriert. Setze eine Basis-URL unter Einstellungen > Koran-Audio."
+    },
+    "mushaf.audio_hash_missing": {
+      "en": "No SHA-256 hash manifest available; download refused for safety.",
+      "en-GB": "No SHA-256 hash manifest available; download refused for safety.",
+      "de": "Kein SHA-256-Hash-Manifest vorhanden; Download aus Sicherheitsgründen abgelehnt."
+    },
+    "mushaf.audio_installed": {
+      "en": "Audio installed",
+      "en-GB": "Audio installed",
+      "de": "Audio installiert"
+    },
+    "mushaf.audio_download": {
+      "en": "Download audio",
+      "en-GB": "Download audio",
+      "de": "Audio herunterladen"
+    },
+    "mushaf.audio_download_surah": {
+      "en": "Download surah audio",
+      "en-GB": "Download surah audio",
+      "de": "Sure-Audio herunterladen"
+    },
+    "mushaf.audio_downloading": {
+      "en": "Downloading audio ... {percent}%",
+      "en-GB": "Downloading audio ... {percent}%",
+      "de": "Lade Audio herunter ... {percent}%"
+    },
+    "mushaf.audio_download_done": {
+      "en": "Audio downloaded and verified.",
+      "en-GB": "Audio downloaded and verified.",
+      "de": "Audio heruntergeladen und verifiziert."
+    },
+    "mushaf.audio_download_failed": {
+      "en": "Audio download failed: {error}",
+      "en-GB": "Audio download failed: {error}",
+      "de": "Audio-Download fehlgeschlagen: {error}"
+    },
+    "mushaf.audio_hash_mismatch": {
+      "en": "SHA-256 mismatch for audio file {file}.",
+      "en-GB": "SHA-256 mismatch for audio file {file}.",
+      "de": "SHA-256 stimmt nicht für Audiodatei {file}."
+    },
+    "mushaf.audio_playback_unavailable": {
+      "en": "Audio playback is not available on this device.",
+      "en-GB": "Audio playback is not available on this device.",
+      "de": "Audio-Wiedergabe ist auf diesem Gerät nicht verfügbar."
+    },
+    "mushaf.audio_ready_count": {
+      "en": "{installed} of {total} ayahs downloaded",
+      "en-GB": "{installed} of {total} ayahs downloaded",
+      "de": "{installed} von {total} Versen heruntergeladen"
+    },
+    "mushaf.audio_no_segments": {
+      "en": "No audio segments for this surah and reciter.",
+      "en-GB": "No audio segments for this surah and reciter.",
+      "de": "Keine Audiosegmente für diese Sure und diesen Rezitator."
+    },
+    "mushaf.pause": {
+      "en": "Pause",
+      "en-GB": "Pause",
+      "de": "Pausieren"
+    },
+    "mushaf.resume": {
+      "en": "Resume",
+      "en-GB": "Resume",
+      "de": "Fortsetzen"
+    },
+    "mushaf.prev": {
+      "en": "Previous ayah",
+      "en-GB": "Previous ayah",
+      "de": "Vorheriger Vers"
+    },
+    "mushaf.next": {
+      "en": "Next ayah",
+      "en-GB": "Next ayah",
+      "de": "Nächster Vers"
+    },
+    "mushaf.repeat": {
+      "en": "Repeat",
+      "en-GB": "Repeat",
+      "de": "Wiederholen"
+    },
+    "mushaf.repeat_off": {
+      "en": "Off",
+      "en-GB": "Off",
+      "de": "Aus"
+    },
+    "mushaf.repeat_one": {
+      "en": "Repeat ayah",
+      "en-GB": "Repeat ayah",
+      "de": "Vers wiederholen"
+    },
+    "mushaf.repeat_all": {
+      "en": "Repeat surah",
+      "en-GB": "Repeat surah",
+      "de": "Sure wiederholen"
+    },
+    "mushaf.tts_fallback": {
+      "en": "Read with TTS",
+      "en-GB": "Read with TTS",
+      "de": "Mit TTS vorlesen"
+    },
+    "mushaf.audio_configure_hint": {
+      "en": "Configure the mirror and hash manifest in Settings > Quran audio.",
+      "en-GB": "Configure the mirror and hash manifest in Settings > Quran audio.",
+      "de": "Konfiguriere Mirror und Hash-Manifest unter Einstellungen > Koran-Audio."
     },
     "kids.title": {
       "en": "Kids world",

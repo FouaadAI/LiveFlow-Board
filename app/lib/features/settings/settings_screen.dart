@@ -14,6 +14,8 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final TextEditingController _manifestController = TextEditingController();
   final TextEditingController _tokenController = TextEditingController();
+  final TextEditingController _audioBaseController = TextEditingController();
+  final TextEditingController _audioHashController = TextEditingController();
   bool _initialized = false;
 
   @override
@@ -24,12 +26,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final settings = AppScope.of(context).settings;
     _manifestController.text = settings.manifestUrl;
     _tokenController.text = settings.githubToken;
+    _audioBaseController.text = settings.quranAudioBaseUrl;
+    _audioHashController.text = settings.quranAudioHashManifestUrl;
   }
 
   @override
   void dispose() {
     _manifestController.dispose();
     _tokenController.dispose();
+    _audioBaseController.dispose();
+    _audioHashController.dispose();
     super.dispose();
   }
 
@@ -79,7 +85,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await services.settingsController.update(
       services.settings.copyWith(
         manifestUrl: _manifestController.text.trim(),
-        githubToken: _tokenController.text.trim(),
+      ),
+    );
+    await services.setGithubToken(_tokenController.text.trim());
+    if (!mounted) return;
+    showAppSnack(context, t('settings.saved'));
+  }
+
+  Future<void> _saveAudio() async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    await services.settingsController.update(
+      services.settings.copyWith(
+        quranAudioBaseUrl: _audioBaseController.text.trim(),
+        quranAudioHashManifestUrl: _audioHashController.text.trim(),
       ),
     );
     if (!mounted) return;
@@ -209,9 +228,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 decoration: InputDecoration(labelText: t('settings.github_token')),
                 obscureText: true,
               ),
+              const SizedBox(height: 8),
+              Text(
+                services.tokenStoredSecurely
+                    ? t('settings.token_stored_secure')
+                    : t('settings.offline_note'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: _saveNetwork,
+                icon: const Icon(Icons.save_outlined),
+                label: Text(t('settings.save')),
+              ),
+            ],
+          ),
+        ),
+        SectionCard(
+          title: t('settings.quran_audio'),
+          icon: Icons.headphones_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _audioBaseController,
+                decoration: InputDecoration(
+                  labelText: t('settings.quran_audio_base_url'),
+                ),
+                keyboardType: TextInputType.url,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _audioHashController,
+                decoration: InputDecoration(
+                  labelText: t('settings.quran_audio_hash_url'),
+                ),
+                keyboardType: TextInputType.url,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t('settings.quran_audio_hint'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _saveAudio,
                 icon: const Icon(Icons.save_outlined),
                 label: Text(t('settings.save')),
               ),
@@ -241,10 +302,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   OutlinedButton.icon(
                     onPressed: () async {
                       await services.settingsController.reset();
+                      await services.setGithubToken('');
                       await services.syncVoiceSettings();
                       if (!context.mounted) return;
                       _manifestController.text = services.settings.manifestUrl;
                       _tokenController.text = services.settings.githubToken;
+                      _audioBaseController.text =
+                          services.settings.quranAudioBaseUrl;
+                      _audioHashController.text =
+                          services.settings.quranAudioHashManifestUrl;
                       showAppSnack(context, t('settings.saved'));
                     },
                     icon: const Icon(Icons.restart_alt),

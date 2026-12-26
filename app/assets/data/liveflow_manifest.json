@@ -54,7 +54,7 @@
               "archive_path": "storage/kids_learn.db",
               "target_path": "databases/kids_learn.db",
               "size_bytes": 344064,
-              "sha256": "f0ff55a41ae8d95da8eeb829b3d6643786dd4edf53453085ae4ba9e7617e3326"
+              "sha256": "9fa8ca5403a10ba48d3aa088730be942a286e82433269a10a8b1a78521623f3d"
             }
           ]
         }
@@ -649,6 +649,33 @@
         }
       ],
       "files": []
+    },
+    {
+      "id": "quran.audio.alafasy",
+      "type": "audio",
+      "channel": "packs",
+      "version": "1.0.0",
+      "title": "Quran audio (Alafasy)",
+      "description": "Per-ayah MP3 recitation for ar.alafasy. No audio files exist in assets-v1 and no default mirror URL is defined; configure a mirror and the SHA-256 hash manifest in Settings > Quran audio. Download size is computed from the hash manifest at download time (size_bytes=0 means unknown).",
+      "size_bytes": 0,
+      "min_free_storage_mb": 0,
+      "min_free_ram_mb": 0,
+      "changelog": "Initial audio pack descriptor. Segments come from sacred_islam.db (quran_audio_segments, 6236 ayahs for ar.alafasy).",
+      "bundled": false,
+      "requires": [
+        "db.content"
+      ],
+      "archives": [],
+      "files": [],
+      "audio": {
+        "reciter_id": "ar.alafasy",
+        "segment_count": 6236,
+        "path_prefix": "quran/audio/ar.alafasy/",
+        "hash_manifest": "quran/afasy_manifest.json",
+        "url_template": "{base_url}/{file_rel_path}",
+        "default_mirrors": [],
+        "source_configured": false
+      }
     },
     {
       "id": "pack.core",

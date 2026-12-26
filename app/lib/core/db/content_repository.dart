@@ -128,6 +128,7 @@ class AdhkarItem {
     this.referenceSource,
     this.repeatCount = 1,
     this.categorySlug,
+    this.audioRelPath,
   });
 
   final int id;
@@ -137,6 +138,9 @@ class AdhkarItem {
   final String? referenceSource;
   final int repeatCount;
   final String? categorySlug;
+
+  /// Relative audio path or URL stored in `adhkar_items.audio_rel_path`.
+  final String? audioRelPath;
 
   factory AdhkarItem.fromRow(Map<String, Object?> row) {
     Map<String, dynamic> parsed = {};
@@ -155,8 +159,36 @@ class AdhkarItem {
       referenceSource: row['reference_source'] as String?,
       repeatCount: (row['repeat_count'] as num?)?.toInt() ?? 1,
       categorySlug: row['category_slug'] as String?,
+      audioRelPath: row['audio_rel_path'] as String?,
     );
   }
+}
+
+class Reciter {
+  const Reciter({
+    required this.reciterId,
+    required this.nameEn,
+    required this.nameAr,
+    this.style,
+    this.bitrateKbps,
+    this.isDownloaded = false,
+  });
+
+  final String reciterId;
+  final String nameEn;
+  final String nameAr;
+  final String? style;
+  final int? bitrateKbps;
+  final bool isDownloaded;
+
+  factory Reciter.fromRow(Map<String, Object?> row) => Reciter(
+        reciterId: (row['reciter_id'] as String?) ?? '',
+        nameEn: (row['name_en'] as String?) ?? '',
+        nameAr: (row['name_ar'] as String?) ?? '',
+        style: row['style'] as String?,
+        bitrateKbps: (row['bitrate_kbps'] as num?)?.toInt(),
+        isDownloaded: ((row['is_downloaded'] as num?)?.toInt() ?? 0) != 0,
+      );
 }
 
 class AudioSegment {
@@ -407,6 +439,24 @@ class ContentRepository {
     return rows.map(Ayah.fromRow).toList();
   }
 
+  /// Returns a single ayah by its `surah:ayah` key, or `null` when absent.
+  Future<Ayah?> getAyah(String ayahKey) async {
+    final db = _sacred;
+    if (db == null) return null;
+    try {
+      final rows = await db.query(
+        'quran_ayahs',
+        where: 'ayah_key = ?',
+        whereArgs: [ayahKey],
+        limit: 1,
+      );
+      if (rows.isEmpty) return null;
+      return Ayah.fromRow(rows.first);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<String?> getTranslation(String ayahKey, String langCode) async {
     final db = _sacred;
     if (db == null) return null;
@@ -443,16 +493,63 @@ class ContentRepository {
     }
   }
 
-  Future<List<AudioSegment>> getAudioSegments(String ayahKey) async {
+  Future<List<AudioSegment>> getAudioSegments(String ayahKey, {String? reciterId}) async {
     final db = _sacred;
     if (db == null) return const [];
     final rows = await db.query(
       'quran_audio_segments',
-      where: 'ayah_key = ?',
-      whereArgs: [ayahKey],
+      where: reciterId == null ? 'ayah_key = ?' : 'ayah_key = ? AND reciter_id = ?',
+      whereArgs: reciterId == null ? [ayahKey] : [ayahKey, reciterId],
       orderBy: 'reciter_id ASC',
     );
     return rows.map(AudioSegment.fromRow).toList();
+  }
+
+  /// Returns all audio segments of [surahNumber] for [reciterId], ordered by
+  /// ayah number (not lexicographically, so 2:2 comes before 2:10).
+  Future<List<AudioSegment>> getAudioSegmentsForSurah(
+    int surahNumber, {
+    String reciterId = 'ar.alafasy',
+  }) async {
+    final db = _sacred;
+    if (db == null) return const [];
+    final rows = await db.rawQuery(
+      'SELECT reciter_id, ayah_key, file_rel_path, start_ms, end_ms '
+      'FROM quran_audio_segments '
+      'WHERE reciter_id = ? AND ayah_key LIKE ? '
+      'ORDER BY CAST(substr(ayah_key, instr(ayah_key, \':\') + 1) AS INTEGER) ASC',
+      [reciterId, '$surahNumber:%'],
+    );
+    return rows.map(AudioSegment.fromRow).toList();
+  }
+
+  /// Returns every audio segment of [reciterId] ordered by surah and ayah.
+  Future<List<AudioSegment>> getAllAudioSegments({
+    String reciterId = 'ar.alafasy',
+  }) async {
+    final db = _sacred;
+    if (db == null) return const [];
+    final rows = await db.rawQuery(
+      'SELECT reciter_id, ayah_key, file_rel_path, start_ms, end_ms '
+      'FROM quran_audio_segments WHERE reciter_id = ? '
+      'ORDER BY CAST(substr(ayah_key, 1, instr(ayah_key, \':\') - 1) AS INTEGER) ASC, '
+      'CAST(substr(ayah_key, instr(ayah_key, \':\') + 1) AS INTEGER) ASC',
+      [reciterId],
+    );
+    return rows.map(AudioSegment.fromRow).toList();
+  }
+
+  /// Lists reciters from the `reciters` table. Returns an empty list on older
+  /// content databases that do not ship the table.
+  Future<List<Reciter>> listReciters() async {
+    final db = _sacred;
+    if (db == null) return const [];
+    try {
+      final rows = await db.query('reciters', orderBy: 'reciter_id ASC');
+      return rows.map(Reciter.fromRow).toList();
+    } catch (_) {
+      return const [];
+    }
   }
 
   // --- kids ----------------------------------------------------------------

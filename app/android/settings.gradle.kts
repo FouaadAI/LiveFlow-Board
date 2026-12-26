@@ -24,3 +24,5 @@ plugins {
 }
 
 include(":app")
+include(":native_llama")
+include(":native_whisper")

@@ -1,0 +1,8 @@
+# Copy to android/key.properties (git-ignored) and fill in your production
+# keystore. Never commit the real key.properties or the .jks file.
+# Alternatively set the environment variables LIVEFLOW_KEYSTORE_FILE,
+# LIVEFLOW_KEYSTORE_PASSWORD, LIVEFLOW_KEY_ALIAS and LIVEFLOW_KEY_PASSWORD.
+storeFile=D:/secure/liveflow-release.jks
+storePassword=change-me
+keyAlias=liveflow
+keyPassword=change-me

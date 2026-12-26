@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
+import '../../core/audio/mushaf_audio_controller.dart';
 import '../../core/db/content_repository.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/services/app_services.dart';
 import '../common/widgets.dart';
 
 class MushafScreen extends StatefulWidget {
@@ -25,6 +29,9 @@ class _MushafScreenState extends State<MushafScreen> {
   bool _loading = true;
   bool _loadingMore = false;
   int? _speakingAyahId;
+  AppServices? _services;
+
+  MushafAudioController get _player => _services!.mushafPlayer;
 
   @override
   void initState() {
@@ -32,8 +39,18 @@ class _MushafScreenState extends State<MushafScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _init());
   }
 
+  @override
+  void dispose() {
+    final services = _services;
+    if (services != null) {
+      unawaited(services.mushafPlayer.stop());
+    }
+    super.dispose();
+  }
+
   Future<void> _init() async {
     final services = AppScope.of(context);
+    _services = services;
     final surahs = await services.content.listSurahs();
     if (!mounted) return;
     final initial = widget.initialSurah ?? (surahs.isNotEmpty ? surahs.first.number : null);
@@ -44,6 +61,7 @@ class _MushafScreenState extends State<MushafScreen> {
     });
     if (initial != null) {
       await _loadAyahs(initial);
+      await _player.loadSurah(initial, initialAyah: widget.initialAyah);
     }
   }
 
@@ -83,9 +101,16 @@ class _MushafScreenState extends State<MushafScreen> {
       _translations.clear();
     });
     await _loadAyahs(surah);
-    if (widget.initialAyah != null && mounted) {
-      // Highlight is implicit: the requested ayah is loaded in the first page
-      // for surahs up to 20 ayahs; larger requests load additional pages.
+    await _player.loadSurah(surah);
+  }
+
+  Future<void> _playAyah(Ayah ayah) async {
+    final player = _player;
+    final t = context.tr;
+    await player.selectAyah(ayah.ayahNumber);
+    final started = await player.play();
+    if (!started && mounted && player.statusKey != null) {
+      showAppSnack(context, t(player.statusKey!, args: player.statusArgs));
     }
   }
 
@@ -131,70 +156,306 @@ class _MushafScreenState extends State<MushafScreen> {
         enabled: services.settings.readingRuler,
         child: _loading
             ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                children: [
-                  SectionCard(
-                    title: t('mushaf.surahs'),
-                    icon: Icons.menu_book_outlined,
-                    child: DropdownButtonFormField<int>(
-                      initialValue: _selectedSurah,
-                      isExpanded: true,
-                      decoration: InputDecoration(labelText: t('mushaf.surahs')),
-                      items: [
-                        for (final surah in _surahs)
-                          DropdownMenuItem(
-                            value: surah.number,
-                            child: Text(
-                              '${surah.number}. ${surah.nameSimple} — ${surah.nameAr}',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) _selectSurah(value);
-                      },
-                    ),
-                  ),
-                  if (selectedSurah != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4, bottom: 4),
-                      child: Text(
-                        '${selectedSurah.nameSimple} · ${selectedSurah.nameAr} · '
-                        '${t('mushaf.ayahs', args: {'count': '${selectedSurah.ayahCount}'})}',
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ),
-                  if (_loadingMore && _ayahs.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  for (final ayah in _ayahs)
-                    _AyahCard(
-                      ayah: ayah,
-                      translation: _translations[ayah.ayahKey],
-                      isSpeaking: _speakingAyahId == ayah.id,
-                      onSpeak: () => _speak(ayah),
-                    ),
-                  if (_ayahs.isNotEmpty &&
-                      (selectedSurah == null || _ayahs.length < selectedSurah.ayahCount))
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: OutlinedButton.icon(
-                        onPressed: _loadingMore || _selectedSurah == null
-                            ? null
-                            : () => _loadAyahs(_selectedSurah!, append: true),
-                        icon: const Icon(Icons.expand_more),
-                        label: Text(
-                          _loadingMore ? t('common.loading') : t('common.next_page'),
+            : ListenableBuilder(
+                listenable: _player,
+                builder: (context, _) {
+                  final player = _player;
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                    children: [
+                      SectionCard(
+                        title: t('mushaf.surahs'),
+                        icon: Icons.menu_book_outlined,
+                        child: DropdownButtonFormField<int>(
+                          initialValue: _selectedSurah,
+                          isExpanded: true,
+                          decoration: InputDecoration(labelText: t('mushaf.surahs')),
+                          items: [
+                            for (final surah in _surahs)
+                              DropdownMenuItem(
+                                value: surah.number,
+                                child: Text(
+                                  '${surah.number}. ${surah.nameSimple} — ${surah.nameAr}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) _selectSurah(value);
+                          },
                         ),
                       ),
-                    ),
-                ],
+                      const SizedBox(height: 8),
+                      _MushafAudioPlayerCard(
+                        player: player,
+                        services: services,
+                        onDownloadAyah: () async {
+                          if (await player.downloadCurrentAyah()) {
+                            await _playAyahByKey(player.currentAyahKey);
+                          }
+                        },
+                        onDownloadSurah: () async {
+                          final ok = await player.downloadCurrentSurah();
+                          if (ok && context.mounted) {
+                            showAppSnack(context, t('mushaf.audio_download_done'));
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      if (selectedSurah != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 4),
+                          child: Text(
+                            '${selectedSurah.nameSimple} · ${selectedSurah.nameAr} · '
+                            '${t('mushaf.ayahs', args: {'count': '${selectedSurah.ayahCount}'})}',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                      if (_loadingMore && _ayahs.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: CircularProgressIndicator()),
+                        ),
+                      for (final ayah in _ayahs)
+                        _AyahCard(
+                          ayah: ayah,
+                          translation: _translations[ayah.ayahKey],
+                          isSpeaking: _speakingAyahId == ayah.id,
+                          isPlaying:
+                              player.isPlaying &&
+                              player.currentAyahKey == ayah.ayahKey,
+                          onSpeak: () => _speak(ayah),
+                          onPlayAudio: () => _playAyah(ayah),
+                        ),
+                      if (_ayahs.isNotEmpty &&
+                          (selectedSurah == null || _ayahs.length < selectedSurah.ayahCount))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: OutlinedButton.icon(
+                            onPressed: _loadingMore || _selectedSurah == null
+                                ? null
+                                : () => _loadAyahs(_selectedSurah!, append: true),
+                            icon: const Icon(Icons.expand_more),
+                            label: Text(
+                              _loadingMore ? t('common.loading') : t('common.next_page'),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
       ),
     );
+  }
+
+  Future<void> _playAyahByKey(String? ayahKey) async {
+    if (ayahKey == null) return;
+    final ayahNumber = int.tryParse(ayahKey.split(':').last);
+    if (ayahNumber == null) return;
+    await _player.selectAyah(ayahNumber);
+    await _player.play();
+  }
+}
+
+class _MushafAudioPlayerCard extends StatelessWidget {
+  const _MushafAudioPlayerCard({
+    required this.player,
+    required this.services,
+    required this.onDownloadAyah,
+    required this.onDownloadSurah,
+  });
+
+  final MushafAudioController player;
+  final AppServices services;
+  final Future<void> Function() onDownloadAyah;
+  final Future<void> Function() onDownloadSurah;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tr;
+    final theme = Theme.of(context);
+    final status = player.surahStatus;
+    final hashKnown = status?.hashManifestAvailable ?? false;
+    final sourceConfigured = status?.sourceConfigured ?? false;
+    final statusKey = player.statusKey;
+    final statusText = statusKey == null ? null : t(statusKey, args: player.statusArgs);
+    final canDownload = player.hasSegments && sourceConfigured && hashKnown;
+
+    String repeatLabel() => switch (player.repeatMode) {
+          MushafRepeatMode.off => t('mushaf.repeat_off'),
+          MushafRepeatMode.one => t('mushaf.repeat_one'),
+          MushafRepeatMode.all => t('mushaf.repeat_all'),
+        };
+
+    return SectionCard(
+      title: t('mushaf.audio_pack'),
+      icon: Icons.headphones_outlined,
+      trailing: Text(
+        player.reciterId,
+        style: theme.textTheme.labelSmall,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('mushaf.reciter'),
+            style: theme.textTheme.labelMedium,
+          ),
+          if (status != null)
+            Text(
+              '${t('mushaf.audio_ready_count', args: {
+                    'installed': '${status.installed}',
+                    'total': '${status.total}',
+                  })} · '
+              '${formatBytes(status.bytesInstalled)} / ${formatBytes(status.bytesTotal)}',
+              style: theme.textTheme.bodySmall,
+            ),
+          if (player.currentAyahKey != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              '${t('mushaf.ayah')} ${player.currentAyahKey}'
+              '${player.durationMs > 0 ? ' · ${_formatDuration(player.positionMs)} / ${_formatDuration(player.durationMs)}' : ''}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Slider(
+              value: player.progress.clamp(0.0, 1.0),
+              onChanged: player.durationMs > 0
+                  ? (value) {
+                      player.seek((value * player.durationMs).round());
+                    }
+                  : null,
+            ),
+          ),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              IconButton(
+                tooltip: t('mushaf.prev'),
+                onPressed: player.hasSegments ? player.previous : null,
+                icon: const Icon(Icons.skip_previous),
+              ),
+              IconButton.filled(
+                tooltip: player.state == MushafAudioState.playing
+                    ? t('mushaf.pause')
+                    : t('mushaf.play'),
+                onPressed: player.hasSegments ? player.toggle : null,
+                icon: Icon(
+                  player.state == MushafAudioState.playing
+                      ? Icons.pause
+                      : Icons.play_arrow,
+                ),
+              ),
+              IconButton(
+                tooltip: t('mushaf.next'),
+                onPressed: player.hasSegments ? player.next : null,
+                icon: const Icon(Icons.skip_next),
+              ),
+              TextButton.icon(
+                onPressed: player.cycleRepeat,
+                icon: Icon(
+                  player.repeatMode == MushafRepeatMode.off
+                      ? Icons.repeat
+                      : Icons.repeat_on,
+                ),
+                label: Text(repeatLabel()),
+              ),
+              IconButton(
+                tooltip: t('mushaf.tts_fallback'),
+                onPressed: () => player.speakWithTts(lang: 'ar'),
+                icon: const Icon(Icons.record_voice_over_outlined),
+              ),
+            ],
+          ),
+          if (player.state == MushafAudioState.downloading) ...[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: player.downloadFraction.clamp(0.0, 1.0)),
+          ],
+          if (statusText != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  player.state == MushafAudioState.error
+                      ? Icons.error_outline
+                      : Icons.info_outline,
+                  size: 18,
+                  color: player.state == MushafAudioState.error
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    statusText,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (player.hasSegments) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: player.state == MushafAudioState.downloading
+                      ? null
+                      : onDownloadAyah,
+                  icon: const Icon(Icons.download_outlined),
+                  label: Text(t('mushaf.audio_download')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: player.state == MushafAudioState.downloading
+                      ? null
+                      : onDownloadSurah,
+                  icon: const Icon(Icons.download_for_offline_outlined),
+                  label: Text(t('mushaf.audio_download_surah')),
+                ),
+              ],
+            ),
+            if (!canDownload)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  !sourceConfigured
+                      ? '${t('mushaf.audio_source_missing')} ${t('mushaf.audio_configure_hint')}'
+                      : t('mushaf.audio_hash_missing'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ),
+          ],
+          const SizedBox(height: 4),
+          Text(
+            t('mushaf.audio_pack_desc'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _formatDuration(int ms) {
+    final totalSeconds = (ms / 1000).floor();
+    final minutes = (totalSeconds ~/ 60).toString().padLeft(2, '0');
+    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
   }
 }
 
@@ -203,13 +464,17 @@ class _AyahCard extends StatelessWidget {
     required this.ayah,
     required this.translation,
     required this.isSpeaking,
+    required this.isPlaying,
     required this.onSpeak,
+    required this.onPlayAudio,
   });
 
   final Ayah ayah;
   final String? translation;
   final bool isSpeaking;
+  final bool isPlaying;
   final VoidCallback onSpeak;
+  final VoidCallback onPlayAudio;
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +501,16 @@ class _AyahCard extends StatelessWidget {
                   style: theme.textTheme.labelSmall,
                 ),
               IconButton(
-                tooltip: isSpeaking ? t('mushaf.stop') : t('mushaf.play'),
+                tooltip: isPlaying ? t('mushaf.pause') : t('mushaf.play'),
+                icon: Icon(
+                  isPlaying
+                      ? Icons.graphic_eq
+                      : Icons.headphones_outlined,
+                ),
+                onPressed: onPlayAudio,
+              ),
+              IconButton(
+                tooltip: isSpeaking ? t('mushaf.stop') : t('mushaf.tts_fallback'),
                 icon: Icon(isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined),
                 onPressed: onSpeak,
               ),

@@ -13,7 +13,7 @@ final RegExp _sha256Pattern = RegExp(r'^[a-f0-9]{64}$');
 final RegExp _packIdPattern = RegExp(r'^[a-z0-9][a-z0-9._-]{2,63}$');
 
 const Set<String> packChannels = {'manifest', 'models', 'databases', 'packs'};
-const Set<String> packTypes = {'database', 'model', 'voice', 'pack', 'schema', 'runtime'};
+const Set<String> packTypes = {'database', 'model', 'voice', 'pack', 'schema', 'runtime', 'audio'};
 const Set<String> archiveFormats = {'tar', 'tar.gz', 'tgz', 'zip'};
 
 class ArchivePart {
@@ -170,6 +170,54 @@ class DirectFile {
       };
 }
 
+/// Optional metadata for `type: audio` packs (for example Quran recitation).
+///
+/// The static manifest only carries the descriptor; individual audio files are
+/// resolved from `sacred_islam.db` segments and verified against a separate
+/// SHA-256 hash manifest (`reciter_id -> {rel_path: {sha256, size_bytes}}`).
+class AudioPackSpec {
+  const AudioPackSpec({
+    required this.reciterId,
+    this.segmentCount = 0,
+    this.pathPrefix = '',
+    this.hashManifest = '',
+    this.urlTemplate = '{base_url}/{file_rel_path}',
+    this.defaultMirrors = const [],
+    this.sourceConfigured = false,
+  });
+
+  final String reciterId;
+  final int segmentCount;
+  final String pathPrefix;
+  final String hashManifest;
+  final String urlTemplate;
+  final List<String> defaultMirrors;
+  final bool sourceConfigured;
+
+  factory AudioPackSpec.fromJson(Map<String, dynamic> json) => AudioPackSpec(
+        reciterId: (json['reciter_id'] as String?) ?? 'ar.alafasy',
+        segmentCount: (json['segment_count'] as num?)?.toInt() ?? 0,
+        pathPrefix: (json['path_prefix'] as String?) ?? '',
+        hashManifest: (json['hash_manifest'] as String?) ?? '',
+        urlTemplate: (json['url_template'] as String?) ?? '{base_url}/{file_rel_path}',
+        defaultMirrors: (json['default_mirrors'] as List<dynamic>? ?? const [])
+            .map((e) => e.toString())
+            .where((e) => e.isNotEmpty)
+            .toList(),
+        sourceConfigured: json['source_configured'] == true,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'reciter_id': reciterId,
+        'segment_count': segmentCount,
+        'path_prefix': pathPrefix,
+        'hash_manifest': hashManifest,
+        'url_template': urlTemplate,
+        'default_mirrors': defaultMirrors,
+        'source_configured': sourceConfigured,
+      };
+}
+
 class Pack {
   const Pack({
     required this.id,
@@ -186,6 +234,7 @@ class Pack {
     required this.requires,
     required this.archives,
     required this.files,
+    this.audio,
   });
 
   final String id;
@@ -202,8 +251,10 @@ class Pack {
   final List<String> requires;
   final List<PackArchive> archives;
   final List<DirectFile> files;
+  final AudioPackSpec? audio;
 
-  bool get hasDownloadPayload => archives.isNotEmpty || files.isNotEmpty;
+  bool get hasDownloadPayload =>
+      archives.isNotEmpty || files.isNotEmpty || (audio != null && audio!.reciterId.isNotEmpty);
 
   factory Pack.fromJson(Map<String, dynamic> json) {
     final id = _requireString(json, 'id');
@@ -239,6 +290,9 @@ class Pack {
       files: (json['files'] as List<dynamic>? ?? const [])
           .map((e) => DirectFile.fromJson(e as Map<String, dynamic>))
           .toList(),
+      audio: json['audio'] is Map<String, dynamic>
+          ? AudioPackSpec.fromJson(json['audio'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -257,6 +311,7 @@ class Pack {
         'requires': requires,
         'archives': archives.map((e) => e.toJson()).toList(),
         'files': files.map((e) => e.toJson()).toList(),
+        if (audio != null) 'audio': audio!.toJson(),
       };
 }
 

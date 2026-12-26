@@ -16,6 +16,8 @@ class AppSettings {
     this.manifestUrl =
         'https://raw.githubusercontent.com/FouaadAI/LiveFlow-Board/main/app/assets/data/liveflow_manifest.json',
     this.githubToken = '',
+    this.quranAudioBaseUrl = '',
+    this.quranAudioHashManifestUrl = '',
     this.lastUpdateCheck,
     this.lastManifestEtag,
   });
@@ -30,7 +32,18 @@ class AppSettings {
   final String? activeModelId;
   final bool cloudFallbackOptIn;
   final String manifestUrl;
+
+  /// Held in memory only (loaded from [TokenStore]); never persisted to
+  /// SQLite by [toMap].
   final String githubToken;
+
+  /// Comma/newline separated base URLs serving `quran/audio/...` files. Empty
+  /// by default because assets-v1 ships no audio mirror.
+  final String quranAudioBaseUrl;
+
+  /// Optional URL of the SHA-256 hash manifest (`quran/afasy_manifest.json`).
+  final String quranAudioHashManifestUrl;
+
   final String? lastUpdateCheck;
   final String? lastManifestEtag;
 
@@ -55,6 +68,8 @@ class AppSettings {
     bool? cloudFallbackOptIn,
     String? manifestUrl,
     String? githubToken,
+    String? quranAudioBaseUrl,
+    String? quranAudioHashManifestUrl,
     Object? lastUpdateCheck = _unset,
     Object? lastManifestEtag = _unset,
   }) {
@@ -72,6 +87,9 @@ class AppSettings {
       cloudFallbackOptIn: cloudFallbackOptIn ?? this.cloudFallbackOptIn,
       manifestUrl: manifestUrl ?? this.manifestUrl,
       githubToken: githubToken ?? this.githubToken,
+      quranAudioBaseUrl: quranAudioBaseUrl ?? this.quranAudioBaseUrl,
+      quranAudioHashManifestUrl:
+          quranAudioHashManifestUrl ?? this.quranAudioHashManifestUrl,
       lastUpdateCheck: identical(lastUpdateCheck, _unset)
           ? this.lastUpdateCheck
           : lastUpdateCheck as String?,
@@ -92,7 +110,11 @@ class AppSettings {
         'active_model_id': ?activeModelId,
         'cloud_fallback_opt_in': cloudFallbackOptIn.toString(),
         'manifest_url': manifestUrl,
-        'github_token': githubToken,
+        // The GitHub token is intentionally NOT persisted here; it lives in
+        // the platform secure store (Android Keystore). `fromMap` still reads
+        // a legacy `github_token` row once so bootstrap can migrate it.
+        'quran_audio_base_url': quranAudioBaseUrl,
+        'quran_audio_hash_manifest_url': quranAudioHashManifestUrl,
         'last_update_check': ?lastUpdateCheck,
         'last_manifest_etag': ?lastManifestEtag,
       };
@@ -120,6 +142,8 @@ class AppSettings {
       cloudFallbackOptIn: flag('cloud_fallback_opt_in', false),
       manifestUrl: map['manifest_url'] ?? const AppSettings().manifestUrl,
       githubToken: map['github_token'] ?? '',
+      quranAudioBaseUrl: map['quran_audio_base_url'] ?? '',
+      quranAudioHashManifestUrl: map['quran_audio_hash_manifest_url'] ?? '',
       lastUpdateCheck: map['last_update_check'],
       lastManifestEtag: map['last_manifest_etag'],
     );

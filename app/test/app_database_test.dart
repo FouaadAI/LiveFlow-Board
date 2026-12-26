@@ -177,8 +177,12 @@ void main() {
     expect(s.cloudFallbackOptIn, isTrue);
     expect(s.activeModelId, 'gemma-4-e2b-q4_k_m');
     expect(s.onboardingDone, isTrue);
-    expect(s.githubToken, 'tok');
+    // The GitHub token must never be persisted to SQLite; it lives in the
+    // platform secure store (AppServices owns the migration).
+    expect(s.githubToken, isEmpty);
+    expect((await db.loadSettings()).containsKey('github_token'), isFalse);
     expect(s.lastManifestEtag, 'W/"v1"');
+    expect(s.quranAudioBaseUrl, isEmpty);
 
     // copyWith can explicitly clear nullable fields.
     final cleared = s.copyWith(activeModelId: null, lastUpdateCheck: null);
@@ -186,7 +190,7 @@ void main() {
     final third = SettingsController(DbSettingsStore(db));
     await third.load();
     expect(third.value.activeModelId, isNull);
-    expect(third.value.githubToken, 'tok');
+    expect(third.value.githubToken, isEmpty);
 
     await reloaded.reset();
     final afterReset = SettingsController(DbSettingsStore(db));

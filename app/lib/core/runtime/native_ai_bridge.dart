@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import 'llm_prompt_policy.dart';
 import 'resource_arbiter.dart';
 
 class NativeAiUnavailable implements Exception {
@@ -14,9 +15,10 @@ class NativeAiUnavailable implements Exception {
 /// MethodChannel bridge to the native AI runtime
 /// (`com.fouaadai.liveflow/ai`).
 ///
-/// The Kotlin side currently returns `NATIVE_UNAVAILABLE` until the JNI
-/// wrapper (`libliveflow_ai.so` around llama.cpp / whisper.cpp / Piper) is
-/// bundled. The app never fakes a successful native call.
+/// The Kotlin side (`NativeAi.kt`) loads `libliveflow_ai.so` (JNI wrapper
+/// around llama.cpp and whisper.cpp; Piper is not bundled yet). When the
+/// library is missing or fails to load, the channel answers with the honest
+/// error code `NATIVE_UNAVAILABLE`; the app never fakes a native call.
 class NativeAiBridge {
   NativeAiBridge({MethodChannel? channel})
       : _channel = channel ?? const MethodChannel('com.fouaadai.liveflow/ai');
@@ -84,6 +86,7 @@ class NativeLlmResource implements LlmResource {
     required this.id,
     required this.modelPath,
     required this.ctx,
+    this.family = '',
     NativeAiBridge? bridge,
   }) : _bridge = bridge ?? NativeAiBridge();
 
@@ -91,6 +94,10 @@ class NativeLlmResource implements LlmResource {
   final String id;
   final String modelPath;
   final int ctx;
+
+  /// Model family from the registry (e.g. `Qwen`, `Gemma`). Controls the
+  /// `/no_think` prefix and output sanitising.
+  final String family;
   final NativeAiBridge _bridge;
   bool _loaded = false;
 
@@ -117,7 +124,11 @@ class NativeLlmResource implements LlmResource {
   }
 
   @override
-  Future<String> chat(String prompt) => _bridge.chat(prompt);
+  Future<String> chat(String prompt) async {
+    final prepared = prepareLlmPrompt(prompt: prompt, family: family);
+    final raw = await _bridge.chat(prepared);
+    return sanitizeLlmOutput(raw);
+  }
 }
 
 class NativeSttResource implements RuntimeResource {

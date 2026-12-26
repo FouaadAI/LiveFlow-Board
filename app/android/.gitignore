@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Vendored native sources (fetched by tools/flutter/fetch_native_sources.ps1)
+/third_party/

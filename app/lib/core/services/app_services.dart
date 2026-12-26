@@ -5,9 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart' as sqflite;
 
+import '../audio/audio_playback_backend.dart';
+import '../audio/mushaf_audio_controller.dart';
+import '../audio/quran_audio_service.dart';
 import '../db/app_database.dart';
 import '../db/content_repository.dart';
 import '../device/device_probe.dart';
+import '../download/background_downloads.dart';
 import '../download/download_manager.dart';
 import '../download/pack_installer.dart';
 import '../download/pack_manifest.dart';
@@ -21,6 +25,7 @@ import '../runtime/native_ai_bridge.dart';
 import '../runtime/resource_arbiter.dart';
 import '../runtime/voice_pipeline.dart';
 import '../settings/app_settings.dart';
+import '../settings/token_store.dart';
 import '../update/update_engine.dart';
 
 class StorageUsage {
@@ -84,6 +89,11 @@ class AppServices {
     required this.stt,
     required this.voicePipeline,
     required this.lifecycleCoordinator,
+    required this.tokenStore,
+    required this.backgroundDownloads,
+    required this.audioService,
+    required this.audioBackend,
+    required this.mushafPlayer,
     required PackManifest bundledManifest,
     PackManifest? remoteManifest,
     required this.sessionId,
@@ -112,6 +122,11 @@ class AppServices {
   final SttBackend stt;
   final VoicePipeline voicePipeline;
   final LifecycleCoordinator lifecycleCoordinator;
+  final TokenStore tokenStore;
+  final BackgroundDownloads backgroundDownloads;
+  final QuranAudioService audioService;
+  final AudioPlaybackBackend audioBackend;
+  final MushafAudioController mushafPlayer;
   final PackManifest _bundledManifest;
   PackManifest? _remoteManifest;
   final String sessionId;
@@ -131,6 +146,10 @@ class AppServices {
     AssetBundle? bundle,
     bool enableWal = true,
     bool restoreActiveModel = true,
+    TokenStore? tokenStore,
+    BackgroundDownloads? backgroundDownloads,
+    AudioPlaybackBackend? audioBackend,
+    bool positionPolling = true,
   }) async {
     Directory(dataRoot).createSync(recursive: true);
     final assets = bundle ?? rootBundle;
@@ -147,8 +166,10 @@ class AppServices {
       factory: dbFactory,
       enableWal: enableWal,
     );
+    final tokens = tokenStore ?? SecureTokenStore();
     final settingsController = SettingsController(DbSettingsStore(db));
     await settingsController.load();
+    await _migrateGithubToken(settingsController, tokens);
 
     final content = await ContentRepository.open(
       contentDir: p.join(dataRoot, 'databases'),
@@ -194,11 +215,30 @@ class AppServices {
       lang: settingsController.value.lang,
     );
 
+    final backgroundDownloadsBackend =
+        backgroundDownloads ?? PlatformBackgroundDownloads();
+    final quranAudio = QuranAudioService(
+      dataRoot: dataRoot,
+      contentProvider: () => services.content,
+      downloadManager: downloads,
+      settingsProvider: () => services.settings,
+      headersProvider: () => services.authHeaders(),
+    );
+    final playbackBackend = audioBackend ?? PlatformAudioPlaybackBackend();
+    final player = MushafAudioController(
+      contentProvider: () => services.content,
+      audioService: quranAudio,
+      backend: playbackBackend,
+      ttsFallback: (text, {lang}) => ttsBackend.speak(text, lang: lang),
+      positionPolling: positionPolling,
+    );
+
     final sessionId = 'session-${DateTime.now().toUtc().millisecondsSinceEpoch}';
     final coordinator = LifecycleCoordinator(
       db: db,
       lifecycle: lifecycle,
       sessionId: sessionId,
+      stopWorkers: [() => player.stop()],
     );
 
     services = AppServices._(
@@ -223,15 +263,63 @@ class AppServices {
       stt: sttBackend,
       voicePipeline: voicePipeline,
       lifecycleCoordinator: coordinator,
+      tokenStore: tokens,
+      backgroundDownloads: backgroundDownloadsBackend,
+      audioService: quranAudio,
+      audioBackend: playbackBackend,
+      mushafPlayer: player,
       bundledManifest: bundledManifest,
       remoteManifest: remoteManifest,
       sessionId: sessionId,
     );
+    services.lifecycleCoordinator.addStopWorker(() => ttsBackend.stop());
+    services.lifecycleCoordinator.addStopWorker(() => sttBackend.stop());
 
     if (restoreActiveModel) {
       await services._restoreActiveModel();
     }
     return services;
+  }
+
+  /// Moves a legacy plaintext `github_token` row out of SQLite into [tokens]
+  /// (Android Keystore) and loads the current token into memory.
+  static Future<void> _migrateGithubToken(
+    SettingsController controller,
+    TokenStore tokens,
+  ) async {
+    final legacy = controller.value.githubToken.trim();
+    String stored = '';
+    try {
+      stored = (await tokens.read()).trim();
+    } catch (_) {}
+    if (legacy.isEmpty && stored.isEmpty) return;
+    var token = stored;
+    if (legacy.isNotEmpty && stored.isEmpty) {
+      try {
+        await tokens.write(legacy);
+      } catch (_) {}
+      token = legacy;
+    }
+    // The token is not part of `AppSettings.toMap()`, so this update also
+    // removes the legacy `github_token` row from `app_settings`.
+    await controller.update(controller.value.copyWith(githubToken: token));
+  }
+
+  /// True when the token is protected by the platform secure store (Android
+  /// Keystore). False for in-memory fallbacks in tests/desktops.
+  bool get tokenStoredSecurely => tokenStore.isSecure;
+
+  /// Writes or clears the GitHub token in [tokenStore]; SQLite never sees it.
+  Future<void> setGithubToken(String token) async {
+    final trimmed = token.trim();
+    if (trimmed.isEmpty) {
+      await tokenStore.clear();
+    } else {
+      await tokenStore.write(trimmed);
+    }
+    await settingsController.update(
+      settingsController.value.copyWith(githubToken: trimmed),
+    );
   }
 
   Map<String, String> authHeaders() {
@@ -301,23 +389,80 @@ class AppServices {
     final installed = await installedVersions();
     final ids = installed.keys.toSet()
       ..addAll(manifest.packs.where((p) => p.bundled).map((p) => p.id));
-    final result = await installer.install(
-      pack,
-      control: control,
-      onProgress: onProgress,
-      installedPackIds: ids,
+    await backgroundDownloads.begin(
+      title: 'Downloading ${pack.title}',
+      text: '${pack.id} ${pack.version}',
     );
-    await db.upsertInstalledPack(
-      packId: pack.id,
-      version: pack.version,
-      channel: pack.channel,
-      sizeBytes: pack.sizeBytes,
-      manifestJson: jsonEncode(pack.toJson()),
-    );
-    if (pack.type == 'database') {
-      await refreshContent();
+    try {
+      final PackInstallResult result;
+      if (pack.audio != null) {
+        for (final required in pack.requires) {
+          if (!ids.contains(required)) {
+            throw PackInstallException('Pack ${pack.id} requires $required');
+          }
+        }
+        onProgress?.call(InstallProgress(
+          stage: InstallStage.checking,
+          packId: pack.id,
+        ));
+        final audioResult = await audioService.installPack(
+          pack,
+          control: control,
+          onProgress: (progress) {
+            backgroundDownloads.update(
+              text: '${pack.title}: ${progress.percent}%',
+              progressPercent: progress.percent,
+            );
+            onProgress?.call(InstallProgress(
+              stage: InstallStage.downloading,
+              packId: pack.id,
+              partName: progress.fileRelPath,
+              downloadedBytes: progress.downloadedBytes,
+              totalBytes: progress.totalBytes,
+            ));
+          },
+        );
+        result = PackInstallResult(
+          packId: pack.id,
+          version: pack.version,
+          targets: audioResult.targets,
+          totalBytes: audioResult.totalBytes,
+          downloadedBytes: audioResult.downloadedBytes,
+        );
+        onProgress?.call(InstallProgress(
+          stage: InstallStage.done,
+          packId: pack.id,
+          downloadedBytes: audioResult.downloadedBytes,
+          totalBytes: audioResult.totalBytes,
+        ));
+      } else {
+        result = await installer.install(
+          pack,
+          control: control,
+          onProgress: (progress) {
+            backgroundDownloads.update(
+              text: '${pack.title}: ${progress.stage.name}',
+              progressPercent: (progress.fraction * 100).floor(),
+            );
+            onProgress?.call(progress);
+          },
+          installedPackIds: ids,
+        );
+      }
+      await db.upsertInstalledPack(
+        packId: pack.id,
+        version: pack.version,
+        channel: pack.channel,
+        sizeBytes: pack.sizeBytes,
+        manifestJson: jsonEncode(pack.toJson()),
+      );
+      if (pack.type == 'database') {
+        await refreshContent();
+      }
+      return result;
+    } finally {
+      await backgroundDownloads.end();
     }
-    return result;
   }
 
   Future<void> deletePack(String packId) async {
@@ -328,7 +473,11 @@ class AppServices {
     // deleted on every platform (Windows keeps open files locked).
     if (isDatabase) await content.close();
     if (pack != null) {
-      await installer.removePackFiles(pack);
+      if (pack.audio != null) {
+        await audioService.removePackFiles(pack);
+      } else {
+        await installer.removePackFiles(pack);
+      }
     }
     await db.deleteInstalledPack(packId);
     if (isDatabase) {
@@ -370,7 +519,8 @@ class AppServices {
     final resource = NativeLlmResource(
       id: model.id,
       modelPath: modelPath,
-      ctx: model.ctxDefault,
+      ctx: compatibility.selectCtx(model, deviceSpecs),
+      family: model.family,
     );
     await lifecycle.activate(resource);
     voicePipeline.llm = resource;
@@ -397,7 +547,8 @@ class AppServices {
       final resource = NativeLlmResource(
         id: model.id,
         modelPath: modelPath,
-        ctx: model.ctxDefault,
+        ctx: compatibility.selectCtx(model, deviceSpecs),
+        family: model.family,
       );
       await lifecycle.activate(resource);
       voicePipeline.llm = resource;
@@ -408,6 +559,11 @@ class AppServices {
   }
 
   Future<void> onModuleChanged(String moduleId) async {
+    // Leaving the Mushaf module stops recitation immediately; the arbiter then
+    // releases whatever the new module does not need.
+    if (moduleId != 'mushaf') {
+      await mushafPlayer.stop();
+    }
     await lifecycle.onModuleChanged(moduleId);
   }
 
@@ -423,6 +579,13 @@ class AppServices {
       final packId = row['pack_id'] as String;
       final pack = _packFromRow(row) ?? manifest.packById(packId);
       if (pack == null) continue;
+      if (pack.audio != null) {
+        final reciter = pack.audio!.reciterId;
+        packBytes += _directorySize(
+          Directory(p.join(dataRoot, 'quran', 'audio', reciter)),
+        );
+        continue;
+      }
       final targets = <String>{
         for (final archive in pack.archives)
           for (final member in archive.members) member.targetPath,
@@ -477,6 +640,12 @@ class AppServices {
 
   Future<void> shutdown() async {
     await lifecycleCoordinator.onShutdown();
+    try {
+      await audioBackend.dispose();
+    } catch (_) {}
+    try {
+      mushafPlayer.dispose();
+    } catch (_) {}
     try {
       await content.close();
     } catch (_) {}
