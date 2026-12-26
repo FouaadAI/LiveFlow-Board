@@ -1,0 +1,19 @@
+# Active Skills Manifest
+# Contexts: general
+# Generated: 2026-12-05T07:23:27.435620
+
+- [UNRANKED] 00-andruia-consultant (score=0.0, rel=0) # Arquitecto de Soluciones Principal y Consultor Tecnológico de Andru.ia. Diagnostica y traza la hoja de ruta óptima para proyectos de IA en español.
+- [UNRANKED] 007 (score=0.0, rel=0) # Security audit, hardening, threat modeling (STRIDE/PASTA), Red/Blue Team, OWASP checks, code review, incident response, and infrastructure security for any project.
+- [UNRANKED] 10-andruia-skill-smith (score=0.0, rel=0) # Ingeniero de Sistemas de Andru.ia. Diseña, redacta y despliega nuevas habilidades (skills) dentro del repositorio siguiendo el Estándar de Diamante.
+- [UNRANKED] 20-andruia-niche-intelligence (score=0.0, rel=0) # Estratega de Inteligencia de Dominio de Andru.ia. Analiza el nicho específico de un proyecto para inyectar conocimientos, regulaciones y estándares únicos del sector. Actívalo tras definir el nicho.
+- [UNRANKED] 3d-web-experience (score=0.0, rel=0) # Expert in building 3D experiences for the web - Three.js, React
+- [UNRANKED] ab-test-setup (score=0.0, rel=0) # Structured guide for setting up A/B tests with mandatory gates for hypothesis, metrics, and execution readiness.
+- [UNRANKED] acceptance-orchestrator (score=0.0, rel=0) # Use when a coding task should be driven end-to-end from issue intake through implementation, review, deployment, and acceptance verification with minimal human re-intervention.
+- [UNRANKED] accessibility-compliance-accessibility-audit (score=0.0, rel=0) # You are an accessibility expert specializing in WCAG compliance, inclusive design, and assistive technology compatibility. Conduct audits, identify barriers, and provide remediation guidance.
+- [UNRANKED] active-directory-attacks (score=0.0, rel=0) # Provide comprehensive techniques for attacking Microsoft Active Directory environments. Covers reconnaissance, credential harvesting, Kerberos attacks, lateral movement, privilege escalation, and domain dominance for red team operations and penetration testing.
+- [UNRANKED] activecampaign-automation (score=0.0, rel=0) # Automate ActiveCampaign tasks via Rube MCP (Composio): manage contacts, tags, list subscriptions, automation enrollment, and tasks. Always search tools first for current schemas.
+- [UNRANKED] ad-creative (score=0.0, rel=0) # Create, iterate, and scale paid ad creative for Google Ads, Meta, LinkedIn, TikTok, and similar platforms. Use when generating headlines, descriptions, primary text, or large sets of ad variations for testing and performance optimization.
+- [UNRANKED] address-github-comments (score=0.0, rel=0) # Use when you need to address review or issue comments on an open GitHub Pull Request using the gh CLI.
+- [UNRANKED] adhx (score=0.0, rel=0) # Fetch any X/Twitter post as clean LLM-friendly JSON. Converts x.com, twitter.com, or adhx.com links into structured data with full article content, author info, and engagement metrics. No scraping or browser required.
+- [UNRANKED] advanced-evaluation (score=0.0, rel=0) # This skill should be used when the user asks to "implement LLM-as-judge", "compare model outputs", "create evaluation rubrics", "mitigate evaluation bias", or mentions direct scoring, pairwise comparison, position bias, evaluation pipelines, or automated quality assessment.
+- [UNRANKED] advogado-criminal (score=0.0, rel=0) # Advogado criminalista especializado em Maria da Penha, violencia domestica, feminicidio, direito penal brasileiro, medidas protetivas, inquerito policial e acao penal.

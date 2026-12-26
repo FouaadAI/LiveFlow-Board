@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "kiln3d": {
+      "command": ["C:\\Users\\brain\\anaconda3\\Scripts\\kiln.exe", "install-mcp"],
+      "disabled": false
+    },
+    "mcp-3d-printer-server": {
+      "command": [
+        "C:\\Users\\brain\\AppData\\Roaming\\npm\\mcp-3d-printer-server.cmd"
+      ],
+      "disabled": false
+    },
+    "freecad-mcp": {
+      "command": [
+        "C:\\Users\\brain\\anaconda3\\Scripts\\freecad_mcp_server.exe"
+      ],
+      "disabled": false
+    },
+    "mcp-printable": {
+      "command": "D:\\brain\\Documents\\LiveFlow Board\\.venv-printable\\Scripts\\python.exe",
+      "args": ["D:\\brain\\Documents\\LiveFlow Board\\.github\\scripts\\run_printable_mcp.py"],
+      "disabled": false
+    }
+  }
+}

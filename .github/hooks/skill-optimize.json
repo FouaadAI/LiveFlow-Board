@@ -1,0 +1,31 @@
+{
+  "name": "skill-optimize",
+  "description": "Automatically selects optimal skills and MCP servers per context, tracks usage, and prunes zombies.",
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "command": "python .github/scripts/context_loader.py 15",
+        "description": "Generate active skill manifest based on current working directory context",
+        "timeoutSec": 15
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "matcher": ".*",
+        "command": "python .github/scripts/skill_tracker.py log-event",
+        "description": "Log skill/tool invocation to usage database from stdin event JSON",
+        "timeoutSec": 10
+      }
+    ],
+    "sessionEnd": [
+      {
+        "type": "command",
+        "command": "python .github/scripts/skill_ranker.py generate && python .github/scripts/mcp_optimizer.py report",
+        "description": "Update tier list and report MCP stats at session end",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}

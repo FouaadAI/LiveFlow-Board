@@ -1,0 +1,3484 @@
+[
+ {
+  "canonical_slug": "hummus-tahini",
+  "title": "Hummus bi Tahini",
+  "country_code": "LB",
+  "cuisine": "levantine",
+  "category": "appetizer",
+  "diet_tags": [
+   "vegetarian",
+   "vegan"
+  ],
+  "titles_variants": [
+   {
+    "lang": "en",
+    "alias": "Hummus"
+   },
+   {
+    "lang": "ar",
+    "alias": "حُمُّص بالطحينة"
+   },
+   {
+    "lang": "ar-levantine",
+    "alias": "حمص بالطحينية"
+   },
+   {
+    "lang": "de",
+    "alias": "Kichererbsenmus"
+   },
+   {
+    "lang": "fr",
+    "alias": "Purée de pois chiches"
+   },
+   {
+    "lang": "tr",
+    "alias": "Humus"
+   }
+  ],
+  "summary": "Creamy chickpea and tahini dip, a Levantine mezze staple served with olive oil.",
+  "servings": 4,
+  "prep_minutes": 10,
+  "cook_minutes": 5,
+  "difficulty": "easy",
+  "ingredients": [
+   {
+    "name": "cooked chickpeas",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "tahini",
+    "amount": 150.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "lemon juice",
+    "amount": 60.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "garlic (crushed)",
+    "amount": 2.0,
+    "unit": "clove",
+    "optional": false
+   },
+   {
+    "name": "olive oil",
+    "amount": 30.0,
+    "unit": "ml",
+    "optional": true
+   },
+   {
+    "name": "cumin (ground)",
+    "amount": 1.0,
+    "unit": "tsp",
+    "optional": true
+   },
+   {
+    "name": "warm water",
+    "amount": 40.0,
+    "unit": "ml",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Blend chickpeas, tahini, lemon juice, garlic and cumin with warm water until silky smooth.",
+    "timer_sec": null
+   },
+   {
+    "step": 2,
+    "text": "Spread onto a plate, drizzle generously with olive oil.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "fattoush",
+  "title": "Fattoush",
+  "country_code": "LB",
+  "cuisine": "levantine",
+  "category": "salad",
+  "diet_tags": [
+   "vegetarian"
+  ],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "فتوش"
+   },
+   {
+    "lang": "ar-levantine",
+    "alias": "فتّوش"
+   },
+   {
+    "lang": "de",
+    "alias": "Falafel-Salat"
+   }
+  ],
+  "summary": "Crunchy Levantine bread salad with sumac, purslane and toasted pita chips.",
+  "servings": 4,
+  "prep_minutes": 20,
+  "cook_minutes": 0,
+  "difficulty": "easy",
+  "ingredients": [
+   {
+    "name": "romaine lettuce, chopped",
+    "amount": 150.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "tomato",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "cucumber",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "radish, sliced",
+    "amount": 4.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "dried mint",
+    "amount": 1.0,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "sumac",
+    "amount": 1.5,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "olive oil",
+    "amount": 60.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "lemon juice",
+    "amount": 50.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "pita bread, toasted",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "garlic",
+    "amount": 1.0,
+    "unit": "clove",
+    "optional": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Whisk olive oil, lemon juice, sumac, crushed garlic and dried mint into a dressing.",
+    "timer_sec": null
+   },
+   {
+    "step": 2,
+    "text": "Toss chopped lettuce, tomatoes, cucumbers and radishes with the dressing.",
+    "timer_sec": null
+   },
+   {
+    "step": 3,
+    "text": "Crown with broken toasted pita chips just before serving so they stay crisp.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "tabbouleh",
+  "title": "Tabbouleh",
+  "country_code": "LB",
+  "cuisine": "levantine",
+  "category": "salad",
+  "diet_tags": [
+   "vegetarian",
+   "vegan"
+  ],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "تبولة"
+   },
+   {
+    "lang": "ar-levantine",
+    "alias": "تبّولة"
+   },
+   {
+    "lang": "en",
+    "alias": "Tabouli"
+   },
+   {
+    "lang": "de",
+    "alias": "Petersiliensalat mit Bulgur"
+   }
+  ],
+  "summary": "Herb-forward parsley-bulgur salad with tomato and lemon — quintessential mezze plate.",
+  "servings": 4,
+  "prep_minutes": 25,
+  "cook_minutes": 0,
+  "difficulty": "easy",
+  "ingredients": [
+   {
+    "name": "fine bulgur",
+    "amount": 100.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "flat-leaf parsley, finely chopped",
+    "amount": 250.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "mint, chopped",
+    "amount": 50.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "tomato, diced",
+    "amount": 3.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "lemon juice",
+    "amount": 80.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "olive oil",
+    "amount": 80.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "spring onion, sliced",
+    "amount": 3.0,
+    "unit": "piece",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Soak bulgur in lemon juice and 50 ml warm water for 15 minutes.",
+    "timer_sec": 900
+   },
+   {
+    "step": 2,
+    "text": "Mix soaked bulgur with parsley, mint, tomatoes and spring onion.",
+    "timer_sec": null
+   },
+   {
+    "step": 3,
+    "text": "Season with olive oil, salt and more lemon; rest 10 minutes before serving.",
+    "timer_sec": 600
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "kibbeh",
+  "title": "Kibbeh bil Sanieh",
+  "country_code": "SY",
+  "cuisine": "levantine",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "كبة"
+   },
+   {
+    "lang": "ar-levantine",
+    "alias": "كبّة بالصينية"
+   },
+   {
+    "lang": "en",
+    "alias": "Kibbeh bil Seniya"
+   },
+   {
+    "lang": "de",
+    "alias": "Bulgurfleisch pastiere"
+   }
+  ],
+  "summary": "Layered baked bulgur-shell with spiced minced lamb filling and tahini-topped finish.",
+  "servings": 6,
+  "prep_minutes": 45,
+  "cook_minutes": 40,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "fine bulgur, soaked",
+    "amount": 300.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "ground lamb",
+    "amount": 500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "onion, grated",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "pine nuts, toasted",
+    "amount": 40.0,
+    "unit": "g",
+    "optional": true
+   },
+   {
+    "name": "allspice (ground)",
+    "amount": 1.0,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "cinnamon",
+    "amount": 0.5,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "pomegranate molasses",
+    "amount": 10.0,
+    "unit": "ml",
+    "optional": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Knead soaked bulgur with half the lamb, grated onion and spices into a smooth 'shell' paste.",
+    "timer_sec": null
+   },
+   {
+    "step": 2,
+    "text": "Fry remaining lamb with allspice, cinnamon and pine nuts for the filling.",
+    "timer_sec": 300
+   },
+   {
+    "step": 3,
+    "text": "Layer shell and filling alternately in an oiled tray, score diamond pattern, bake 40 minutes at 200 C.",
+    "timer_sec": 2400
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "warak-enab",
+  "title": "Warak Enab",
+  "country_code": "SY",
+  "cuisine": "levantine",
+  "category": "appetizer",
+  "diet_tags": [
+   "vegetarian"
+  ],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "ورق عنب"
+   },
+   {
+    "lang": "ar-levantine",
+    "alias": "ورك عنب"
+   },
+   {
+    "lang": "de",
+    "alias": "Gefüllte Weinblätter"
+   },
+   {
+    "lang": "en",
+    "alias": "Stuffed Vine Leaves"
+   },
+   {
+    "lang": "tr",
+    "alias": "Yaprak Sarma"
+   }
+  ],
+  "summary": "Grape vine leaves rolled with herbed rice and simmered with lemon olive-oil broth.",
+  "servings": 6,
+  "prep_minutes": 60,
+  "cook_minutes": 60,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "vine leaves (jarred, rinsed)",
+    "amount": 500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "short-grain rice",
+    "amount": 250.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "onion, minced",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "parsley, chopped",
+    "amount": 80.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "mint, chopped",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "lemon juice",
+    "amount": 80.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "olive oil",
+    "amount": 100.0,
+    "unit": "ml",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Mix rice, minced onion, parsley, mint, olive oil and lemon juice.",
+    "timer_sec": null
+   },
+   {
+    "step": 2,
+    "text": "Roll 1 tsp of filling into each vine leaf, tight and uniform.",
+    "timer_sec": null
+   },
+   {
+    "step": 3,
+    "text": "Layer snugly in pot, cover with water, lemon and olive oil, weigh down, simmer 45 minutes.",
+    "timer_sec": 2700
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "shakshuka",
+  "title": "Shakshuka",
+  "country_code": "SY",
+  "cuisine": "levantine",
+  "category": "breakfast",
+  "diet_tags": [
+   "vegetarian"
+  ],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "شكشوكة"
+   },
+   {
+    "lang": "ar-levantine",
+    "alias": "شكشوقّة"
+   },
+   {
+    "lang": "de",
+    "alias": "Eier in Tomatensauce"
+   },
+   {
+    "lang": "he",
+    "alias": "שקשוקה"
+   }
+  ],
+  "summary": "Eggs poached in smoky harissa-spiked tomato and pepper sauce.",
+  "servings": 2,
+  "prep_minutes": 10,
+  "cook_minutes": 20,
+  "difficulty": "easy",
+  "ingredients": [
+   {
+    "name": "tomato (crushed)",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "bell pepper, sliced",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "onion, sliced",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "garlic",
+    "amount": 2.0,
+    "unit": "clove",
+    "optional": false
+   },
+   {
+    "name": "cumin (ground)",
+    "amount": 1.0,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "paprika (smoked)",
+    "amount": 1.0,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "egg",
+    "amount": 4.0,
+    "unit": "piece",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Sauté onion and pepper 8 minutes until softened.",
+    "timer_sec": 480
+   },
+   {
+    "step": 2,
+    "text": "Add garlic, spices and tomatoes; simmer thick for 10 minutes.",
+    "timer_sec": 600
+   },
+   {
+    "step": 3,
+    "text": "Crack in eggs, cover and cook until whites set, ~6 minutes.",
+    "timer_sec": 360
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "kabsa",
+  "title": "Saudi Kabsa",
+  "country_code": "SA",
+  "cuisine": "gulf",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "كبسة"
+   },
+   {
+    "lang": "ar-gulf",
+    "alias": "كبسة دجاج"
+   },
+   {
+    "lang": "de",
+    "alias": "Gewürzreis mit Hähnchen"
+   }
+  ],
+  "summary": "Saudi national rice dish — basmati simmered in spiced chicken broth and topped with toasted almonds and raisins.",
+  "servings": 5,
+  "prep_minutes": 20,
+  "cook_minutes": 50,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "whole chicken, cut into 8",
+    "amount": 1200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "basmati rice",
+    "amount": 500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "onion, sliced",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "tomato, grated",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "kabsa spice mix (cinnamon, cardamom, clove, black lime)",
+    "amount": 10.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "raisins",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": true
+   },
+   {
+    "name": "slivered almonds, toasted",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Brown chicken in oil with sliced onion, 10 minutes.",
+    "timer_sec": 600
+   },
+   {
+    "step": 2,
+    "text": "Add grated tomato, kabsa spices and 800 ml water; simmer chicken 30 minutes.",
+    "timer_sec": 1800
+   },
+   {
+    "step": 3,
+    "text": "Remove chicken; add rice to broth, cover, cook 15 minutes until fluffy.",
+    "timer_sec": 900
+   },
+   {
+    "step": 4,
+    "text": "Rest covered 10 minutes, top with toasted almonds and raisins.",
+    "timer_sec": 600
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "machboos",
+  "title": "Bahraini Machboos",
+  "country_code": "BH",
+  "cuisine": "gulf",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "مجبوس"
+   },
+   {
+    "lang": "ar-gulf",
+    "alias": "مجبوس لحم"
+   },
+   {
+    "lang": "en",
+    "alias": "Machbous"
+   }
+  ],
+  "summary": "Gulf comfort food — rice cooked in dried-lime (loomi) spiced meat broth.",
+  "servings": 5,
+  "prep_minutes": 20,
+  "cook_minutes": 60,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "lamb or chicken",
+    "amount": 900.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "basmati rice",
+    "amount": 450.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "dried lime (loomi)",
+    "amount": 3.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "onion, chopped",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "tomato paste",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "baharat",
+    "amount": 5.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "coriander leaves",
+    "amount": 40.0,
+    "unit": "g",
+    "optional": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Sear meat with onion, 8 minutes.",
+    "timer_sec": 480
+   },
+   {
+    "step": 2,
+    "text": "Add loomi, tomato paste, baharat and 1 l water; simmer meat 45 minutes.",
+    "timer_sec": 2700
+   },
+   {
+    "step": 3,
+    "text": "Add rice; cook covered 18 minutes until broth is absorbed.",
+    "timer_sec": 1080
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "harees",
+  "title": "Emirati Harees",
+  "country_code": "AE",
+  "cuisine": "gulf",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "هريس"
+   },
+   {
+    "lang": "ar-gulf",
+    "alias": "جريش"
+   },
+   {
+    "lang": "en",
+    "alias": "Harees porridge"
+   }
+  ],
+  "summary": "Slow-whipped wheat and meat porridge — the centerpiece of Emirati iftar and Eid tables.",
+  "servings": 6,
+  "prep_minutes": 15,
+  "cook_minutes": 240,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "whole wheat (jareesh), soaked",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "lamb shoulder",
+    "amount": 800.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "onion, grated",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "ghee",
+    "amount": 60.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "cinnamon",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "salt",
+    "amount": 8.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Simmer lamb with grated onion, cinnamon and salt in water for 90 minutes until tender.",
+    "timer_sec": 5400
+   },
+   {
+    "step": 2,
+    "text": "Add drained wheat; continue to simmer low 90 minutes more.",
+    "timer_sec": 5400
+   },
+   {
+    "step": 3,
+    "text": "Whisk vigorously until creamy-smooth; finish with melted ghee.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "couscous-royal",
+  "title": "Couscous Royal",
+  "country_code": "MA",
+  "cuisine": "maghrebian",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "كسكس"
+   },
+   {
+    "lang": "ar-maghrebian",
+    "alias": "كسكس ملكي"
+   },
+   {
+    "lang": "fr",
+    "alias": "Couscous au poulet et agneau"
+   },
+   {
+    "lang": "de",
+    "alias": "Kuskus mit Lamm und Hähnchen"
+   }
+  ],
+  "summary": "Steamed semolina crowned with saffron broth, lamb, chicken and vegetables.",
+  "servings": 6,
+  "prep_minutes": 30,
+  "cook_minutes": 90,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "medium couscous",
+    "amount": 600.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "lamb shoulder chunks",
+    "amount": 600.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "chicken legs",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "turnip",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "carrot",
+    "amount": 3.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "zucchini",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "chickpeas, soaked",
+    "amount": 200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "saffron threads",
+    "amount": 0.2,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "smbul/smot butter (or ghee)",
+    "amount": 40.0,
+    "unit": "g",
+    "optional": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Simmer lamb and chicken with saffron, onion and chickpeas 60 minutes.",
+    "timer_sec": 3600
+   },
+   {
+    "step": 2,
+    "text": "Steam couscous over the broth 20 minutes, rest, repeat twice for fluffy grain.",
+    "timer_sec": 2400
+   },
+   {
+    "step": 3,
+    "text": "Add vegetables to broth 20 minutes before serving.",
+    "timer_sec": 1200
+   },
+   {
+    "step": 4,
+    "text": "Mound couscous, top with meat and vegetables, ladle broth over.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "couscous-vegetables",
+  "title": "Couscous aux Sept Légumes",
+  "country_code": "MA",
+  "cuisine": "maghrebian",
+  "category": "main",
+  "diet_tags": [
+   "vegetarian"
+  ],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "كسكس بالخضرة"
+   },
+   {
+    "lang": "ar-maghrebian",
+    "alias": "كسكس سبع خضر"
+   },
+   {
+    "lang": "fr",
+    "alias": "Couscous aux sept légumes"
+   }
+  ],
+  "summary": "Maghrebi seven-vegetable couscous over saffron-tinted vegetable broth.",
+  "servings": 5,
+  "prep_minutes": 25,
+  "cook_minutes": 70,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "couscous",
+    "amount": 500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "cabbage, halved",
+    "amount": 0.5,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "carrot",
+    "amount": 3.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "turnip",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "zucchini",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "pumpkin, cubed",
+    "amount": 300.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "potato",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "tomato, grated",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "saffron",
+    "amount": 0.2,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Simmer tomato, saffron and hardest vegetables 30 minutes.",
+    "timer_sec": 1800
+   },
+   {
+    "step": 2,
+    "text": "Add softer vegetables; simmer 20 minutes more.",
+    "timer_sec": 1200
+   },
+   {
+    "step": 3,
+    "text": "Steam couscous twice over the broth (10 min each).",
+    "timer_sec": 1200
+   },
+   {
+    "step": 4,
+    "text": "Assemble mound with vegetables and broth.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "harira",
+  "title": "Harira",
+  "country_code": "MA",
+  "cuisine": "maghrebian",
+  "category": "soup",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "حريرة"
+   },
+   {
+    "lang": "ar-maghrebian",
+    "alias": "شربات"
+   },
+   {
+    "lang": "fr",
+    "alias": "Soupe marocaine"
+   }
+  ],
+  "summary": "Moroccan Ramadan soup of tomatoes, lentils, chickpeas and tender noodles.",
+  "servings": 6,
+  "prep_minutes": 15,
+  "cook_minutes": 60,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "tomato, grated",
+    "amount": 600.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "brown lentils",
+    "amount": 150.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "chickpeas, soaked",
+    "amount": 150.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "celery, minced",
+    "amount": 2.0,
+    "unit": "stalk",
+    "optional": false
+   },
+   {
+    "name": "flour (for tedouira)",
+    "amount": 50.0,
+    "unit": "g",
+    "optional": true
+   },
+   {
+    "name": "fine noodles",
+    "amount": 60.0,
+    "unit": "g",
+    "optional": true
+   },
+   {
+    "name": "cilantro & parsley, chopped",
+    "amount": 80.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Simmer tomato, herbs and soaked legumes 45 minutes.",
+    "timer_sec": 2700
+   },
+   {
+    "step": 2,
+    "text": "Whisk flour-batter (tedouira) into the pot; simmer thick 10 minutes.",
+    "timer_sec": 600
+   },
+   {
+    "step": 3,
+    "text": "Add noodles, cook 5 minutes; serve with dates.",
+    "timer_sec": 300
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "koshary",
+  "title": "Koshary",
+  "country_code": "EG",
+  "cuisine": "egyptian",
+  "category": "main",
+  "diet_tags": [
+   "vegetarian",
+   "vegan"
+  ],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "كشرى"
+   },
+   {
+    "lang": "ar-egyptian",
+    "alias": "كشري"
+   },
+   {
+    "lang": "en",
+    "alias": "Kushari"
+   }
+  ],
+  "summary": "Egypt's national carb-on-carb comfort plate: rice, lentils, macaroni, crisped onion and tangy tomato-vinegar sauce.",
+  "servings": 4,
+  "prep_minutes": 20,
+  "cook_minutes": 45,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "short-grain rice",
+    "amount": 250.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "brown lentils",
+    "amount": 200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "small macaroni elbows",
+    "amount": 150.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "chickpeas, cooked",
+    "amount": 150.0,
+    "unit": "g",
+    "optional": true
+   },
+   {
+    "name": "onion, sliced thin",
+    "amount": 3.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "tomato passata",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "white vinegar",
+    "amount": 30.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "garlic, minced",
+    "amount": 4.0,
+    "unit": "clove",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Fry onion slices until deep golden and crisp, 12 minutes.",
+    "timer_sec": 720
+   },
+   {
+    "step": 2,
+    "text": "Simmer lentils 15 minutes until just tender.",
+    "timer_sec": 900
+   },
+   {
+    "step": 3,
+    "text": "Cook rice with lentil water; boil macaroni separately.",
+    "timer_sec": 900
+   },
+   {
+    "step": 4,
+    "text": "Combine tomato-vinegar-garlic sauce 5 minutes, assemble layers, top with crisp onion",
+    "timer_sec": 300
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "mahshi-koronb",
+  "title": "Mahshi Kornon",
+  "country_code": "EG",
+  "cuisine": "egyptian",
+  "category": "main",
+  "diet_tags": [
+   "vegetarian"
+  ],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "محشی کورنب"
+   },
+   {
+    "lang": "ar-egyptian",
+    "alias": "محشي كرونب"
+   }
+  ],
+  "summary": "Egyptian stuffed zucchini in light tomato broth.",
+  "servings": 4,
+  "prep_minutes": 35,
+  "cook_minutes": 50,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "zucchini (hollowed)",
+    "amount": 8.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "short-grain rice",
+    "amount": 250.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "tomato, grated",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "mint, dried",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "tomato paste",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Mix rice with tomato, herbs, oil and salt.",
+    "timer_sec": null
+   },
+   {
+    "step": 2,
+    "text": "Fill zucchini 3/4 full (steam room needed).",
+    "timer_sec": null
+   },
+   {
+    "step": 3,
+    "text": "Boil in tomato broth 40 minutes.",
+    "timer_sec": 2400
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "masgoof",
+  "title": "Iraqi Masgouf",
+  "country_code": "IQ",
+  "cuisine": "iraqi",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "مسگوف"
+   },
+   {
+    "lang": "ar-iraqi",
+    "alias": "مسكوف"
+   }
+  ],
+  "summary": "Baghdad's iconic grilled carp — split, salt-cured, glazed with tamarind and grilled slowly over open flame.",
+  "servings": 4,
+  "prep_minutes": 30,
+  "cook_minutes": 70,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "whole carp, split butterfly",
+    "amount": 2000.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "tamarind paste",
+    "amount": 60.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "turmeric",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "tomato paste",
+    "amount": 40.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "lemon, sliced",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": true
+   },
+   {
+    "name": "onion, sliced rings",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Dry-cure split carp 30 minutes with salt and turmeric.",
+    "timer_sec": 1800
+   },
+   {
+    "step": 2,
+    "text": "Glaze with tamarind-tomato mix and grill 45 minutes skin-side down over embers.",
+    "timer_sec": 2700
+   },
+   {
+    "step": 3,
+    "text": "Finish with lemon and crisp onion rings.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "mandi",
+  "title": "Yemeni Mandi",
+  "country_code": "YE",
+  "cuisine": "yemeni",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "مندي"
+   },
+   {
+    "lang": "ar-yemeni",
+    "alias": "مندي لحم"
+   }
+  ],
+  "summary": "Smoky tandoor-cooked rice and lamb with hawaij spice blend and raisins.",
+  "servings": 6,
+  "prep_minutes": 30,
+  "cook_minutes": 180,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "lamb quarter",
+    "amount": 1500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "basmati rice",
+    "amount": 600.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "hawaij (cumin, coriander, cardamom, cloves, black pepper)",
+    "amount": 15.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "raisins",
+    "amount": 40.0,
+    "unit": "g",
+    "optional": true
+   },
+   {
+    "name": "onion, sliced",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Rub lamb with hawaij and salt; rest 20 minutes.",
+    "timer_sec": 1200
+   },
+   {
+    "step": 2,
+    "text": "Sear lamb, then roast in tandoor/oven 120 minutes.",
+    "timer_sec": 7200
+   },
+   {
+    "step": 3,
+    "text": "Boil rice in lamb broth with spices 20 minutes.",
+    "timer_sec": 1200
+   },
+   {
+    "step": 4,
+    "text": "Nest rice under lamb, serve with sahawek hot sauce.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "pad-thai",
+  "title": "Pad Thai",
+  "country_code": "TH",
+  "cuisine": "thai",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "th",
+    "alias": "ผัดไทย"
+   },
+   {
+    "lang": "de",
+    "alias": "Gebratene Reisnudeln"
+   }
+  ],
+  "summary": "Rice noodles wok-tossed with tamarind, fish sauce, egg, tofu and crushed peanuts.",
+  "servings": 2,
+  "prep_minutes": 20,
+  "cook_minutes": 10,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "dried rice noodles (soaked)",
+    "amount": 200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "shrimp or tofu",
+    "amount": 200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "egg",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "tamarind paste",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "fish sauce",
+    "amount": 30.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "palm sugar",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "bean sprouts",
+    "amount": 100.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "crushed peanuts",
+    "amount": 40.0,
+    "unit": "g",
+    "optional": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Stir-fry tofu/shrimp, push aside; scramble egg, 2 minutes.",
+    "timer_sec": 120
+   },
+   {
+    "step": 2,
+    "text": "Add noodles, tamarind-fish-sugar sauce; toss 3 minutes on high heat.",
+    "timer_sec": 180
+   },
+   {
+    "step": 3,
+    "text": "Fold in sprouts and chives; finish with crushed peanuts.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "ramen-shoyu",
+  "title": "Shoyu Ramen",
+  "country_code": "JP",
+  "cuisine": "japanese",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ja",
+    "alias": "しょうゆラーメン"
+   },
+   {
+    "lang": "de",
+    "alias": "Soßen-Ramen"
+   }
+  ],
+  "summary": "Japanese soy-sauce ramen with clear chicken-dashi broth, chashu pork and ajitsuke egg.",
+  "servings": 2,
+  "prep_minutes": 30,
+  "cook_minutes": 120,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "fresh ramen noodles",
+    "amount": 300.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "chicken stock",
+    "amount": 1200.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "kombu",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "soy sauce",
+    "amount": 80.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "mirin",
+    "amount": 50.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "chashu pork, sliced",
+    "amount": 200.0,
+    "unit": "g",
+    "optional": true
+   },
+   {
+    "name": "ajitsuke egg (marinated)",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": true
+   },
+   {
+    "name": "nori",
+    "amount": 2.0,
+    "unit": "sheet",
+    "optional": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Simmer dashi with stock 90 minutes, keep clear.",
+    "timer_sec": 5400
+   },
+   {
+    "step": 2,
+    "text": "Season with soy sauce and mirin; 5 minutes.",
+    "timer_sec": 300
+   },
+   {
+    "step": 3,
+    "text": "Cook noodles 2 minutes, dress bowl, top with chashu, egg, nori and scallions.",
+    "timer_sec": 120
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "pho-bo",
+  "title": "Pho Bo",
+  "country_code": "VN",
+  "cuisine": "vietnamese",
+  "category": "soup",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "vi",
+    "alias": "Phở bò"
+   },
+   {
+    "lang": "de",
+    "alias": "Vietnamesische Nudelsuppe"
+   }
+  ],
+  "summary": "Hanoi beef noodle soup with star-anise cinnamon broth and fresh herb plate.",
+  "servings": 4,
+  "prep_minutes": 25,
+  "cook_minutes": 180,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "beef bones (marrow)",
+    "amount": 1500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "beef sirloin, thin sliced",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "rice noodles (banh pho)",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "star anise",
+    "amount": 3.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "cinnamon stick",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "ginger, charred",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "fish sauce",
+    "amount": 45.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "thai basil & cilantro & bean sprouts",
+    "amount": 150.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Char ginger and onion; parboil bones 10 min and rinse.",
+    "timer_sec": 600
+   },
+   {
+    "step": 2,
+    "text": "Simmer bones with aromatics 2.5 hours, skim.",
+    "timer_sec": 9000
+   },
+   {
+    "step": 3,
+    "text": "Cook noodles 4 minutes; layer raw sirloin, ladle boiling broth over to cook it.",
+    "timer_sec": 240
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "tacos-al-pastor",
+  "title": "Tacos al Pastor",
+  "country_code": "MX",
+  "cuisine": "mexican",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "es",
+    "alias": "Tacos al pastor"
+   },
+   {
+    "lang": "de",
+    "alias": "Schweinetacos mit Ananas"
+   }
+  ],
+  "summary": "Mexico City's finest: achiote-chili marinated pork carved off the trompo with pineapple.",
+  "servings": 4,
+  "prep_minutes": 30,
+  "cook_minutes": 25,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "pork shoulder, thin sliced",
+    "amount": 800.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "achiote paste",
+    "amount": 60.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "dried guajillo chiles, rehydrated",
+    "amount": 4.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "pineapple, sliced",
+    "amount": 200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "corn tortillas",
+    "amount": 16.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "white onion, diced",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "cilantro",
+    "amount": 40.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Blend achiote, chiles, pineapple juice, garlic; marinate pork slices 12 hours (or 30 min quick).",
+    "timer_sec": 1800
+   },
+   {
+    "step": 2,
+    "text": "Char pork slices over high flame, 3-4 minutes per side.",
+    "timer_sec": 240
+   },
+   {
+    "step": 3,
+    "text": "Chop, serve on double tortillas with pineapple, onion and cilantro.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "ratatouille",
+  "title": "Ratatouille Niçoise",
+  "country_code": "FR",
+  "cuisine": "french",
+  "category": "main",
+  "diet_tags": [
+   "vegetarian",
+   "vegan",
+   "gluten-free"
+  ],
+  "titles_variants": [
+   {
+    "lang": "fr",
+    "alias": "Ratatouille"
+   },
+   {
+    "lang": "de",
+    "alias": "Ratatouille"
+   }
+  ],
+  "summary": "Slow-stewed Provençal summer vegetables in olive oil with herbes de Provence.",
+  "servings": 4,
+  "prep_minutes": 25,
+  "cook_minutes": 50,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "eggplant, cubed",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "zucchini, cubed",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "bell pepper",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "tomato, peeled & chopped",
+    "amount": 600.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "onion",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "garlic",
+    "amount": 4.0,
+    "unit": "clove",
+    "optional": false
+   },
+   {
+    "name": "olive oil",
+    "amount": 80.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "herbes de Provence",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Sauté each vegetable separately in olive oil (eggplant 8 min, rest 5 min).",
+    "timer_sec": 480
+   },
+   {
+    "step": 2,
+    "text": "Combine with tomato, garlic, herbs; simmer covered 40 minutes.",
+    "timer_sec": 2400
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "schwarzwald-kirschtorte",
+  "title": "Schwarzwälder Kirschtorte",
+  "country_code": "DE",
+  "cuisine": "german",
+  "category": "dessert",
+  "diet_tags": [
+   "vegetarian"
+  ],
+  "titles_variants": [
+   {
+    "lang": "de",
+    "alias": "Schwarzwälder Kirschtorte"
+   },
+   {
+    "lang": "en",
+    "alias": "Black Forest Cake"
+   },
+   {
+    "lang": "fr",
+    "alias": "Forêt-noire"
+   }
+  ],
+  "summary": "Chocolate sponge, kirsch-soaked cherries and whipped cream; Germany's most famous export cake.",
+  "servings": 12,
+  "prep_minutes": 60,
+  "cook_minutes": 40,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "dark chocolate sponge ingredients (flour, cocoa, sugar, egg)",
+    "amount": 900.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "sour cherries (jarred)",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "kirsch (cherry brandy)",
+    "amount": 80.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "heavy cream",
+    "amount": 600.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "dark chocolate, shaved",
+    "amount": 60.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Bake chocolate sponge layers 25 minutes at 180 C.",
+    "timer_sec": 1500
+   },
+   {
+    "step": 2,
+    "text": "Drain cherries; soak in kirsch 30 minutes.",
+    "timer_sec": 1800
+   },
+   {
+    "step": 3,
+    "text": "Whip cream stiff; layer sponge-cherry-cream three times.",
+    "timer_sec": null
+   },
+   {
+    "step": 4,
+    "text": "Ice sides with cream, sprinkle chocolate shavings, chill 2 hours.",
+    "timer_sec": 7200
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "tiramisu",
+  "title": "Tiramisù",
+  "country_code": "IT",
+  "cuisine": "italian",
+  "category": "dessert",
+  "diet_tags": [
+   "vegetarian"
+  ],
+  "titles_variants": [
+   {
+    "lang": "it",
+    "alias": "Tiramisù"
+   },
+   {
+    "lang": "en",
+    "alias": "Tiramisu"
+   },
+   {
+    "lang": "de",
+    "alias": "Tiramisu"
+   }
+  ],
+  "summary": "Espresso-dipped savoiardi layered with mascarpone-egg cream and cocoa.",
+  "servings": 8,
+  "prep_minutes": 30,
+  "cook_minutes": 0,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "savoiardi (ladyfingers)",
+    "amount": 250.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "mascarpone",
+    "amount": 500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "egg yolk",
+    "amount": 4.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "sugar",
+    "amount": 100.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "espresso, brewed and cooled",
+    "amount": 300.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "cocoa powder (dust)",
+    "amount": 15.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Whisk yolks with sugar until pale ribbons (zabaglione), 8 minutes.",
+    "timer_sec": 480
+   },
+   {
+    "step": 2,
+    "text": "Fold in mascarpone.",
+    "timer_sec": null
+   },
+   {
+    "step": 3,
+    "text": "Dip savoiardi 2 seconds in espresso; layer with cream; chill 4 hours.",
+    "timer_sec": 14400
+   },
+   {
+    "step": 4,
+    "text": "Dust with cocoa before serving.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "butter-chicken",
+  "title": "Butter Chicken (Murgh Makhani)",
+  "country_code": "IN",
+  "cuisine": "indian",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "hi",
+    "alias": "बटर चिकन"
+   },
+   {
+    "lang": "ar",
+    "alias": "دجاج بالزبدة"
+   },
+   {
+    "lang": "de",
+    "alias": "Butter Chicken"
+   }
+  ],
+  "summary": "Tandoor-chicken simmered in velvety tomato-butter-cream gravy.",
+  "servings": 4,
+  "prep_minutes": 30,
+  "cook_minutes": 40,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "chicken thighs, cubed & tandoori-marinated",
+    "amount": 800.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "tomato passata",
+    "amount": 500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "butter",
+    "amount": 80.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "cream",
+    "amount": 150.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "garam masala",
+    "amount": 5.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "kasuri methi",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": true
+   },
+   {
+    "name": "ginger-garlic paste",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Char marinated chicken pieces 10 minutes under broiler.",
+    "timer_sec": 600
+   },
+   {
+    "step": 2,
+    "text": "Simmer tomato with ginger-garlic and butter 20 minutes; blend smooth.",
+    "timer_sec": 1200
+   },
+   {
+    "step": 3,
+    "text": "Return chicken, add cream, garam masala; finish 10 minutes with kasuri methi.",
+    "timer_sec": 600
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "mole-poblano",
+  "title": "Mole Poblano",
+  "country_code": "MX",
+  "cuisine": "mexican",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "es",
+    "alias": "Mole poblano"
+   },
+   {
+    "lang": "ar",
+    "alias": "مولي بوبلانو"
+   }
+  ],
+  "summary": "Puebla's ceremonial sauce — dried chiles, chocolate and 20+ spices over turkey and rice.",
+  "servings": 6,
+  "prep_minutes": 45,
+  "cook_minutes": 90,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "ancho/mulato/pasilla chiles",
+    "amount": 100.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "dark chocolate",
+    "amount": 60.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "sesame seeds, toasted",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "almonds & peanuts",
+    "amount": 60.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "raisins",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "stale bread & tortilla pieces",
+    "amount": 60.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "turkey or chicken, cooked",
+    "amount": 1200.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Toast chiles, seeds, nuts and bread pieces separately, 12 minutes.",
+    "timer_sec": 720
+   },
+   {
+    "step": 2,
+    "text": "Blend all with stock, tomato, spices into smooth paste.",
+    "timer_sec": null
+   },
+   {
+    "step": 3,
+    "text": "Fry the paste in lard 20 minutes; simmer 60 minutes until glossy.",
+    "timer_sec": 3600
+   },
+   {
+    "step": 4,
+    "text": "Serve over turkey with sprinkle of sesame.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "coq-au-vin",
+  "title": "Coq au Vin",
+  "country_code": "FR",
+  "cuisine": "french",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "fr",
+    "alias": "Coq au vin"
+   },
+   {
+    "lang": "de",
+    "alias": "Hahn in Weinsauce"
+   }
+  ],
+  "summary": "Burgundy-braised chicken with lardons, mushrooms and pearl onions.",
+  "servings": 4,
+  "prep_minutes": 30,
+  "cook_minutes": 90,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "chicken legs & thighs",
+    "amount": 1200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "red wine (burgundy)",
+    "amount": 750.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "lardons",
+    "amount": 150.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "button mushrooms",
+    "amount": 300.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "pearl onions",
+    "amount": 200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "cognac",
+    "amount": 30.0,
+    "unit": "ml",
+    "optional": true
+   },
+   {
+    "name": "bouquet garni",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Render lardons; brown chicken in fat, 10 minutes.",
+    "timer_sec": 600
+   },
+   {
+    "step": 2,
+    "text": "Flambé cognac, add wine and bouquet garni; braise 60 minutes.",
+    "timer_sec": 3600
+   },
+   {
+    "step": 3,
+    "text": "Glaze mushrooms & pearl onions in butter; fold in for last 15 minutes.",
+    "timer_sec": 900
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "paella-valenciana",
+  "title": "Paella Valenciana",
+  "country_code": "ES",
+  "cuisine": "spanish",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "es",
+    "alias": "Paella valenciana"
+   },
+   {
+    "lang": "ca",
+    "alias": "Paella"
+   },
+   {
+    "lang": "de",
+    "alias": "Paella mit Hähnchen und Kaninchen"
+   }
+  ],
+  "summary": "The original Valencia paella: bomba rice with chicken, rabbit, garrofón beans and saffron socarrat.",
+  "servings": 5,
+  "prep_minutes": 30,
+  "cook_minutes": 40,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "bomba rice",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "chicken, chunked",
+    "amount": 500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "rabbit, chunked",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "garrofón beans",
+    "amount": 80.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "green beans (ferraura)",
+    "amount": 150.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "saffron",
+    "amount": 0.3,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "smoked paprika",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "rosemary sprig",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Brown chicken & rabbit hard in olive oil 15 minutes.",
+    "timer_sec": 900
+   },
+   {
+    "step": 2,
+    "text": "Add green beans, garrofón, paprika; cover with water, simmer 20 minutes.",
+    "timer_sec": 1200
+   },
+   {
+    "step": 3,
+    "text": "Add rice & saffron; cook hard-boil 8 min then low 10 min without stirring.",
+    "timer_sec": 1080
+   },
+   {
+    "step": 4,
+    "text": "Raise heat for socarrat 2 minutes; rest 5 minutes covered.",
+    "timer_sec": 420
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "sauerbraten",
+  "title": "Rheinischer Sauerbraten",
+  "country_code": "DE",
+  "cuisine": "german",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "de",
+    "alias": "Sauerbraten"
+   },
+   {
+    "lang": "en",
+    "alias": "Pot Roast marinated"
+   }
+  ],
+  "summary": "Rhenish pot roast marinated in vinegar-spice brine for days, braised till fork-tender with raisin-sauce.",
+  "servings": 5,
+  "prep_minutes": 40,
+  "cook_minutes": 150,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "beef (rump) roast",
+    "amount": 1500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "red wine vinegar",
+    "amount": 250.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "water",
+    "amount": 500.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "onion & carrot & celery",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "bay leaf, clove, juniper",
+    "amount": 5.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "raisins",
+    "amount": 60.0,
+    "unit": "g",
+    "optional": true
+   },
+   {
+    "name": "gingersnap crumbs (thickener)",
+    "amount": 40.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Marinate 3-5 days in vinegar-spice brine in fridge.",
+    "timer_sec": 10800
+   },
+   {
+    "step": 2,
+    "text": "Sear hard on all sides, 15 minutes.",
+    "timer_sec": 900
+   },
+   {
+    "step": 3,
+    "text": "Braise in strained marinade 2 hours at low heat.",
+    "timer_sec": 7200
+   },
+   {
+    "step": 4,
+    "text": "Remove meat; whisk gingersnap crumbs into sauce with raisins.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "yalanji",
+  "title": "Yalanji",
+  "country_code": "SY",
+  "cuisine": "levantine",
+  "category": "appetizer",
+  "diet_tags": [
+   "vegetarian",
+   "vegan"
+  ],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "يالنجي"
+   },
+   {
+    "lang": "ar-levantine",
+    "alias": "يالنجي بسطمو"
+   },
+   {
+    "lang": "de",
+    "alias": "Gefüllte Weinblätter syrisch"
+   },
+   {
+    "lang": "en",
+    "alias": "Syrian Stuffed Vine Leaves"
+   }
+  ],
+  "summary": "Syrian cold stuffed vine leaves with rice, herbs and sour date-and-tamarind dressing.",
+  "servings": 6,
+  "prep_minutes": 55,
+  "cook_minutes": 45,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "vine leaves (jarred, rinsed)",
+    "amount": 500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "short-grain rice",
+    "amount": 250.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "onion, minced",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "parsley, chopped",
+    "amount": 80.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "spring onion, sliced",
+    "amount": 4.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "lemon juice",
+    "amount": 60.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "date syrup (dibs)",
+    "amount": 30.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "olive oil",
+    "amount": 120.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "mint, dried",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "ground allspice",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Mix rice, minced onion, herbs, spices, half the oil and lemon-date syrup.",
+    "timer_sec": null
+   },
+   {
+    "step": 2,
+    "text": "Roll tight bundles in vine leaves, layer in pot.",
+    "timer_sec": null
+   },
+   {
+    "step": 3,
+    "text": "Cover with water, remaining oil and lemon; plate with a lid; simmer 40 minutes.",
+    "timer_sec": 2400
+   },
+   {
+    "step": 4,
+    "text": "Cool fully; serve cold garnished with extra date syrup.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "sheikh-el-mahshi",
+  "title": "Sheikh el Mahshi",
+  "country_code": "SY",
+  "cuisine": "levantine",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "شيخ المحشي"
+   },
+   {
+    "lang": "ar-levantine",
+    "alias": "شيخ المحشي باللوز"
+   },
+   {
+    "lang": "de",
+    "alias": "Gefüllte Lammröllchen mit Joghurtsauce"
+   }
+  ],
+  "summary": "'Sheikh of stuffed dishes': lamb-stuffed eggplant baked in rich tahini-yoghurt sauce with toasted pine nuts.",
+  "servings": 5,
+  "prep_minutes": 40,
+  "cook_minutes": 50,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "baby eggplant, halved & hollowed",
+    "amount": 8.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "ground lamb",
+    "amount": 500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "onion, minced",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "pine nuts, toasted",
+    "amount": 40.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "yoghurt",
+    "amount": 400.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "tahini",
+    "amount": 80.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "lemon juice",
+    "amount": 40.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "garlic, minced",
+    "amount": 4.0,
+    "unit": "clove",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Fry eggplant halves golden; set aside.",
+    "timer_sec": 360
+   },
+   {
+    "step": 2,
+    "text": "Brown lamb with onion and pine nuts 10 minutes.",
+    "timer_sec": 600
+   },
+   {
+    "step": 3,
+    "text": "Stuff eggplants, pack in tray 35 minutes at 180 C.",
+    "timer_sec": 2100
+   },
+   {
+    "step": 4,
+    "text": "Whisk yoghurt-tahini-garlic sauce warmed gently (no boil), pour over, finish 10 minutes.",
+    "timer_sec": 600
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "kubba-mosul",
+  "title": "Kubba Mosul",
+  "country_code": "IQ",
+  "cuisine": "iraqi",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "كبة موصل"
+   },
+   {
+    "lang": "ar-iraqi",
+    "alias": "كبة موصليّة"
+   },
+   {
+    "lang": "en",
+    "alias": "Mosul Kibbeh"
+   }
+  ],
+  "summary": "Iraq's most famous kibbeh: flattened bulgur shells filled with spiced lamb, almonds and golden raisins.",
+  "servings": 6,
+  "prep_minutes": 60,
+  "cook_minutes": 20,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "fine bulgur, soaked",
+    "amount": 300.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "ground beef or lamb",
+    "amount": 600.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "onion, grated",
+    "amount": 1.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "slivered almonds, toasted",
+    "amount": 50.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "golden raisins",
+    "amount": 50.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "ground cummin",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "ground allspice",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": false
+   },
+   {
+    "name": "curry powder",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Knead bulgur with half the meat and grated onion into a smooth shell paste.",
+    "timer_sec": null
+   },
+   {
+    "step": 2,
+    "text": "Fry remaining meat with almonds, raisins and spices 8 minutes.",
+    "timer_sec": 480
+   },
+   {
+    "step": 3,
+    "text": "Shape flat patties; fry until deep golden, 8 minutes.",
+    "timer_sec": 480
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "timman-zaffarani",
+  "title": "Timman Z'afaran",
+  "country_code": "IQ",
+  "cuisine": "iraqi",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar-iraqi",
+    "alias": "تمّن زعفران"
+   },
+   {
+    "lang": "ar",
+    "alias": "أرز بالزعفران مع دجاج"
+   },
+   {
+    "lang": "en",
+    "alias": "Saffron Rice with Chicken"
+   }
+  ],
+  "summary": "Iraqi saffron-rice with braised chicken in dried-lime tomato curry.",
+  "servings": 5,
+  "prep_minutes": 20,
+  "cook_minutes": 60,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "whole chicken, cut into 8",
+    "amount": 1200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "basmati rice",
+    "amount": 500.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "saffron threads, bloomed",
+    "amount": 0.3,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "dried lime (loomi), pierced",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "tomato paste",
+    "amount": 40.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "onion, sliced",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "curry powder",
+    "amount": 10.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Brown chicken and onion 10 minutes.",
+    "timer_sec": 600
+   },
+   {
+    "step": 2,
+    "text": "Simmer with loomi, tomato paste, curry and water 40 minutes.",
+    "timer_sec": 2400
+   },
+   {
+    "step": 3,
+    "text": "Cook rice with saffron water 18 minutes; serve under chicken curry.",
+    "timer_sec": 1080
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "jareesh",
+  "title": "Jareesh (Gulf Wheat Porridge)",
+  "country_code": "SA",
+  "cuisine": "gulf",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar-gulf",
+    "alias": "جريش"
+   },
+   {
+    "lang": "ar",
+    "alias": "جريش مع لحم"
+   },
+   {
+    "lang": "en",
+    "alias": "Crushed Wheat Stew"
+   }
+  ],
+  "summary": "Saudi comfort porridge: crushed wheat simmered with spiced lamb and topped with fried onions.",
+  "servings": 6,
+  "prep_minutes": 15,
+  "cook_minutes": 150,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "crushed wheat (jareesh)",
+    "amount": 350.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "lamb, cubed",
+    "amount": 700.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "onion, grated",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "cumin, coriander",
+    "amount": 8.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "dried lime (loomi)",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "fried onions (garnish)",
+    "amount": 40.0,
+    "unit": "g",
+    "optional": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Sear lamb with grated onion and spices 10 minutes.",
+    "timer_sec": 600
+   },
+   {
+    "step": 2,
+    "text": "Add loomi and water; simmer 60 minutes.",
+    "timer_sec": 3600
+   },
+   {
+    "step": 3,
+    "text": "Stir in crushed wheat; cook low 60 minutes stirring to creamy.",
+    "timer_sec": 3600
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "saloona-lahm",
+  "title": "Saloona Lahm",
+  "country_code": "BH",
+  "cuisine": "gulf",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar-gulf",
+    "alias": "سلونة لحم"
+   },
+   {
+    "lang": "ar",
+    "alias": "مرق الخضار واللحم"
+   },
+   {
+    "lang": "en",
+    "alias": "Gulf Meat Vegetable Stew"
+   }
+  ],
+  "summary": "Everyday Gulf stew: lamb, potato, zucchini and tomato in spiced dried-lime broth.",
+  "servings": 5,
+  "prep_minutes": 20,
+  "cook_minutes": 75,
+  "difficulty": "easy",
+  "ingredients": [
+   {
+    "name": "lamb, cubed",
+    "amount": 700.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "potato, cubed",
+    "amount": 3.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "zucchini, chunked",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "carrot, chunked",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "tomato, grated",
+    "amount": 3.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "dried lime (loomi)",
+    "amount": 2.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "baharat",
+    "amount": 8.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Sear lamb with onion 10 minutes.",
+    "timer_sec": 600
+   },
+   {
+    "step": 2,
+    "text": "Simmer with tomato, loomi and baharat 45 minutes.",
+    "timer_sec": 2700
+   },
+   {
+    "step": 3,
+    "text": "Add vegetables; simmer 20 minutes until tender.",
+    "timer_sec": 1200
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "rfiss-moroccan",
+  "title": "Rfiss (Moroccan Almond Biscuit Crumble)",
+  "country_code": "MA",
+  "cuisine": "maghrebian",
+  "category": "dessert",
+  "diet_tags": [
+   "vegetarian"
+  ],
+  "titles_variants": [
+   {
+    "lang": "ar-maghrebian",
+    "alias": "الرفيس بالفريكة"
+   },
+   {
+    "lang": "ar",
+    "alias": "رفيس"
+   },
+   {
+    "lang": "fr",
+    "alias": "Rfiss aux amandes"
+   }
+  ],
+  "summary": "Moroccan sweet crumble of crushed biscuits, toasted almonds and honey in melted butter.",
+  "servings": 6,
+  "prep_minutes": 20,
+  "cook_minutes": 10,
+  "difficulty": "easy",
+  "ingredients": [
+   {
+    "name": "petit-beurre biscuits, crushed",
+    "amount": 300.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "almonds, toasted & ground",
+    "amount": 150.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "honey",
+    "amount": 150.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "butter, melted",
+    "amount": 100.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "cinnamon",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Mix crushed biscuits with ground almonds and cinnamon.",
+    "timer_sec": null
+   },
+   {
+    "step": 2,
+    "text": "Stir in melted butter and honey; shape small balls, 10 minutes rest.",
+    "timer_sec": 600
+   },
+   {
+    "step": 3,
+    "text": "Roll in extra crushed almonds; cool.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "chorba-frik",
+  "title": "Chorba Frik",
+  "country_code": "DZ",
+  "cuisine": "maghrebian",
+  "category": "soup",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "شوربة فريك"
+   },
+   {
+    "lang": "ar-maghrebian",
+    "alias": "جري شوربة"
+   },
+   {
+    "lang": "fr",
+    "alias": "Chorba frik à l'agneau"
+   }
+  ],
+  "summary": "Algerian Ramadan soup: lamb, freekeh (green cracked wheat), tomato and mint.",
+  "servings": 6,
+  "prep_minutes": 15,
+  "cook_minutes": 90,
+  "difficulty": "medium",
+  "ingredients": [
+   {
+    "name": "lamb, cubed",
+    "amount": 600.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "freekeh (green cracked wheat), rinsed",
+    "amount": 200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "onion & carrot & celery mix, finely diced",
+    "amount": 300.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "tomato, grated",
+    "amount": 3.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "cilantro & parsley & mint, chopped",
+    "amount": 100.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "ground coriander",
+    "amount": 2.0,
+    "unit": "tsp",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Brown lamb and onion 10 min; add tomato and herbs; simmer 45 min.",
+    "timer_sec": 2700
+   },
+   {
+    "step": 2,
+    "text": "Add rinsed freekeh; simmer low 35 minutes more until creamy.",
+    "timer_sec": 2100
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "lablabi",
+  "title": "Lablabi",
+  "country_code": "TN",
+  "cuisine": "maghrebian",
+  "category": "main",
+  "diet_tags": [
+   "vegetarian"
+  ],
+  "titles_variants": [
+   {
+    "lang": "ar",
+    "alias": "لبلابي"
+   },
+   {
+    "lang": "ar-maghrebian",
+    "alias": "لبلابي بالطاجين"
+   },
+   {
+    "lang": "fr",
+    "alias": "Lablabi au cumin"
+   }
+  ],
+  "summary": "Tunisian cumin-chickpea soup over torn day-old bread with harissa and olive oil.",
+  "servings": 4,
+  "prep_minutes": 10,
+  "cook_minutes": 60,
+  "difficulty": "easy",
+  "ingredients": [
+   {
+    "name": "chickpeas, soaked",
+    "amount": 300.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "stale bread, torn",
+    "amount": 200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "cumin, ground",
+    "amount": 15.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "harissa",
+    "amount": 30.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "olive oil",
+    "amount": 80.0,
+    "unit": "ml",
+    "optional": false
+   },
+   {
+    "name": "garlic",
+    "amount": 4.0,
+    "unit": "clove",
+    "optional": false
+   },
+   {
+    "name": "egg (poached, optional)",
+    "amount": 4.0,
+    "unit": "piece",
+    "optional": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Simmer chickpeas with garlic and cumin until very soft, 55 minutes.",
+    "timer_sec": 3300
+   },
+   {
+    "step": 2,
+    "text": "Layer torn bread in bowls; ladle chickpea broth with harissa-stirred olive oil.",
+    "timer_sec": null
+   }
+  ],
+  "source_name": "curated_seed"
+ },
+ {
+  "canonical_slug": "biryani-iraqi",
+  "title": "Iraqi Biryani",
+  "country_code": "IQ",
+  "cuisine": "iraqi",
+  "category": "main",
+  "diet_tags": [],
+  "titles_variants": [
+   {
+    "lang": "ar-iraqi",
+    "alias": "برياني عراقي"
+   },
+   {
+    "lang": "ar",
+    "alias": "برياني"
+   },
+   {
+    "lang": "en",
+    "alias": "Iraqi-style Biryani"
+   }
+  ],
+  "summary": "Iraqi take on biryani: fried vermicelli-crumbs, chicken, potatoes and spice-syrup soaked rice.",
+  "servings": 6,
+  "prep_minutes": 30,
+  "cook_minutes": 80,
+  "difficulty": "hard",
+  "ingredients": [
+   {
+    "name": "chicken, cut into 8",
+    "amount": 1200.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "basmati rice",
+    "amount": 600.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "vermicelli, crumbled & toasted",
+    "amount": 60.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "potato, fried chunked",
+    "amount": 3.0,
+    "unit": "piece",
+    "optional": false
+   },
+   {
+    "name": "garam masala",
+    "amount": 12.0,
+    "unit": "g",
+    "optional": false
+   },
+   {
+    "name": "raisins & almonds",
+    "amount": 60.0,
+    "unit": "g",
+    "optional": true
+   },
+   {
+    "name": "turmeric",
+    "amount": 5.0,
+    "unit": "g",
+    "optional": false
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "text": "Brown chicken with onion & masala 12 min; simmer 35 min.",
+    "timer_sec": 2820
+   },
+   {
+    "step": 2,
+    "text": "Cook rice with turmeric and toasted vermicelli 18 min.",
+    "timer_sec": 1080
+   },
+   {
+    "step": 3,
+    "text": "Layer chicken, rice, fried potatoes, nuts and raisins; steam covered 15 min.",
+    "timer_sec": 900
+   }
+  ],
+  "source_name": "curated_seed"
+ }
+]

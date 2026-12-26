@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Virtuelle Umgebungen
+.venv*/
+venv/
+
+# Modelle, grosse Binaries & Downloads (bleiben lokal)
+models/
+tools/llama/bin/
+*.FCBak
+*.gguf
+*.onnx
+
+# Lokale Datenbanken / Laufzeitdaten
+storage/*.db
+storage/*.db-shm
+storage/*.db-wal
+skill_usage.db
+.firstboot_runtime/
+tools/_preflash/
+
+# Grosse Rohdatensaetze (Build-Inputs, bleiben lokal)
+tools/_raw/
+
+# Node-Abhaengigkeiten (z. B. in Skills)
+node_modules/
+
+# Betriebssystem / Editor
+.DS_Store
+Thumbs.db

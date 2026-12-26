@@ -1,0 +1,16 @@
+[Unit]
+Description=LiveFlow Board — Lokale Sprach-Pipeline
+After=sound.target
+StartLimitIntervalSec=300
+
+[Service]
+Type=simple
+User=%i
+EnvironmentFile=-/etc/liveflow/environment
+ExecStart=%h/.liveflow/venv/bin/liveflow run
+Restart=on-failure
+RestartSec=5
+SupplementaryGroups=audio gpio
+
+[Install]
+WantedBy=graphical.target
