@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/FouaadAI/LiveFlow-Board/docs/pack_manifest_schema.json",
+  "title": "LiveFlow Pack & Update Manifest",
+  "description": "Manifest contract for the offline-first Flutter app. A manifest describes immutable packs (models, voices, databases, UI packs) across four update channels. All downloads are verified against SHA-256 before an atomic swap.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "manifest_version", "generated_at", "channel_versions", "packs"],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Manifest schema version understood by the app."
+    },
+    "manifest_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Opaque, sortable version of the whole manifest (e.g. date or semver)."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC timestamp when the manifest was generated."
+    },
+    "release_tag": {
+      "type": "string",
+      "description": "GitHub release tag that hosts the assets (e.g. assets-v1)."
+    },
+    "channel_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["manifest", "models", "databases", "packs"],
+      "properties": {
+        "manifest": { "type": "string", "minLength": 1 },
+        "models": { "type": "string", "minLength": 1 },
+        "databases": { "type": "string", "minLength": 1 },
+        "packs": { "type": "string", "minLength": 1 }
+      },
+      "description": "Latest version per update channel. Used for the diff view and ETag/version checks."
+    },
+    "packs": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Pack" }
+    }
+  },
+  "$defs": {
+    "Sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Lower-case hex SHA-256 digest."
+    },
+    "UrlList": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "format": "uri" },
+      "description": "Primary URL first; further entries are mirrors/fallbacks."
+    },
+    "Pack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "type", "channel", "version", "title", "description",
+        "size_bytes", "min_free_storage_mb", "min_free_ram_mb", "changelog",
+        "bundled", "requires", "archives", "files"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$",
+          "description": "Stable pack identifier, e.g. db.content or model.gemma-4-e2b."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["database", "model", "voice", "pack", "schema", "runtime"]
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["manifest", "models", "databases", "packs"]
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Pack version. Compared lexicographically/numerically by the update engine."
+        },
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Total download size (sum of archive parts and direct files)."
+        },
+        "min_free_storage_mb": { "type": "integer", "minimum": 0 },
+        "min_free_ram_mb": { "type": "integer", "minimum": 0 },
+        "changelog": { "type": "string" },
+        "bundled": {
+          "type": "boolean",
+          "description": "True when the pack is already part of the APK and needs no download."
+        },
+        "requires": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Pack ids that must be installed before this pack can be activated."
+        },
+        "archives": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Archive" }
+        },
+        "files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DirectFile" }
+        }
+      }
+    },
+    "Archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "format", "parts", "members"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "format": {
+          "type": "string",
+          "enum": ["tar", "tar.gz", "tgz", "zip"],
+          "description": "Archive container format. Multi-part archives are concatenated in 'parts' order before extraction."
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/ArchivePart" }
+        },
+        "members": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/ArchiveMember" }
+        }
+      }
+    },
+    "ArchivePart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "urls", "size_bytes", "sha256"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "urls": { "$ref": "#/$defs/UrlList" },
+        "size_bytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "$ref": "#/$defs/Sha256" }
+      }
+    },
+    "ArchiveMember": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["archive_path", "target_path", "size_bytes", "sha256"],
+      "properties": {
+        "archive_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path inside the archive, e.g. storage/recipes.db. Must not be absolute or contain '..'."
+        },
+        "target_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Relative target path under the app data root, e.g. databases/recipes.db."
+        },
+        "size_bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "$ref": "#/$defs/Sha256" }
+      }
+    },
+    "DirectFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target_path", "urls", "size_bytes", "sha256"],
+      "properties": {
+        "target_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Relative target path under the app data root, e.g. models/llm/Qwen3.5-2B-Q4_K_M.gguf."
+        },
+        "urls": { "$ref": "#/$defs/UrlList" },
+        "size_bytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "$ref": "#/$defs/Sha256" }
+      }
+    }
+  }
+}

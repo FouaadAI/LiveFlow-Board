@@ -1,0 +1,267 @@
+import 'package:flutter/material.dart';
+
+import '../../app.dart';
+import '../../core/i18n/i18n.dart';
+import '../briefing/briefing_screen.dart';
+import '../common/widgets.dart';
+import '../emergency/emergency_screen.dart';
+import '../kids/kids_screen.dart';
+import '../mushaf/mushaf_screen.dart';
+import '../recipes/recipes_screen.dart';
+import '../scribe/scribe_screen.dart';
+import '../voice/voice_sheet.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, required this.onOpenTab});
+
+  final void Function(int index) onOpenTab;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _refreshing = false;
+
+  Future<void> _refreshDevice() async {
+    setState(() => _refreshing = true);
+    try {
+      await AppScope.of(context).refreshDevice();
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  Future<void> _openModule(String moduleId, WidgetBuilder builder) async {
+    final services = AppScope.of(context);
+    await services.onModuleChanged(moduleId);
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: builder));
+    await services.onModuleChanged('home');
+  }
+
+  void _openVoice() {
+    final services = AppScope.of(context);
+    services.onModuleChanged('voice');
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const VoiceSheet(),
+    ).whenComplete(() => services.onModuleChanged('home'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = AppScope.of(context);
+    final settings = services.settings;
+    final t = context.tr;
+    final specs = services.deviceSpecs;
+    final activeModel = services.registry.byId(settings.activeModelId);
+    final hasContentPack = services.content.hasRecipes ||
+        services.content.hasSacred ||
+        services.content.hasKids;
+
+    return RefreshIndicator(
+      onRefresh: _refreshDevice,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t('home.greeting'), style: Theme.of(context).textTheme.headlineSmall),
+                    const SizedBox(height: 2),
+                    Text(
+                      t('home.subtitle'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              StatusPill(
+                label: t('home.offline_badge'),
+                color: Colors.green,
+                icon: Icons.offline_bolt_outlined,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SectionCard(
+            title: t('home.device'),
+            icon: Icons.phone_android,
+            trailing: _refreshing
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : IconButton(
+                    tooltip: t('common.refresh'),
+                    onPressed: _refreshDevice,
+                    icon: const Icon(Icons.refresh),
+                  ),
+            child: Column(
+              children: [
+                InfoRow(
+                  icon: Icons.memory,
+                  label: t('home.ram'),
+                  value: t('home.ram_free', args: {
+                    'free': specs.availableRamMb.round().toString(),
+                    'total': specs.totalRamMb.round().toString(),
+                  }),
+                ),
+                InfoRow(
+                  icon: Icons.storage,
+                  label: t('home.storage'),
+                  value: t('home.storage_free', args: {
+                    'free': specs.freeStorageMb.round().toString(),
+                  }),
+                ),
+                InfoRow(
+                  icon: Icons.battery_charging_full,
+                  label: t('common.status'),
+                  value:
+                      '${specs.batteryPercent.round()}% · ${specs.thermalLabel} · ${specs.model}',
+                ),
+              ],
+            ),
+          ),
+          SectionCard(
+            title: t('home.active_model'),
+            icon: Icons.auto_awesome,
+            trailing: TextButton(
+              onPressed: () => widget.onOpenTab(1),
+              child: Text(t('nav.models')),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    activeModel?.name ?? t('home.no_model'),
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                ),
+                if (activeModel != null)
+                  StatusPill(label: t('models.active'), color: Colors.green, icon: Icons.check_circle),
+              ],
+            ),
+          ),
+          if (!hasContentPack)
+            SectionCard(
+              title: t('home.pack_missing'),
+              icon: Icons.inventory_2_outlined,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.icon(
+                  onPressed: () => widget.onOpenTab(2),
+                  icon: const Icon(Icons.download),
+                  label: Text(t('home.install_packs')),
+                ),
+              ),
+            ),
+          SectionCard(
+            title: t('home.voice_assistant'),
+            icon: Icons.mic,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  t('voice.hint'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: _openVoice,
+                  icon: const Icon(Icons.mic_none),
+                  label: Text(t('home.tap_to_speak')),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(t('home.modules'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.55,
+            children: [
+              _ModuleTile(
+                icon: Icons.restaurant_menu,
+                label: t('recipes.title'),
+                onTap: () => _openModule('recipes', (_) => const RecipesScreen()),
+              ),
+              _ModuleTile(
+                icon: Icons.menu_book,
+                label: t('mushaf.title'),
+                onTap: () => _openModule('mushaf', (_) => const MushafScreen()),
+              ),
+              _ModuleTile(
+                icon: Icons.child_care,
+                label: t('kids.title'),
+                onTap: () => _openModule('kids', (_) => const KidsScreen()),
+              ),
+              _ModuleTile(
+                icon: Icons.edit_note,
+                label: t('scribe.title'),
+                onTap: () => _openModule('scribe', (_) => const ScribeScreen()),
+              ),
+              _ModuleTile(
+                icon: Icons.emergency,
+                label: t('emergency.title'),
+                onTap: () => _openModule('emergency', (_) => const EmergencyScreen()),
+              ),
+              _ModuleTile(
+                icon: Icons.wb_sunny_outlined,
+                label: t('briefing.today'),
+                onTap: () => _openModule('briefing', (_) => const BriefingScreen()),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModuleTile extends StatelessWidget {
+  const _ModuleTile({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: theme.colorScheme.primary, size: 28),
+              const Spacer(),
+              Text(
+                label,
+                style: theme.textTheme.titleSmall,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

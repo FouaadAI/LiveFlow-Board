@@ -1,0 +1,81 @@
+# Changelog
+
+Alle nennenswerten Änderungen an LiveFlow Board / LiveFlow OS.
+Format orientiert an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
+Versionierung nach [SemVer](https://semver.org/lang/de/).
+
+## [Unreleased]
+
+- Offen: native Android-Binaries (`libliveflow_ai.so` für llama.cpp/whisper.cpp/Piper),
+  echte Geräte-Benchmarks, Produktions-Keystore, Lizenzprüfung der Inhalte/Stimmen,
+  öffentliches Manifest-Hosting (siehe `docs/flutter_release_checklist.md`).
+
+## Flutter App 1.0.0 – 2026-12-26
+
+Erste vollständige, offline-first Android-App unter `app/` auf Basis des Python-Kerns
+und des Release `assets-v1`. Der Python-Kern (`core/`, `modules/`, `ui/server.py`) bleibt
+unverändert (1.482 Tests grün).
+
+### Added
+
+- **App-Gerüst (`app/`)**: Flutter 3.41.8 / Dart 3.11.5, Paket `liveflow`, Org
+  `com.fouaadai` (Android `com.fouaadai.liveflow`), minSdk 24, targetSdk 36.
+  Startet vollständig offline; die 6,4 GB Assets sind **nicht** in die APK eingebettet.
+- **i18n & Barrierefreiheit**: 40 Sprachen aus `modules/i18n.py` exportiert (586 Keys),
+  RTL (`ar`, `he`, `fa`, `ur`), Fallback-Kette exakt → Familie → `en` → Key,
+  Themes (Hell/Dunkel/Auto/High-Contrast), Schriftgrößen, Blind-First-Modus,
+  Untertitel- und Leselineal-Einstellungen, Onboarding in 4 Schritten.
+- **Datenbanken**: beschreibbare Nutzer-DB `liveflow.db` (WAL, versionierte Migrationen,
+  Schema v2) getrennt von read-only Content-DBs (`recipes.db`, `sacred_islam.db`,
+  `kids_learn.db`, `query_only=ON`).
+- **RAM-Kalkulator & Modell-Registry**: 4 Modelle von ultra-leicht bis groß
+  (Qwen3.5 0.8B/2B/4B, Gemma 4 E2B) mit echten Größen/Hashes; Formel
+  `Gewichte·1,05 + KV-Cache + Runtime-Overhead + OS/Audio-Puffer`; Ampeln grün/gelb/rot,
+  konkreter Fallback-Vorschlag, Cloud-/Hub-Hinweis nur mit ausdrücklichem Opt-in,
+  aufklappbare RAM-Aufschlüsselung.
+- **Download- & Update-Engine**: manifestgesteuert, Mirror-Fallback, HTTP-Range/Resume,
+  Pause/Fortsetzen, Abbruch mit Cleanup, Mehrteiler-Assembly, Streaming-Tar-Extraktor
+  (SHA-256 on the fly) und ZIP, Pflicht-`SHA256SUMS`-Prüfung, transaktionales Staging,
+  Atomic Swap + Rollback. „Nach Updates suchen" mit ETag/`If-None-Match`/304, Changelog,
+  Downloadgröße, Speicher-/RAM-Kompatibilität, getrennte Kanäle `manifest`, `models`,
+  `databases`, `packs`.
+- **On-Demand-Lifecycle**: `ResourceArbiter` (Mutex, nur eine aktive Ressource),
+  `ModelLifecycleManager` mit Unload bei Modul-/Moduswechsel; beim Schließen/Pausieren
+  Session-Checkpoint, WAL-Checkpoint, Worker-Stopp.
+- **Sprach- & KI-Pipeline**: FastRouter-Portierung (38 Intents, 105 Patterns, Parität
+  mit `core/fast_router.py`, Unicode-Word-Boundaries), `VoicePipeline` mit lokalem
+  Routing ohne LLM, OS-TTS (`flutter_tts`) / OS-STT (`speech_to_text`) als Fallback,
+  ehrliche Meldung ohne lokales Modell, keine Cloud-Aufrufe.
+- **Kernmodule**: Home/Briefing, Rezepte, Mushaf/Afasy, Kinder, Scribe, Notfall,
+  Settings, Storage-Manager, Updates, Modelle, Onboarding.
+- **Native Bridge**: MethodChannel `com.fouaadai.liveflow/device` und `/ai` in
+  `MainActivity.kt`; `/ai` ist ein Stub (`NATIVE_UNAVAILABLE`), bis die JNI-Bibliothek
+  gebaut ist.
+- **Tests & Doku**: 14 Testdateien (124 Tests, `flutter test`), `flutter analyze` sauber;
+  `docs/flutter_app_architecture.md`, `docs/pack_manifest_schema.json`,
+  `docs/flutter_release_checklist.md`; Generator `tools/flutter/generate_assets.py`;
+  Skripte `tools/flutter/test_all.ps1`, `build_android.ps1`, `release_android.ps1`.
+
+### Known Limitations
+
+- Native Binaries für llama.cpp/whisper.cpp/Piper fehlen (offener Punkt); lokale
+  LLM-/STT-/TTS-Ausführung ist daher derzeit über die Bridge nicht verfügbar.
+- Keine echten Geräte-Benchmarks; RAM-Formel ist konservativ, aber nicht gemessen.
+- Release-Build ist mit dem Debug-Key signiert (Flutter-Template) – vor Store-Einreichung
+  Produktions-Keystore konfigurieren.
+- Downloads laufen im Vordergrund (kein WorkManager/Foreground-Service).
+- Mushaf-Audio wird angezeigt, aber noch nicht abgespielt.
+- Manifest/Assets liegen im privaten Repo; Endnutzer benötigen Token oder einen Mirror.
+- iOS-/Desktop-Builds sind nicht angelegt (Architektur ist darauf vorbereitet).
+
+## assets-v1 – 2026-12-26
+
+- GitHub-Release `assets-v1` mit 12 Assets (6.433 MB): Modelle, Content-Datenbanken,
+  Rohdaten, venv und Werkzeuge; als Download-Quelle für die Flutter-App und
+  `docs/flutter_app_architecture.md` dokumentiert.
+- Release-Assets in `ASSETS.md` dokumentiert.
+
+## Initial – 2026-12
+
+- Python-Kern (FastRouter, i18n, Module, UI-Server) mit 1.482 Tests als privates Repo
+  `FouaadAI/LiveFlow-Board` veröffentlicht.

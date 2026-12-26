@@ -1,0 +1,6 @@
+{
+  "description": "Deterministic fixtures for offline manifest updates and checksum failures.",
+  "hello_sha256": "d709f86a26077ca8a0cbd6dee0f4b688a819287fd4523b002a29591065470287",
+  "hello_v2_sha256": "bac530e4aaae33b3ff5d5000ceff73ad24a6899f53e51cb37da37f9ad52ef3a4",
+  "generated_at": "2026-12-26T00:00:00Z"
+}

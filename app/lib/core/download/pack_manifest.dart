@@ -1,0 +1,381 @@
+import 'dart:convert';
+
+class PackManifestException implements Exception {
+  PackManifestException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'PackManifestException($message)';
+}
+
+final RegExp _sha256Pattern = RegExp(r'^[a-f0-9]{64}$');
+final RegExp _packIdPattern = RegExp(r'^[a-z0-9][a-z0-9._-]{2,63}$');
+
+const Set<String> packChannels = {'manifest', 'models', 'databases', 'packs'};
+const Set<String> packTypes = {'database', 'model', 'voice', 'pack', 'schema', 'runtime'};
+const Set<String> archiveFormats = {'tar', 'tar.gz', 'tgz', 'zip'};
+
+class ArchivePart {
+  const ArchivePart({
+    required this.name,
+    required this.urls,
+    required this.sizeBytes,
+    required this.sha256,
+  });
+
+  final String name;
+  final List<String> urls;
+  final int sizeBytes;
+  final String sha256;
+
+  factory ArchivePart.fromJson(Map<String, dynamic> json) {
+    final urls = (json['urls'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .toList();
+    if (urls.isEmpty) {
+      throw PackManifestException('Archive part "${json['name']}" has no URLs');
+    }
+    return ArchivePart(
+      name: _requireString(json, 'name'),
+      urls: urls,
+      sizeBytes: _requireInt(json, 'size_bytes'),
+      sha256: _requireSha(json, 'sha256'),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'urls': urls,
+        'size_bytes': sizeBytes,
+        'sha256': sha256,
+      };
+}
+
+class ArchiveMember {
+  const ArchiveMember({
+    required this.archivePath,
+    required this.targetPath,
+    required this.sizeBytes,
+    required this.sha256,
+  });
+
+  final String archivePath;
+  final String targetPath;
+  final int sizeBytes;
+  final String sha256;
+
+  factory ArchiveMember.fromJson(Map<String, dynamic> json) {
+    final archivePath = _requireString(json, 'archive_path');
+    final targetPath = _requireString(json, 'target_path');
+    _assertSafeRelativePath(archivePath, 'archive_path');
+    _assertSafeRelativePath(targetPath, 'target_path');
+    return ArchiveMember(
+      archivePath: archivePath,
+      targetPath: targetPath,
+      sizeBytes: _requireInt(json, 'size_bytes'),
+      sha256: _requireSha(json, 'sha256'),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'archive_path': archivePath,
+        'target_path': targetPath,
+        'size_bytes': sizeBytes,
+        'sha256': sha256,
+      };
+}
+
+class PackArchive {
+  const PackArchive({
+    required this.id,
+    required this.format,
+    required this.parts,
+    required this.members,
+  });
+
+  final String id;
+  final String format;
+  final List<ArchivePart> parts;
+  final List<ArchiveMember> members;
+
+  factory PackArchive.fromJson(Map<String, dynamic> json) {
+    final format = _requireString(json, 'format');
+    if (!archiveFormats.contains(format)) {
+      throw PackManifestException('Unsupported archive format "$format"');
+    }
+    final parts = (json['parts'] as List<dynamic>? ?? const [])
+        .map((e) => ArchivePart.fromJson(e as Map<String, dynamic>))
+        .toList();
+    if (parts.isEmpty) {
+      throw PackManifestException('Archive "${json['id']}" has no parts');
+    }
+    final members = (json['members'] as List<dynamic>? ?? const [])
+        .map((e) => ArchiveMember.fromJson(e as Map<String, dynamic>))
+        .toList();
+    if (members.isEmpty) {
+      throw PackManifestException('Archive "${json['id']}" has no members');
+    }
+    return PackArchive(
+      id: _requireString(json, 'id'),
+      format: format,
+      parts: parts,
+      members: members,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'format': format,
+        'parts': parts.map((e) => e.toJson()).toList(),
+        'members': members.map((e) => e.toJson()).toList(),
+      };
+}
+
+class DirectFile {
+  const DirectFile({
+    required this.targetPath,
+    required this.urls,
+    required this.sizeBytes,
+    required this.sha256,
+  });
+
+  final String targetPath;
+  final List<String> urls;
+  final int sizeBytes;
+  final String sha256;
+
+  factory DirectFile.fromJson(Map<String, dynamic> json) {
+    final targetPath = _requireString(json, 'target_path');
+    _assertSafeRelativePath(targetPath, 'target_path');
+    final urls = (json['urls'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .toList();
+    if (urls.isEmpty) {
+      throw PackManifestException('Direct file "$targetPath" has no URLs');
+    }
+    return DirectFile(
+      targetPath: targetPath,
+      urls: urls,
+      sizeBytes: _requireInt(json, 'size_bytes'),
+      sha256: _requireSha(json, 'sha256'),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'target_path': targetPath,
+        'urls': urls,
+        'size_bytes': sizeBytes,
+        'sha256': sha256,
+      };
+}
+
+class Pack {
+  const Pack({
+    required this.id,
+    required this.type,
+    required this.channel,
+    required this.version,
+    required this.title,
+    required this.description,
+    required this.sizeBytes,
+    required this.minFreeStorageMb,
+    required this.minFreeRamMb,
+    required this.changelog,
+    required this.bundled,
+    required this.requires,
+    required this.archives,
+    required this.files,
+  });
+
+  final String id;
+  final String type;
+  final String channel;
+  final String version;
+  final String title;
+  final String description;
+  final int sizeBytes;
+  final int minFreeStorageMb;
+  final int minFreeRamMb;
+  final String changelog;
+  final bool bundled;
+  final List<String> requires;
+  final List<PackArchive> archives;
+  final List<DirectFile> files;
+
+  bool get hasDownloadPayload => archives.isNotEmpty || files.isNotEmpty;
+
+  factory Pack.fromJson(Map<String, dynamic> json) {
+    final id = _requireString(json, 'id');
+    if (!_packIdPattern.hasMatch(id)) {
+      throw PackManifestException('Invalid pack id "$id"');
+    }
+    final type = _requireString(json, 'type');
+    if (!packTypes.contains(type)) {
+      throw PackManifestException('Invalid pack type "$type" for $id');
+    }
+    final channel = _requireString(json, 'channel');
+    if (!packChannels.contains(channel)) {
+      throw PackManifestException('Invalid channel "$channel" for $id');
+    }
+    return Pack(
+      id: id,
+      type: type,
+      channel: channel,
+      version: _requireString(json, 'version'),
+      title: _requireString(json, 'title'),
+      description: (json['description'] as String?) ?? '',
+      sizeBytes: _requireInt(json, 'size_bytes'),
+      minFreeStorageMb: _requireInt(json, 'min_free_storage_mb'),
+      minFreeRamMb: _requireInt(json, 'min_free_ram_mb'),
+      changelog: (json['changelog'] as String?) ?? '',
+      bundled: json['bundled'] == true,
+      requires: (json['requires'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      archives: (json['archives'] as List<dynamic>? ?? const [])
+          .map((e) => PackArchive.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      files: (json['files'] as List<dynamic>? ?? const [])
+          .map((e) => DirectFile.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'type': type,
+        'channel': channel,
+        'version': version,
+        'title': title,
+        'description': description,
+        'size_bytes': sizeBytes,
+        'min_free_storage_mb': minFreeStorageMb,
+        'min_free_ram_mb': minFreeRamMb,
+        'changelog': changelog,
+        'bundled': bundled,
+        'requires': requires,
+        'archives': archives.map((e) => e.toJson()).toList(),
+        'files': files.map((e) => e.toJson()).toList(),
+      };
+}
+
+class PackManifest {
+  const PackManifest({
+    required this.schemaVersion,
+    required this.manifestVersion,
+    required this.generatedAt,
+    required this.releaseTag,
+    required this.channelVersions,
+    required this.packs,
+  });
+
+  final int schemaVersion;
+  final String manifestVersion;
+  final String generatedAt;
+  final String releaseTag;
+  final Map<String, String> channelVersions;
+  final List<Pack> packs;
+
+  Pack? packById(String id) {
+    for (final pack in packs) {
+      if (pack.id == id) return pack;
+    }
+    return null;
+  }
+
+  static PackManifest parse(String raw) {
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } catch (error) {
+      throw PackManifestException('Manifest is not valid JSON: $error');
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw PackManifestException('Manifest root must be a JSON object');
+    }
+    return PackManifest.fromJson(decoded);
+  }
+
+  factory PackManifest.fromJson(Map<String, dynamic> json) {
+    final schemaVersion = _requireInt(json, 'schema_version');
+    if (schemaVersion != 1) {
+      throw PackManifestException('Unsupported manifest schema_version $schemaVersion');
+    }
+    final rawChannels = json['channel_versions'];
+    if (rawChannels is! Map<String, dynamic>) {
+      throw PackManifestException('channel_versions missing');
+    }
+    final channels = <String, String>{};
+    for (final channel in packChannels) {
+      final value = rawChannels[channel];
+      if (value is! String || value.isEmpty) {
+        throw PackManifestException('channel_versions.$channel missing');
+      }
+      channels[channel] = value;
+    }
+    final rawPacks = json['packs'];
+    if (rawPacks is! List<dynamic>) {
+      throw PackManifestException('packs missing');
+    }
+    final packs = rawPacks
+        .map((e) => Pack.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final ids = <String>{};
+    for (final pack in packs) {
+      if (!ids.add(pack.id)) {
+        throw PackManifestException('Duplicate pack id "${pack.id}"');
+      }
+    }
+    return PackManifest(
+      schemaVersion: schemaVersion,
+      manifestVersion: _requireString(json, 'manifest_version'),
+      generatedAt: _requireString(json, 'generated_at'),
+      releaseTag: (json['release_tag'] as String?) ?? '',
+      channelVersions: channels,
+      packs: packs,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'schema_version': schemaVersion,
+        'manifest_version': manifestVersion,
+        'generated_at': generatedAt,
+        'release_tag': releaseTag,
+        'channel_versions': channelVersions,
+        'packs': packs.map((e) => e.toJson()).toList(),
+      };
+}
+
+String _requireString(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value is! String || value.isEmpty) {
+    throw PackManifestException('Missing or invalid "$key"');
+  }
+  return value;
+}
+
+int _requireInt(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value is! num || value < 0) {
+    throw PackManifestException('Missing or invalid "$key"');
+  }
+  return value.toInt();
+}
+
+String _requireSha(Map<String, dynamic> json, String key) {
+  final value = _requireString(json, key).toLowerCase();
+  if (!_sha256Pattern.hasMatch(value)) {
+    throw PackManifestException('Invalid SHA-256 in "$key"');
+  }
+  return value;
+}
+
+void _assertSafeRelativePath(String path, String field) {
+  final normalized = path.replaceAll('\\', '/');
+  if (normalized.startsWith('/') ||
+      normalized.contains(':') ||
+      normalized.split('/').any((part) => part == '..' || part == '.')) {
+    throw PackManifestException('Unsafe path in $field: $path');
+  }
+}

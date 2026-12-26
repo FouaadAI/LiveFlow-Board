@@ -1,0 +1,686 @@
+{
+  "schema_version": 1,
+  "manifest_version": "2026.12.26",
+  "generated_at": "2026-12-26T00:00:00Z",
+  "release_tag": "assets-v1",
+  "channel_versions": {
+    "manifest": "2026.12.26",
+    "models": "1.0.0",
+    "databases": "1.0.0",
+    "packs": "1.0.0"
+  },
+  "packs": [
+    {
+      "id": "db.content",
+      "type": "database",
+      "channel": "databases",
+      "version": "1.0.0",
+      "title": "LiveFlow content databases",
+      "description": "Recipes, Mushaf/Quran and Kids vocabulary databases (read-only).",
+      "size_bytes": 322873856,
+      "min_free_storage_mb": 700,
+      "min_free_ram_mb": 0,
+      "changelog": "Initial assets-v1 content databases.",
+      "bundled": false,
+      "requires": [],
+      "archives": [
+        {
+          "id": "storage",
+          "format": "tar",
+          "parts": [
+            {
+              "name": "liveflow-storage.tar",
+              "urls": [
+                "https://github.com/FouaadAI/LiveFlow-Board/releases/download/assets-v1/liveflow-storage.tar"
+              ],
+              "size_bytes": 322873856,
+              "sha256": "6f246dc8310febbb0285db17554ace9498962d19147663ce752152a0463adc3e"
+            }
+          ],
+          "members": [
+            {
+              "archive_path": "storage/recipes.db",
+              "target_path": "databases/recipes.db",
+              "size_bytes": 287367168,
+              "sha256": "7f871c2b10d32365aca8aeba9076bcfe5e3b9569095a0f399e48f92664bd2186"
+            },
+            {
+              "archive_path": "storage/sacred_islam.db",
+              "target_path": "databases/sacred_islam.db",
+              "size_bytes": 34856960,
+              "sha256": "92f14979d27aad7f95a7efac6ec1df7e937e5163858b4643f9d7618e2b8aafdd"
+            },
+            {
+              "archive_path": "storage/kids_learn.db",
+              "target_path": "databases/kids_learn.db",
+              "size_bytes": 344064,
+              "sha256": "f0ff55a41ae8d95da8eeb829b3d6643786dd4edf53453085ae4ba9e7617e3326"
+            }
+          ]
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": "model.gemma-4-e2b",
+      "type": "model",
+      "channel": "models",
+      "version": "1.0.0",
+      "title": "Gemma 4 E2B (Q4_K_M)",
+      "description": "Local LLM from assets-v1, 2.96 GB GGUF.",
+      "size_bytes": 3106738272,
+      "min_free_storage_mb": 7000,
+      "min_free_ram_mb": 4100,
+      "changelog": "Initial assets-v1 Gemma 4 E2B model.",
+      "bundled": false,
+      "requires": [],
+      "archives": [
+        {
+          "id": "llm",
+          "format": "tar",
+          "parts": [
+            {
+              "name": "liveflow-models-llm.tar.part-aa",
+              "urls": [
+                "https://github.com/FouaadAI/LiveFlow-Board/releases/download/assets-v1/liveflow-models-llm.tar.part-aa"
+              ],
+              "size_bytes": 1572864000,
+              "sha256": "13752fb18185d47e39e3befdeb75db6ad83fa2ee89e67dc848c389b70ff05aad"
+            },
+            {
+              "name": "liveflow-models-llm.tar.part-ab",
+              "urls": [
+                "https://github.com/FouaadAI/LiveFlow-Board/releases/download/assets-v1/liveflow-models-llm.tar.part-ab"
+              ],
+              "size_bytes": 1533876736,
+              "sha256": "905ec309336e2d6efd8a0e5ea21e0c996bb5db57b64feee8ed4e6e7f1687e0c4"
+            }
+          ],
+          "members": [
+            {
+              "archive_path": "models/llm/gemma-4-E2B-it-Q4_K_M.gguf",
+              "target_path": "models/llm/gemma-4-E2B-it-Q4_K_M.gguf",
+              "size_bytes": 3106738272,
+              "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
+            }
+          ]
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": "model.whisper",
+      "type": "model",
+      "channel": "models",
+      "version": "1.0.0",
+      "title": "Whisper base + small",
+      "description": "Whisper.cpp STT models from assets-v1.",
+      "size_bytes": 635556352,
+      "min_free_storage_mb": 1400,
+      "min_free_ram_mb": 700,
+      "changelog": "Initial assets-v1 Whisper models.",
+      "bundled": false,
+      "requires": [],
+      "archives": [
+        {
+          "id": "whisper",
+          "format": "tar",
+          "parts": [
+            {
+              "name": "liveflow-models-whisper.tar",
+              "urls": [
+                "https://github.com/FouaadAI/LiveFlow-Board/releases/download/assets-v1/liveflow-models-whisper.tar"
+              ],
+              "size_bytes": 635556352,
+              "sha256": "85148df2b38604de6d33e69d754971e05edba1b8f0a2ad937d0bc34230571eb6"
+            }
+          ],
+          "members": [
+            {
+              "archive_path": "models/whisper/ggml-base.bin",
+              "target_path": "models/whisper/ggml-base.bin",
+              "size_bytes": 147951465,
+              "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"
+            },
+            {
+              "archive_path": "models/whisper/ggml-small.bin",
+              "target_path": "models/whisper/ggml-small.bin",
+              "size_bytes": 487601967,
+              "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"
+            }
+          ]
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": "voice.piper",
+      "type": "voice",
+      "channel": "models",
+      "version": "1.0.0",
+      "title": "Piper voices (38 languages)",
+      "description": "Piper TTS ONNX voices from assets-v1.",
+      "size_bytes": 2498953728,
+      "min_free_storage_mb": 5200,
+      "min_free_ram_mb": 300,
+      "changelog": "Initial assets-v1 Piper voices.",
+      "bundled": false,
+      "requires": [],
+      "archives": [
+        {
+          "id": "piper",
+          "format": "tar",
+          "parts": [
+            {
+              "name": "liveflow-models-piper.tar.part-aa",
+              "urls": [
+                "https://github.com/FouaadAI/LiveFlow-Board/releases/download/assets-v1/liveflow-models-piper.tar.part-aa"
+              ],
+              "size_bytes": 1572864000,
+              "sha256": "c1948c8efcb398a344737fd8fccdc57b5052e177aefd6c3e601999ac77ee7350"
+            },
+            {
+              "name": "liveflow-models-piper.tar.part-ab",
+              "urls": [
+                "https://github.com/FouaadAI/LiveFlow-Board/releases/download/assets-v1/liveflow-models-piper.tar.part-ab"
+              ],
+              "size_bytes": 926089728,
+              "sha256": "b7d68df1fdb500c6862fec924a7945c59dbc8786c7f00a557d2e12f25e079702"
+            }
+          ],
+          "members": [
+            {
+              "archive_path": "models/piper/ar/ar_JO-kareem-medium.onnx",
+              "target_path": "models/piper/ar/ar_JO-kareem-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "9e95cab07b679da603bba17c4dec7ab3111320571964ee95c0379603c086491e"
+            },
+            {
+              "archive_path": "models/piper/ar/ar_JO-kareem-medium.onnx.json",
+              "target_path": "models/piper/ar/ar_JO-kareem-medium.onnx.json",
+              "size_bytes": 5024,
+              "sha256": "ea6d9b9d9076dbdb6bf5c98c6a141ef154959d2359709b37855727964e7d6c4d"
+            },
+            {
+              "archive_path": "models/piper/bg/bg_BG-dimitar-medium.onnx",
+              "target_path": "models/piper/bg/bg_BG-dimitar-medium.onnx",
+              "size_bytes": 63221984,
+              "sha256": "2305bc55def71c799fbfc866d15415f57a3465097b7bf9be41a14a26574ad6f3"
+            },
+            {
+              "archive_path": "models/piper/bg/bg_BG-dimitar-medium.onnx.json",
+              "target_path": "models/piper/bg/bg_BG-dimitar-medium.onnx.json",
+              "size_bytes": 6107,
+              "sha256": "5e604812cfc68864643ae2b76bdfaea24142afb21f1830f099f2362a3280d514"
+            },
+            {
+              "archive_path": "models/piper/bn/bn_BD-google-medium.onnx",
+              "target_path": "models/piper/bn/bn_BD-google-medium.onnx",
+              "size_bytes": 76782515,
+              "sha256": "825dd8c2315957e0287a14b9744eca1852a688bc369ae33cf8d005b28d9e4ab1"
+            },
+            {
+              "archive_path": "models/piper/bn/bn_BD-google-medium.onnx.json",
+              "target_path": "models/piper/bn/bn_BD-google-medium.onnx.json",
+              "size_bytes": 6556,
+              "sha256": "d33f871f293f8351498884ee61b23eba39daf92e760e997d7532d819258788fb"
+            },
+            {
+              "archive_path": "models/piper/cs/cs_CZ-jirka-medium.onnx",
+              "target_path": "models/piper/cs/cs_CZ-jirka-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "cbd5c900acacc8e8cbecd64347abb8de39c00a9d3104bed06fee92e4f319efc8"
+            },
+            {
+              "archive_path": "models/piper/cs/cs_CZ-jirka-medium.onnx.json",
+              "target_path": "models/piper/cs/cs_CZ-jirka-medium.onnx.json",
+              "size_bytes": 5025,
+              "sha256": "fb38b1799b7354808227c065efa97b1ffa2b0cde59505babb56a36d35af9c637"
+            },
+            {
+              "archive_path": "models/piper/da/da_DK-talesyntese-medium.onnx",
+              "target_path": "models/piper/da/da_DK-talesyntese-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "b9271efd25f7b8494bbd28d48dd675c8c119daa284f3ee488008935f515f1241"
+            },
+            {
+              "archive_path": "models/piper/da/da_DK-talesyntese-medium.onnx.json",
+              "target_path": "models/piper/da/da_DK-talesyntese-medium.onnx.json",
+              "size_bytes": 4878,
+              "sha256": "89fe13bd251406cc0088570d103ea7ac35823211d8466faf913268ab8506f41b"
+            },
+            {
+              "archive_path": "models/piper/de/de_DE-thorsten-medium.onnx",
+              "target_path": "models/piper/de/de_DE-thorsten-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "7e64762d8e5118bb578f2eea6207e1a35a8e0c30595010b666f983fc87bb7819"
+            },
+            {
+              "archive_path": "models/piper/de/de_DE-thorsten-medium.onnx.json",
+              "target_path": "models/piper/de/de_DE-thorsten-medium.onnx.json",
+              "size_bytes": 4819,
+              "sha256": "974adee790533adb273a1ac88f49027d2a1b8f0f2cf4905954a4791e79264e85"
+            },
+            {
+              "archive_path": "models/piper/el/el_GR-rapunzelina-medium.onnx",
+              "target_path": "models/piper/el/el_GR-rapunzelina-medium.onnx",
+              "size_bytes": 62950044,
+              "sha256": "3ca9fb3092215ee92edfc019b43feb0115ff4dfe638eb34474833ab1de840952"
+            },
+            {
+              "archive_path": "models/piper/el/el_GR-rapunzelina-medium.onnx.json",
+              "target_path": "models/piper/el/el_GR-rapunzelina-medium.onnx.json",
+              "size_bytes": 4973,
+              "sha256": "3a6182ec7c7550e14ef15e5d9badbb18f973a434086ac9658a1b10991fd192f8"
+            },
+            {
+              "archive_path": "models/piper/en-GB/en_GB-alba-medium.onnx",
+              "target_path": "models/piper/en-GB/en_GB-alba-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "401369c4a81d09fdd86c32c5c864440811dbdcc66466cde2d64f7133a66ad03b"
+            },
+            {
+              "archive_path": "models/piper/en-GB/en_GB-alba-medium.onnx.json",
+              "target_path": "models/piper/en-GB/en_GB-alba-medium.onnx.json",
+              "size_bytes": 4888,
+              "sha256": "aa965a2f02ecced632c2694e1fc72bbff6d65f265fab567ca945918c73dd89f4"
+            },
+            {
+              "archive_path": "models/piper/en/en_US-amy-medium.onnx",
+              "target_path": "models/piper/en/en_US-amy-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "b3a6e47b57b8c7fbe6a0ce2518161a50f59a9cdd8a50835c02cb02bdd6206c18"
+            },
+            {
+              "archive_path": "models/piper/en/en_US-amy-medium.onnx.json",
+              "target_path": "models/piper/en/en_US-amy-medium.onnx.json",
+              "size_bytes": 4882,
+              "sha256": "95a23eb4d42909d38df73bb9ac7f45f597dbfcde2d1bf9526fdeaf5466977d77"
+            },
+            {
+              "archive_path": "models/piper/es/es_ES-sharvard-medium.onnx",
+              "target_path": "models/piper/es/es_ES-sharvard-medium.onnx",
+              "size_bytes": 76733615,
+              "sha256": "40febfb1679c69a4505ff311dc136e121e3419a13a290ef264fdf43ddedd0fb1"
+            },
+            {
+              "archive_path": "models/piper/es/es_ES-sharvard-medium.onnx.json",
+              "target_path": "models/piper/es/es_ES-sharvard-medium.onnx.json",
+              "size_bytes": 4903,
+              "sha256": "7438c9b699c72b0c3388dae1b68d3f364dc66a2150fe554a1c11f03372957b2c"
+            },
+            {
+              "archive_path": "models/piper/fa/fa_IR-amir-medium.onnx",
+              "target_path": "models/piper/fa/fa_IR-amir-medium.onnx",
+              "size_bytes": 63531379,
+              "sha256": "fb815380d969ea372b0b21b0de14421f58fe481047e153e69685d079b6e1a9d1"
+            },
+            {
+              "archive_path": "models/piper/fa/fa_IR-amir-medium.onnx.json",
+              "target_path": "models/piper/fa/fa_IR-amir-medium.onnx.json",
+              "size_bytes": 4958,
+              "sha256": "75f918a3bf0f57a9179abe725af529f2a5c79d6c899e2a84aec76c685d5dfb9a"
+            },
+            {
+              "archive_path": "models/piper/fi/fi_FI-harri-medium.onnx",
+              "target_path": "models/piper/fi/fi_FI-harri-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "a44167faa34caed940e4fcad139fcc35922266b2593bcebe77701774c0fb2389"
+            },
+            {
+              "archive_path": "models/piper/fi/fi_FI-harri-medium.onnx.json",
+              "target_path": "models/piper/fi/fi_FI-harri-medium.onnx.json",
+              "size_bytes": 4873,
+              "sha256": "3f9c9f76f74adf1fbe7279e41eea17d6610757e45effd6808bbea6be74b8916d"
+            },
+            {
+              "archive_path": "models/piper/fr/fr_FR-upmc-medium.onnx",
+              "target_path": "models/piper/fr/fr_FR-upmc-medium.onnx",
+              "size_bytes": 76733615,
+              "sha256": "9abb3800c199148897a9ed64e100d224f3de83579f100044174ad19418f1786f"
+            },
+            {
+              "archive_path": "models/piper/fr/fr_FR-upmc-medium.onnx.json",
+              "target_path": "models/piper/fr/fr_FR-upmc-medium.onnx.json",
+              "size_bytes": 4996,
+              "sha256": "e8636ec15dfd5d72db37a02cb5320a20f2b8d339f2a0e4337da64c58a33a5868"
+            },
+            {
+              "archive_path": "models/piper/he/he_IL-saspeech-medium.onnx",
+              "target_path": "models/piper/he/he_IL-saspeech-medium.onnx",
+              "size_bytes": 63221984,
+              "sha256": "45a5fe1f4dc027fdd39d3a2ce80242580f234ae6319b6e8c67f6966e4cc4fe23"
+            },
+            {
+              "archive_path": "models/piper/he/he_IL-saspeech-medium.onnx.json",
+              "target_path": "models/piper/he/he_IL-saspeech-medium.onnx.json",
+              "size_bytes": 5901,
+              "sha256": "8890c2f49f9deb82ec8bc8f4a4df36abeb0fc31383be638bbb0977ed96457cbe"
+            },
+            {
+              "archive_path": "models/piper/hi/hi_IN-pratham-medium.onnx",
+              "target_path": "models/piper/hi/hi_IN-pratham-medium.onnx",
+              "size_bytes": 63516050,
+              "sha256": "169964b0871667f6793416d4b35e97357a68ba1ad01df8580c28048989ee7693"
+            },
+            {
+              "archive_path": "models/piper/hi/hi_IN-pratham-medium.onnx.json",
+              "target_path": "models/piper/hi/hi_IN-pratham-medium.onnx.json",
+              "size_bytes": 4970,
+              "sha256": "b68edd2cd7950dd436314013b7cd12e9699e5a3f6fe5af5af94294cf6aa7b9fd"
+            },
+            {
+              "archive_path": "models/piper/hu/hu_HU-imre-medium.onnx",
+              "target_path": "models/piper/hu/hu_HU-imre-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "af7d98e2031b4f00cf3693cafc47b0b5347f23c28cd6a5957a693f76d7202c2d"
+            },
+            {
+              "archive_path": "models/piper/hu/hu_HU-imre-medium.onnx.json",
+              "target_path": "models/piper/hu/hu_HU-imre-medium.onnx.json",
+              "size_bytes": 5019,
+              "sha256": "bb9c31dd8429b1414d486e5d52d52f0790949c63bfaf1345075d42e23ad10c83"
+            },
+            {
+              "archive_path": "models/piper/id/id_ID-news_tts-medium.onnx",
+              "target_path": "models/piper/id/id_ID-news_tts-medium.onnx",
+              "size_bytes": 62950044,
+              "sha256": "ed8f02aa593f7af6b19acbdb8142e0da0dd72f46194eb33d38e0eb10a52597e8"
+            },
+            {
+              "archive_path": "models/piper/id/id_ID-news_tts-medium.onnx.json",
+              "target_path": "models/piper/id/id_ID-news_tts-medium.onnx.json",
+              "size_bytes": 5050,
+              "sha256": "1ef677072668a5e172e0759b1d3871f129009d1167f093325a17607f7add5ad7"
+            },
+            {
+              "archive_path": "models/piper/it/it_IT-paola-medium.onnx",
+              "target_path": "models/piper/it/it_IT-paola-medium.onnx",
+              "size_bytes": 63511038,
+              "sha256": "6fc918b5a0ea6137382833dddfa567bffbe6a5060c02043c87192ee59c04210c"
+            },
+            {
+              "archive_path": "models/piper/it/it_IT-paola-medium.onnx.json",
+              "target_path": "models/piper/it/it_IT-paola-medium.onnx.json",
+              "size_bytes": 7099,
+              "sha256": "aea19c0a7fce29fbc359b93f10e7902854401e4c95ae2ea328ae516b15d296cf"
+            },
+            {
+              "archive_path": "models/piper/ja/ja_JP-hi_fi_captain-medium.onnx",
+              "target_path": "models/piper/ja/ja_JP-hi_fi_captain-medium.onnx",
+              "size_bytes": 76753841,
+              "sha256": "03353b7ccece261223ad74de482eb7fcc7477214eae481e4202350529082258c"
+            },
+            {
+              "archive_path": "models/piper/ja/ja_JP-hi_fi_captain-medium.onnx.json",
+              "target_path": "models/piper/ja/ja_JP-hi_fi_captain-medium.onnx.json",
+              "size_bytes": 6057,
+              "sha256": "e798dc33c968722517210bf9001330db7a0bf662dc55f68732663d1e46b3e3cb"
+            },
+            {
+              "archive_path": "models/piper/ko/ko_KR-kss-medium.onnx",
+              "target_path": "models/piper/ko/ko_KR-kss-medium.onnx",
+              "size_bytes": 63221984,
+              "sha256": "4c734a734ae97d708ef94f147ad920d92b625a8a195b2c045ab3064c29ee0281"
+            },
+            {
+              "archive_path": "models/piper/ko/ko_KR-kss-medium.onnx.json",
+              "target_path": "models/piper/ko/ko_KR-kss-medium.onnx.json",
+              "size_bytes": 6222,
+              "sha256": "e48e17b31111ab49e1f2f22cd93954fb0cfdd22a5df338673ef776fd4d4d6508"
+            },
+            {
+              "archive_path": "models/piper/nl/nl_NL-ronnie-medium.onnx",
+              "target_path": "models/piper/nl/nl_NL-ronnie-medium.onnx",
+              "size_bytes": 62950044,
+              "sha256": "ac9aba346d2088ed1ddea646a843ef97dc8e1514cc75e969c90a0c843bb5cbf5"
+            },
+            {
+              "archive_path": "models/piper/nl/nl_NL-ronnie-medium.onnx.json",
+              "target_path": "models/piper/nl/nl_NL-ronnie-medium.onnx.json",
+              "size_bytes": 5040,
+              "sha256": "4329a4deb198d119b7f7364173e388afb8efec9eca10e849f9394aa1a92bb7bc"
+            },
+            {
+              "archive_path": "models/piper/no/no_NO-talesyntese-medium.onnx",
+              "target_path": "models/piper/no/no_NO-talesyntese-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "b763aebe02e72c4628c4074c4b8b448f05ffe523b975bfcd58e2c5d531270c13"
+            },
+            {
+              "archive_path": "models/piper/no/no_NO-talesyntese-medium.onnx.json",
+              "target_path": "models/piper/no/no_NO-talesyntese-medium.onnx.json",
+              "size_bytes": 4880,
+              "sha256": "b0eb0491fc8bf9843d2beac8acf8773b6cf59274316406b36ff579ae8a1909d5"
+            },
+            {
+              "archive_path": "models/piper/pl/pl_PL-darkman-medium.onnx",
+              "target_path": "models/piper/pl/pl_PL-darkman-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "db505438a5364e8e2e0242c4324130a873ed660dfbe8d9689cef428ffb1b645f"
+            },
+            {
+              "archive_path": "models/piper/pl/pl_PL-darkman-medium.onnx.json",
+              "target_path": "models/piper/pl/pl_PL-darkman-medium.onnx.json",
+              "size_bytes": 4816,
+              "sha256": "70f999f11fa8ad13d3ef779041ee93c9f38be5abdbacdfad42449712fe91c81b"
+            },
+            {
+              "archive_path": "models/piper/pt/pt_PT-tugão-medium.onnx",
+              "target_path": "models/piper/pt/pt_PT-tugão-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "223a7aaca69a155c61897e8ada7c3b13bc306e16c72dbb9c2fed733e2b0927d4"
+            },
+            {
+              "archive_path": "models/piper/pt/pt_PT-tugão-medium.onnx.json",
+              "target_path": "models/piper/pt/pt_PT-tugão-medium.onnx.json",
+              "size_bytes": 5026,
+              "sha256": "fe0918dfc0f1a89264a6eea4afe8e95d8e9fed3cc6c81b5c2f87fcb2b50c7320"
+            },
+            {
+              "archive_path": "models/piper/ro/ro_RO-mihai-medium.onnx",
+              "target_path": "models/piper/ro/ro_RO-mihai-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "e0608bbbd53c80267c09ece681b09f5199f54e792356684c8073738e5f15d29f"
+            },
+            {
+              "archive_path": "models/piper/ro/ro_RO-mihai-medium.onnx.json",
+              "target_path": "models/piper/ro/ro_RO-mihai-medium.onnx.json",
+              "size_bytes": 4877,
+              "sha256": "8cc0c9f077dc0cec3c25a6a055ec8046db8e40a2510591582f2c9c869f4bc47e"
+            },
+            {
+              "archive_path": "models/piper/ru/ru_RU-irina-medium.onnx",
+              "target_path": "models/piper/ru/ru_RU-irina-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "8ff38212d23da300bbe3705c645e6e5b9475f0bfde01558eb17813e22acaaaaa"
+            },
+            {
+              "archive_path": "models/piper/ru/ru_RU-irina-medium.onnx.json",
+              "target_path": "models/piper/ru/ru_RU-irina-medium.onnx.json",
+              "size_bytes": 4765,
+              "sha256": "c2ec28bb38e2b59e93b959b3e40348c1afebbd272f30fed5d41205d08e98a9d7"
+            },
+            {
+              "archive_path": "models/piper/sk/sk_SK-lili-medium.onnx",
+              "target_path": "models/piper/sk/sk_SK-lili-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "d8e21603e0165252849efe0bcb3fbffd1b3193c36bd1f556e1106911e8015526"
+            },
+            {
+              "archive_path": "models/piper/sk/sk_SK-lili-medium.onnx.json",
+              "target_path": "models/piper/sk/sk_SK-lili-medium.onnx.json",
+              "size_bytes": 4963,
+              "sha256": "b7c474eba411913f9feb65b9da322463e8698e7b200d2b757f6e684802951333"
+            },
+            {
+              "archive_path": "models/piper/sr/sr_RS-serbski_institut-medium.onnx",
+              "target_path": "models/piper/sr/sr_RS-serbski_institut-medium.onnx",
+              "size_bytes": 76733615,
+              "sha256": "d7003890cf596e653f660a4fd97fd17f57f1eceb6d9727abad9cd76d2fda0d80"
+            },
+            {
+              "archive_path": "models/piper/sr/sr_RS-serbski_institut-medium.onnx.json",
+              "target_path": "models/piper/sr/sr_RS-serbski_institut-medium.onnx.json",
+              "size_bytes": 4999,
+              "sha256": "39ad6531b46ac629c0bed10aa9205dd2431e2dab3808b8535808711db87c2bc0"
+            },
+            {
+              "archive_path": "models/piper/sv/sv_SE-nst-medium.onnx",
+              "target_path": "models/piper/sv/sv_SE-nst-medium.onnx",
+              "size_bytes": 63104526,
+              "sha256": "df011f56825a59dd1efc080c38a65a1ef70407e60f63050e9246f43a3d7e471e"
+            },
+            {
+              "archive_path": "models/piper/sv/sv_SE-nst-medium.onnx.json",
+              "target_path": "models/piper/sv/sv_SE-nst-medium.onnx.json",
+              "size_bytes": 4157,
+              "sha256": "d45dd74cbb4eca58694bf04a97e243044092476f28a55ae26424f0653086980a"
+            },
+            {
+              "archive_path": "models/piper/sw/sw_CD-lanfrica-medium.onnx",
+              "target_path": "models/piper/sw/sw_CD-lanfrica-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "1f195ed12ca5e7875114618e5f00207af364602e21ca78c8a6d3d7674f9259fa"
+            },
+            {
+              "archive_path": "models/piper/sw/sw_CD-lanfrica-medium.onnx.json",
+              "target_path": "models/piper/sw/sw_CD-lanfrica-medium.onnx.json",
+              "size_bytes": 4905,
+              "sha256": "5bd6f6ad659aa8f1f89f414e23a3df84fc753eb9c066e91fe86729da2ad4c1fc"
+            },
+            {
+              "archive_path": "models/piper/ta/ta_IN-google-medium.onnx",
+              "target_path": "models/piper/ta/ta_IN-google-medium.onnx",
+              "size_bytes": 76831667,
+              "sha256": "1a2c7e0e2aa79dc5992dd4c09a49e780d6604faa71b9e2219d0ea863c760f523"
+            },
+            {
+              "archive_path": "models/piper/ta/ta_IN-google-medium.onnx.json",
+              "target_path": "models/piper/ta/ta_IN-google-medium.onnx.json",
+              "size_bytes": 7036,
+              "sha256": "f6eea46edf7d9b055b4630baa0f6b1ad86c09d858a981815780c61f906404846"
+            },
+            {
+              "archive_path": "models/piper/te/te_IN-venkatesh-medium.onnx",
+              "target_path": "models/piper/te/te_IN-venkatesh-medium.onnx",
+              "size_bytes": 63516050,
+              "sha256": "dfaa5b7833cd48d946f3fe18c9c934aaa4e8590aac6922fddf34783a694c3c87"
+            },
+            {
+              "archive_path": "models/piper/te/te_IN-venkatesh-medium.onnx.json",
+              "target_path": "models/piper/te/te_IN-venkatesh-medium.onnx.json",
+              "size_bytes": 4973,
+              "sha256": "59bad556763d1f24b3434201d7bdee275bb1a70db3e1c65d38e6c3d39b224343"
+            },
+            {
+              "archive_path": "models/piper/th/th_TH-tsync2-medium.onnx",
+              "target_path": "models/piper/th/th_TH-tsync2-medium.onnx",
+              "size_bytes": 63221984,
+              "sha256": "9ffac13ddf0996c0016e0447c40017562221fd8ecd6f2a7682100d7b43d5aede"
+            },
+            {
+              "archive_path": "models/piper/th/th_TH-tsync2-medium.onnx.json",
+              "target_path": "models/piper/th/th_TH-tsync2-medium.onnx.json",
+              "size_bytes": 6013,
+              "sha256": "e0585782a8e6aa10d4ef290a8f41baf4b047feb0ff2dfda602773823142350d4"
+            },
+            {
+              "archive_path": "models/piper/tr/tr_TR-fahrettin-medium.onnx",
+              "target_path": "models/piper/tr/tr_TR-fahrettin-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "39081c47270180e8a0dfac69b07bf329fb6d039fcc1279dbe26c2daf2848b190"
+            },
+            {
+              "archive_path": "models/piper/tr/tr_TR-fahrettin-medium.onnx.json",
+              "target_path": "models/piper/tr/tr_TR-fahrettin-medium.onnx.json",
+              "size_bytes": 5022,
+              "sha256": "93741b234acc5f123430a0e343f619e01cfda6b1dc0970ee80bce7da22b1a09b"
+            },
+            {
+              "archive_path": "models/piper/uk/uk_UA-ukrainian_tts-medium.onnx",
+              "target_path": "models/piper/uk/uk_UA-ukrainian_tts-medium.onnx",
+              "size_bytes": 76735663,
+              "sha256": "7920419ac5f6fd8b6450520f24b52ed5a319cb53dd018fbcd71c9e079cbac84f"
+            },
+            {
+              "archive_path": "models/piper/uk/uk_UA-ukrainian_tts-medium.onnx.json",
+              "target_path": "models/piper/uk/uk_UA-ukrainian_tts-medium.onnx.json",
+              "size_bytes": 2002,
+              "sha256": "4e96e72917ca9b94edc77d6ccfee03a73f450ba2fc1ca93c2e562bc014e5aa55"
+            },
+            {
+              "archive_path": "models/piper/ur/ur_PK-fasih-medium.onnx",
+              "target_path": "models/piper/ur/ur_PK-fasih-medium.onnx",
+              "size_bytes": 64832023,
+              "sha256": "dd90575d8729222b1a90b3fc7137118588f7e3c89c41e4b88dfc8e4194313522"
+            },
+            {
+              "archive_path": "models/piper/ur/ur_PK-fasih-medium.onnx.json",
+              "target_path": "models/piper/ur/ur_PK-fasih-medium.onnx.json",
+              "size_bytes": 3237,
+              "sha256": "05709bd87f1b619e4d359a7d731246d09686dc11c3adce23b09ea9faa4fd4a62"
+            },
+            {
+              "archive_path": "models/piper/vi/vi_VN-vais1000-medium.onnx",
+              "target_path": "models/piper/vi/vi_VN-vais1000-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "ec7c89e2c85f4d1edc24b6120c18aaf1bda614f06b511567eb9c7c0de15e2dab"
+            },
+            {
+              "archive_path": "models/piper/vi/vi_VN-vais1000-medium.onnx.json",
+              "target_path": "models/piper/vi/vi_VN-vais1000-medium.onnx.json",
+              "size_bytes": 4860,
+              "sha256": "fafb9da1354ed4b77c31af228ed41fb41cd825c14cffa105454b25e6ae751ee0"
+            },
+            {
+              "archive_path": "models/piper/zh/zh_CN-huayan-medium.onnx",
+              "target_path": "models/piper/zh/zh_CN-huayan-medium.onnx",
+              "size_bytes": 63201294,
+              "sha256": "9929917bf8cabb26fd528ea44d3a6699c11e87317a14765312420be230be0f3d"
+            },
+            {
+              "archive_path": "models/piper/zh/zh_CN-huayan-medium.onnx.json",
+              "target_path": "models/piper/zh/zh_CN-huayan-medium.onnx.json",
+              "size_bytes": 4822,
+              "sha256": "d521dc45504a8ccc99e325822b35946dd701840bfb07e3dbb31a40929ed6a82b"
+            }
+          ]
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": "pack.core",
+      "type": "pack",
+      "channel": "packs",
+      "version": "1.0.0",
+      "title": "LiveFlow core UI pack",
+      "description": "Bundled UI, 40 languages, FastRouter and themes. No download needed.",
+      "size_bytes": 0,
+      "min_free_storage_mb": 0,
+      "min_free_ram_mb": 0,
+      "changelog": "Initial bundled app core.",
+      "bundled": true,
+      "requires": [],
+      "archives": [],
+      "files": []
+    },
+    {
+      "id": "db.liveflow.schema",
+      "type": "schema",
+      "channel": "databases",
+      "version": "2",
+      "title": "LiveFlow user database schema",
+      "description": "Versioned migrations for the writable liveflow.db.",
+      "size_bytes": 0,
+      "min_free_storage_mb": 0,
+      "min_free_ram_mb": 0,
+      "changelog": "Schema v2 adds app settings, installed packs, downloads, scribe notes, emergency card and update state.",
+      "bundled": true,
+      "requires": [],
+      "archives": [],
+      "files": []
+    }
+  ]
+}

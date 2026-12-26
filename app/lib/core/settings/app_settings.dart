@@ -1,0 +1,205 @@
+import 'package:flutter/foundation.dart';
+
+/// Persisted app settings. Stored in `liveflow.db` table `app_settings`.
+@immutable
+class AppSettings {
+  const AppSettings({
+    this.lang = 'en',
+    this.themeMode = 'auto',
+    this.fontScale = 'normal',
+    this.blindMode = false,
+    this.captionsEnabled = true,
+    this.readingRuler = false,
+    this.onboardingDone = false,
+    this.activeModelId,
+    this.cloudFallbackOptIn = false,
+    this.manifestUrl =
+        'https://raw.githubusercontent.com/FouaadAI/LiveFlow-Board/main/app/assets/data/liveflow_manifest.json',
+    this.githubToken = '',
+    this.lastUpdateCheck,
+    this.lastManifestEtag,
+  });
+
+  final String lang;
+  final String themeMode; // light | dark | auto | high_contrast
+  final String fontScale; // normal | large | xl
+  final bool blindMode;
+  final bool captionsEnabled;
+  final bool readingRuler;
+  final bool onboardingDone;
+  final String? activeModelId;
+  final bool cloudFallbackOptIn;
+  final String manifestUrl;
+  final String githubToken;
+  final String? lastUpdateCheck;
+  final String? lastManifestEtag;
+
+  static const themeModes = ['light', 'dark', 'auto', 'high_contrast'];
+  static const fontScales = ['normal', 'large', 'xl'];
+
+  double get fontScaleFactor => switch (fontScale) {
+        'large' => 1.2,
+        'xl' => 1.4,
+        _ => 1.0,
+      };
+
+  AppSettings copyWith({
+    String? lang,
+    String? themeMode,
+    String? fontScale,
+    bool? blindMode,
+    bool? captionsEnabled,
+    bool? readingRuler,
+    bool? onboardingDone,
+    Object? activeModelId = _unset,
+    bool? cloudFallbackOptIn,
+    String? manifestUrl,
+    String? githubToken,
+    Object? lastUpdateCheck = _unset,
+    Object? lastManifestEtag = _unset,
+  }) {
+    return AppSettings(
+      lang: lang ?? this.lang,
+      themeMode: themeMode ?? this.themeMode,
+      fontScale: fontScale ?? this.fontScale,
+      blindMode: blindMode ?? this.blindMode,
+      captionsEnabled: captionsEnabled ?? this.captionsEnabled,
+      readingRuler: readingRuler ?? this.readingRuler,
+      onboardingDone: onboardingDone ?? this.onboardingDone,
+      activeModelId: identical(activeModelId, _unset)
+          ? this.activeModelId
+          : activeModelId as String?,
+      cloudFallbackOptIn: cloudFallbackOptIn ?? this.cloudFallbackOptIn,
+      manifestUrl: manifestUrl ?? this.manifestUrl,
+      githubToken: githubToken ?? this.githubToken,
+      lastUpdateCheck: identical(lastUpdateCheck, _unset)
+          ? this.lastUpdateCheck
+          : lastUpdateCheck as String?,
+      lastManifestEtag: identical(lastManifestEtag, _unset)
+          ? this.lastManifestEtag
+          : lastManifestEtag as String?,
+    );
+  }
+
+  Map<String, String> toMap() => {
+        'lang': lang,
+        'theme_mode': themeMode,
+        'font_scale': fontScale,
+        'blind_mode': blindMode.toString(),
+        'captions_enabled': captionsEnabled.toString(),
+        'reading_ruler': readingRuler.toString(),
+        'onboarding_done': onboardingDone.toString(),
+        'active_model_id': ?activeModelId,
+        'cloud_fallback_opt_in': cloudFallbackOptIn.toString(),
+        'manifest_url': manifestUrl,
+        'github_token': githubToken,
+        'last_update_check': ?lastUpdateCheck,
+        'last_manifest_etag': ?lastManifestEtag,
+      };
+
+  factory AppSettings.fromMap(Map<String, String> map) {
+    bool flag(String key, bool fallback) {
+      final raw = map[key];
+      if (raw == null) return fallback;
+      return raw == 'true' || raw == '1';
+    }
+
+    return AppSettings(
+      lang: map['lang'] ?? 'en',
+      themeMode: themeModes.contains(map['theme_mode'])
+          ? map['theme_mode']!
+          : 'auto',
+      fontScale: fontScales.contains(map['font_scale'])
+          ? map['font_scale']!
+          : 'normal',
+      blindMode: flag('blind_mode', false),
+      captionsEnabled: flag('captions_enabled', true),
+      readingRuler: flag('reading_ruler', false),
+      onboardingDone: flag('onboarding_done', false),
+      activeModelId: map['active_model_id'],
+      cloudFallbackOptIn: flag('cloud_fallback_opt_in', false),
+      manifestUrl: map['manifest_url'] ?? const AppSettings().manifestUrl,
+      githubToken: map['github_token'] ?? '',
+      lastUpdateCheck: map['last_update_check'],
+      lastManifestEtag: map['last_manifest_etag'],
+    );
+  }
+
+  static const Object _unset = Object();
+}
+
+abstract class SettingsStore {
+  Future<Map<String, String>> loadAll();
+  Future<void> putAll(Map<String, String> values);
+}
+
+class MemorySettingsStore implements SettingsStore {
+  MemorySettingsStore([Map<String, String>? initial])
+      : _values = {...?initial};
+
+  final Map<String, String> _values;
+
+  @override
+  Future<Map<String, String>> loadAll() async => {..._values};
+
+  @override
+  Future<void> putAll(Map<String, String> values) async {
+    _values
+      ..clear()
+      ..addAll(values);
+  }
+}
+
+class SettingsController extends ChangeNotifier {
+  SettingsController(this._store, {AppSettings? initial})
+      : _value = initial ?? const AppSettings();
+
+  final SettingsStore _store;
+  AppSettings _value;
+
+  AppSettings get value => _value;
+
+  Future<void> load() async {
+    final map = await _store.loadAll();
+    _value = AppSettings.fromMap(map);
+    notifyListeners();
+  }
+
+  Future<void> update(AppSettings next) async {
+    _value = next;
+    await _store.putAll(next.toMap());
+    notifyListeners();
+  }
+
+  Future<void> setLanguage(String lang) => update(_value.copyWith(lang: lang));
+
+  Future<void> setTheme(String theme) =>
+      update(_value.copyWith(themeMode: theme));
+
+  Future<void> setFontScale(String scale) =>
+      update(_value.copyWith(fontScale: scale));
+
+  Future<void> setBlindMode(bool enabled) =>
+      update(_value.copyWith(blindMode: enabled));
+
+  Future<void> setCaptions(bool enabled) =>
+      update(_value.copyWith(captionsEnabled: enabled));
+
+  Future<void> setReadingRuler(bool enabled) =>
+      update(_value.copyWith(readingRuler: enabled));
+
+  Future<void> setCloudFallback(bool enabled) =>
+      update(_value.copyWith(cloudFallbackOptIn: enabled));
+
+  Future<void> setActiveModel(String? id) =>
+      update(_value.copyWith(activeModelId: id));
+
+  Future<void> completeOnboarding() =>
+      update(_value.copyWith(onboardingDone: true));
+
+  Future<void> reset() async {
+    _value = const AppSettings();
+    await _store.putAll(_value.toMap());
+    notifyListeners();
+  }
+}

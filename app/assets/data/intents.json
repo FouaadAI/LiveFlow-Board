@@ -1,0 +1,639 @@
+{
+  "schema_version": 1,
+  "min_confidence": 0.5,
+  "priority": [
+    "volume_mute",
+    "volume_unmute",
+    "volume_set",
+    "volume_up",
+    "volume_down",
+    "panic_stop",
+    "comfort_display_off",
+    "comfort_font",
+    "comfort_back",
+    "comfort_home",
+    "comfort_theme",
+    "afasy_repeat",
+    "afasy_resume",
+    "afasy_translation",
+    "afasy_status",
+    "sleep_timer",
+    "healthy_goal",
+    "step_next",
+    "step_prev",
+    "exercise_pause",
+    "senior50_routine"
+  ],
+  "intents": [
+    {
+      "intent": "recipes_search",
+      "patterns": [
+        {
+          "pattern": "\\b(rezept|koch|koche|zubereiten|kochen|zutaten)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(recipe|cook|cooking|make|prepare|ingredients)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(وصفة|وصفات|اطبخ|طبخ|اكل|طعام|حلوى)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "lists_add",
+      "patterns": [
+        {
+          "pattern": "\\b(einkaufsliste|einkauf|notier|hinzufügen|auf die liste|todo|to-do|aufgabe)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(shopping list|add to list|note down|todo|buy)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(قائمة|اشتري|ضيف|سجل|أضف)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "timer_set",
+      "patterns": [
+        {
+          "pattern": "\\b(timer|wecker|alarm|stoppuhr| countdown)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(timer|alarm|countdown|remind me in)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(مؤقت|منبه|عداد)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "quran_open",
+      "patterns": [
+        {
+          "pattern": "\\b(koran|quran|sure|vers|ayah|mushaf|hizb|juz)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(quran|koran|surah|verse|recite|mushaf)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(قرآن|سورة|آية|آيات|مصحف|تلاوة|جزء)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "adhkar_open",
+      "patterns": [
+        {
+          "pattern": "\\b(adhkar|tasbih|dhikr|adhkar morgens|abends)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(adhkar|dhikr|tasbih|remembrance)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(أذكار|ذكر|تسبيح)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "prayer_times",
+      "patterns": [
+        {
+          "pattern": "\\b(gebet|gebetzeit|gebetzeiten|beten|salah|fajr|maghrib|isha|zuhr|asr)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(prayer|pray|prayer times|salah|fajr|maghrib|isha|zuhr|asr)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(صلاة|صلاة الفجر|المغرب|العشاء|الظهر|العصر|أذان|مواقيت)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "kids_open",
+      "patterns": [
+        {
+          "pattern": "\\b(kinder|kind|kids mode|kindermodus|lernkarten|abc|schreiben lernen)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(kids|kid mode|children|abc|learn letters|trace)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(أطفال|طفل|وضع الأطفال|حروف|تعلم الكتابة)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "system_status",
+      "patterns": [
+        {
+          "pattern": "\\b(akkustand|batterie|temperatur|speicher|ram|status|system)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(battery|temperature|memory|storage|status|system)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(بطارية|حرارة|ذاكرة|مساحة|حالة|نظام)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "book_read",
+      "patterns": [
+        {
+          "pattern": "\\b(lese|buch|vorlesen|weiterlesen|e-book|ebook)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(read|book|read aloud|continue reading)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(اقرأ|كتاب|احك لي|متابعة|قراءة)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "health_routine",
+      "patterns": [
+        {
+          "pattern": "\\b(workout|training|atmung|mikropause|dehnen|routine|7-minuten)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(workout|exercise|breathing|micro break|stretch)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(تمرين|رياضة|تنفس|استراحة|تمدد)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "diary_add",
+      "patterns": [
+        {
+          "pattern": "\\b(tagebuch|eintrag notieren|moment noch festhalten)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(diary|journal|log this)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(يوميات|سجل|دون|تدوين)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "flashcard_quiz",
+      "patterns": [
+        {
+          "pattern": "\\b(vokabeln|lernkarten|abfragen|karteikarten)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(flashcards|vocabulary|quiz me)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(مفردات|كلمات|اختبرني)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "calendar_add",
+      "patterns": [
+        {
+          "pattern": "\\b(kalender|termin|erinnerung|alarm|vereinbarung)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(calendar|appointment|reminder|event)\\b",
+          "weight": 0.8
+        },
+        {
+          "pattern": "\\b(تقويم|موعد|تذكير)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "scribe_open",
+      "patterns": [
+        {
+          "pattern": "\\b(schreibtafel|impulstafel|schreib-board|schrifttafel)\\b|\\b(tafel \\u00f6ffnen)\\b|\\b(ich schreibe (jetzt|mal))\\b|\\b(schreib (mal )?auf dem bildschirm|schreib mal mit)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(scribe board|writing board|open board|i am writing now)\\b|\\b(write on (the )?screen)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(لوحة الكتابة)\\b|\\b(اكتب على الشاشة|أكتب على الشاشة)\\b|\\b(أكتب الآن|اكتب الآن)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "afasy_play",
+      "patterns": [
+        {
+          "pattern": "\\b(al[-\\s]?afasy|afasi)\\b.*\\b(spiel|start|rezi|hör|weiter|beginn)",
+          "weight": 0.88
+        },
+        {
+          "pattern": "\\b(rezitation (von|mit)? ?al[-\\s]?afasy)\\b|\\b(starte|spiele|öffne) (die |the )?(al[-\\s]?afasy|rezitation)\\b",
+          "weight": 0.88
+        },
+        {
+          "pattern": "\\b(play (the )?(al[-\\s]?)?afasy|start alafasy)\\b",
+          "weight": 0.88
+        },
+        {
+          "pattern": "\\b(العفاسي)\\b\\s*(شغل|ابدأ|تشغيل|استماع|تلاوة)?\\b|\\b(تلاوة العفاسي|ابدأ العفاسي|شغل العفاسي|العفاسي)\\b|\\b(ابدأ تلاوة|شغل تلاوة)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "afasy_status",
+      "patterns": [
+        {
+          "pattern": "\\b(download[-\\s]?status|verfügbar|heruntergeladen|pr(?:ü|ue)fe?)\\b.*\\b(al[-\\s]?afasy|afasi|rezitation)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(al[-\\s]?afasy).*(status|verfügbar|heruntergeladen|download)",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(al[-\\s]?afasy).*(download|available|status|downloaded)\\b|\\b(check download|download status).*(afasy|recitation)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(حالة التنزيل|هل تم تنزيل|متاح|نزّلت|تم تحميل)\\b.*?(العفاسي|التلاوة|القرآن|السورة)\\b|\\b(تنزيل العفاسي|العفاسي).*(تنزيل|متاح|حالة)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "afasy_resume",
+      "patterns": [
+        {
+          "pattern": "\\b(genau (dort )?weiter|mache (dort )?weiter|fortsetzen|weiter (hören|machen) (wo|dort))\\b|\\b(dort weitermachen|von der stelle weiter)\\b",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(exactly (there )?continue|pick up where i left|resume (sleep )?recitation|continue where (i|we) stopped)\\b",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(أكمل من حيث توقفت|استئناف|واصِل من نفس الموضع)\\b",
+          "weight": 0.92
+        }
+      ]
+    },
+    {
+      "intent": "afasy_translation",
+      "patterns": [
+        {
+          "pattern": "übersetzung|uebersetzung|ubersetzung|translation",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(الترجمة|الترجم[ةه])\\b",
+          "weight": 0.88
+        }
+      ]
+    },
+    {
+      "intent": "afasy_repeat",
+      "patterns": [
+        {
+          "pattern": "\\b(vers wiederholen|wiederh[oö]l(e[nr]?)? (den )?vers|noch einmal|hör nochmal)\\b",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(repeat (the )?verse|verse again|again please|play (it )?again)\\b",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(أعد الآية|كرر الآية|مرة أخرى)\\b",
+          "weight": 0.92
+        }
+      ]
+    },
+    {
+      "intent": "sleep_timer",
+      "patterns": [
+        {
+          "pattern": "\\b(schlaf[- ]?timer|einschlafe?n|zum einschlafen|einschlaf-timer)\\b",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(sleep timer|sleep mode|while falling asleep|fall asleep)\\b",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(مؤقت النوم|وضع النوم|أثناء النوم|للنوم)\\b",
+          "weight": 0.92
+        }
+      ]
+    },
+    {
+      "intent": "healthy_meals",
+      "patterns": [
+        {
+          "pattern": "\\b(gesund(?:e|es)?s?\\s*(essen|rezept|hauptgericht|koch|speise|gericht|mahlzeit)|hauptspeise|gesundes essen)|\\b(hauptspeis|gesunde hauptspeise)|\\b(healthy (meal|food|recipe|dish))\\b|\\b(leichte\\s*(k[üu]che|kost|mahlzeit))\\b",
+          "weight": 0.86
+        },
+        {
+          "pattern": "\\b(أكلة صحية|وصفة صحية|طعام صحي|وجبة صحية)\\b",
+          "weight": 0.92
+        }
+      ]
+    },
+    {
+      "intent": "healthy_sweets",
+      "patterns": [
+        {
+          "pattern": "\\b(gesund(?:e|es)?s?\\s*(süßigkeit|suessigkeit|dessert|nachspeise|nachtisch))|\\b(healthy (sweets?|dessert))\\b",
+          "weight": 0.88
+        },
+        {
+          "pattern": "\\b(حلويات صحية|حلوى صحية)\\b",
+          "weight": 0.92
+        }
+      ]
+    },
+    {
+      "intent": "healthy_goal",
+      "patterns": [
+        {
+          "pattern": "\\b(kalorien|kalory|calorie[s]?\\b).*\\b(limit|ziel|unter|maximal|max)\\b|\\b(protein).*\\b(ziel|mindestens|goal|at least)\\b|\\b(mit|unter) (\\d{2,4})\\s*k?cal\\b|\\b(prot[eë]in ?gehalt|ziel ?protein)\\b",
+          "weight": 0.86
+        },
+        {
+          "pattern": "\\b(أقل من|الحد الأقصى)\\s*\\d+\\s*(سعرة|كالوري)\\b|\\b(بروتين)\\s*(\\d+|هدف)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "senior50_routine",
+      "patterns": [
+        {
+          "pattern": "\\b(bewegung|gymnastik|[üu]bung|routine|training)\\b.*\\b(50|fünfzig|senior|gelenk|gelenkschonend|schonend)\\b|\\b(gelenkschonende?)\\b(\\s*[üu]bung|\\s*routine)?\\b|\\b(senior[s]? (routine|exercise)|50\\+ (routine|training))\\b",
+          "weight": 0.86
+        },
+        {
+          "pattern": "\\b(تمارين|حركة|رياضة)\\b.*\\b(50|خمسين|مفاصل|لطف)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "step_next",
+      "patterns": [
+        {
+          "pattern": "\\b(n[äa]e?chster schritt|weiter zum n[äa]chsten|n[äa]chste [üu]bung)\\b|\\b(next step|next exercise)\\b|\\b(الخطوة التالية|التمرين التالي)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "step_prev",
+      "patterns": [
+        {
+          "pattern": "\\b(schritt zur(ü|ue|u|ue)ck|vorheriger schritt|letzte [üu]bung nochmal)\\b|\\b(previous step|last step)\\b|\\b(الخطوة السابقة)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "exercise_pause",
+      "patterns": [
+        {
+          "pattern": "\\b(pause|pausieren|mache pause|halte durch|warte)\\b|\\b(pause|pause the (exercise|workout))\\b|\\b(استراحة|توقف مؤقت)\\b",
+          "weight": 0.88
+        }
+      ]
+    },
+    {
+      "intent": "volume_up",
+      "patterns": [
+        {
+          "pattern": "\\b(lauter|lautstärke (erhöhen|höher|rauf)|laut mach[enr]?)\\b|\\b(ein bisschen lauter|deutlich lauter|viel lauter)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(louder|turn (it )?up|increase volume|a bit louder|much louder)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(أعلى (?:ال)?صوت|ارفع (?:ال)?صوت|الصوت أعلى)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "volume_down",
+      "patterns": [
+        {
+          "pattern": "\\b(leiser|leise(r|rer)|lautstärke (senken|runter|niedriger)|ton runter)\\b|\\b(ein bisschen leiser|deutlich leiser|viel leiser)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(quieter|softer|turn (it )?down|decrease volume|a bit softer|much quieter)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(أخفض (?:ال)?صوت|اخفض (?:ال)?صوت|صوت أقل|الصوت أخفض)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "volume_mute",
+      "patterns": [
+        {
+          "pattern": "\\b(stumm|stummschalt(en)?|ton aus|lautlos|schalte den ton aus)\\b",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(mute|silence|turn (the )?sound off)\\b",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(كتم الصوت|اصمت|الصوت مغلق)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "volume_unmute",
+      "patterns": [
+        {
+          "pattern": "\\b(ton wieder an|ton an|lautstärke an|entstumm(en|schalten))\\b",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(unmute|sound back on|sound on|restore sound)\\b",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(شغل الصوت|افتح الصوت|الصوت مرة أخرى)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "volume_set",
+      "patterns": [
+        {
+          "pattern": "\\b(lautstärke)\\b.*(\\d{1,3})\\s*(?:%|prozent)|(\\d{1,3})\\s*(?:%|prozent).*\\b(lautstärke)\\b",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(set volume|volume (to|at))\\b.*(\\d{1,3})|(\\d{1,3})\\s*(?:%|percent)\\s*(volume|loudness)",
+          "weight": 0.9
+        },
+        {
+          "pattern": "\\b(الصوت)\\s*(?:على|إلى)?\\s*(\\d{1,3})\\s*(?:بالمئة|في المئة|%)",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "comfort_back",
+      "patterns": [
+        {
+          "pattern": "\\b(zurück|geh zurück|eine seite zurück)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(back|go back|previous screen)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(رجوع|عودة|ارجع)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "comfort_home",
+      "patterns": [
+        {
+          "pattern": "\\b(startseite|home|zum start|hauptbildschirm)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(home|home screen|go home)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(الرئيسية|الشاشة الرئيسية|الصفحة الرئيسية)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "comfort_display_off",
+      "patterns": [
+        {
+          "pattern": "\\b(display aus|bildschirm aus|display dämpfen)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(display off|screen off|dim display)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(أطفئ الشاشة|شاشة مقفلة|الشاشة خافتة)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "comfort_font",
+      "patterns": [
+        {
+          "pattern": "\\b(schrift (größer|kleiner)|text (größer|kleiner))\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b((make )?font (bigger|smaller)|((make )?text (bigger|smaller)))\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(كبر الخط|صغر الخط|زايد الخط|قلص الخط)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "comfort_theme",
+      "patterns": [
+        {
+          "pattern": "\\b(theme (wechseln|wechsel)|design wechseln)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(switch theme|change theme|toggle theme)\\b",
+          "weight": 0.85
+        },
+        {
+          "pattern": "\\b(بدل النمط|غیر النمط|النسق)\\b",
+          "weight": 0.9
+        }
+      ]
+    },
+    {
+      "intent": "panic_stop",
+      "patterns": [
+        {
+          "pattern": "\\b(alles stoppen|hör auf|stoppe alles|alles anhalten)\\b",
+          "weight": 0.95
+        },
+        {
+          "pattern": "\\b((stop|cancel) everything|all stop|panic)\\b",
+          "weight": 0.95
+        },
+        {
+          "pattern": "\\b(أوقف كل شيء|وقف الكل|توقف عن كل شيء)\\b",
+          "weight": 0.95
+        }
+      ]
+    }
+  ]
+}

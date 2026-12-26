@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "manifest_version": "2026.12.26.2",
+  "generated_at": "2026-12-26T00:00:00Z",
+  "release_tag": "fixture-v2",
+  "channel_versions": {
+    "manifest": "2026.12.26.2",
+    "models": "1.1.0",
+    "databases": "1.0.0",
+    "packs": "1.1.0"
+  },
+  "packs": [
+    {
+      "id": "pack.fixture",
+      "type": "pack",
+      "channel": "packs",
+      "version": "1.1.0",
+      "title": "Fixture pack",
+      "description": "Deterministic offline fixture pack.",
+      "size_bytes": 46,
+      "min_free_storage_mb": 1,
+      "min_free_ram_mb": 0,
+      "changelog": "Updated fixture payload.",
+      "bundled": false,
+      "requires": [],
+      "archives": [],
+      "files": [
+        {
+          "target_path": "fixtures/hello.txt",
+          "urls": [
+            "http://127.0.0.1:1/hello_v2.txt"
+          ],
+          "size_bytes": 46,
+          "sha256": "bac530e4aaae33b3ff5d5000ceff73ad24a6899f53e51cb37da37f9ad52ef3a4"
+        }
+      ]
+    }
+  ]
+}
