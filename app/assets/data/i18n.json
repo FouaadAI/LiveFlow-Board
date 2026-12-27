@@ -1681,6 +1681,16 @@
       "en-GB": "Choose a model that fits your device RAM.",
       "de": "Wähle ein Modell, das zu deinem Geräte-RAM passt."
     },
+    "models.optional_title": {
+      "en": "Optional — for devices with lots of RAM",
+      "en-GB": "Optional — for devices with lots of RAM",
+      "de": "Optional — für Geräte mit viel RAM"
+    },
+    "models.optional_subtitle": {
+      "en": "Larger models beyond the standard line-up (12 GB RAM class). The traffic light rates them for your device with the same rules as every other model.",
+      "en-GB": "Larger models beyond the standard line-up (12 GB RAM class). The traffic light rates them for your device with the same rules as every other model.",
+      "de": "Größere Modelle außerhalb der Standardauswahl (12-GB-RAM-Klasse). Die Ampel bewertet sie für dein Gerät nach denselben Regeln wie jedes andere Modell."
+    },
     "models.filter_fit": {
       "en": "Fits my device",
       "en-GB": "Fits my device",

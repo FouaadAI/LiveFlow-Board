@@ -138,4 +138,39 @@ void main() {
     expect(fitting.map((m) => m.id), contains('qwen3.5-0.8b-q4_k_m'));
     expect(fitting.map((m) => m.id), isNot(contains('qwen3.5-4b-q4_k_m')));
   });
+
+  test('optional tier: 8B stays out of the default line-up and is rated by the same engine', () {
+    // The default line-up keeps exactly the four standard models.
+    expect(registry.all, hasLength(4));
+    expect(registry.all.map((m) => m.id), isNot(contains('qwen3-8b-q4_k_m')));
+    // The 8B model lives in the optional section and resolves via byId.
+    expect(registry.optional, hasLength(1));
+    final model = registry.optional.single;
+    expect(model.id, 'qwen3-8b-q4_k_m');
+    expect(model.tier, 'xlarge');
+    expect(model.recommendedTotalRamMb, 12288);
+    expect(registry.byId('qwen3-8b-q4_k_m'), model);
+
+    // Small device: blocked (red) with an honest RAM reason and the
+    // largest fitting fallback from the default line-up.
+    final small = engine.evaluateOptional(
+      testDevice(totalRamMb: 8192, availableRamMb: 1300, freeStorageMb: 20000),
+    );
+    expect(small, hasLength(1));
+    expect(small.single.model.id, 'qwen3-8b-q4_k_m');
+    expect(small.single.status, CompatibilityStatus.blocked);
+    expect(small.single.reason, 'ram_too_large');
+    expect(small.single.fits, isFalse);
+    expect(small.single.recommendedModel, isNotNull);
+    expect(small.single.recommendedModel!.id, 'qwen3.5-0.8b-q4_k_m');
+
+    // 12 GB class device: the same engine rates it recommended (green) —
+    // no special-casing for the optional tier.
+    final big = engine.evaluateOptional(
+      testDevice(totalRamMb: 12288, availableRamMb: 8000, freeStorageMb: 20000),
+    );
+    expect(big, hasLength(1));
+    expect(big.single.status, CompatibilityStatus.recommended);
+    expect(big.single.reason, 'ok');
+  });
 }

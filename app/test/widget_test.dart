@@ -10,6 +10,7 @@ import 'package:liveflow/core/download/pack_manifest.dart';
 import 'package:liveflow/core/runtime/voice_pipeline.dart';
 import 'package:liveflow/core/services/app_services.dart';
 import 'package:liveflow/core/update/update_engine.dart';
+import 'package:liveflow/features/common/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -209,12 +210,16 @@ void main() {
     await pumpFrames(tester);
     expect(find.text('Lokale KI-Modelle'), findsOneWidget);
 
-    // Qwen 0.8B is "tight" (yellow), the larger models are blocked (red).
+    // Qwen 0.8B is "tight" (yellow), the larger models are blocked (red) —
+    // including the 8B model in the optional section below the line-up.
     expect(find.text(t('models.tight')), findsOneWidget);
-    expect(find.text(t('models.blocked')), findsNWidgets(3));
+    expect(find.text(t('models.blocked')), findsNWidgets(4));
     expect(find.text(t('models.filter_fit')), findsOneWidget);
     expect(find.text('Gemma 4 E2B'), findsOneWidget);
     expect(find.text('Qwen 3.5 4B'), findsOneWidget);
+    expect(find.text(t('models.optional_title')), findsOneWidget);
+    expect(find.text(t('models.optional_subtitle')), findsOneWidget);
+    expect(find.text('Qwen 3 8B'), findsOneWidget);
     // Fallback suggestion: Qwen 0.8B is the largest fitting alternative for Gemma.
     expect(
       find.text(t('models.suggestion_model', {'model': 'Qwen 3.5 0.8B'})),
@@ -229,16 +234,18 @@ void main() {
     expect(find.text('Qwen 3.5 0.8B'), findsOneWidget);
     expect(find.text('Gemma 4 E2B'), findsNothing);
     expect(find.text('Qwen 3.5 4B'), findsNothing);
+    expect(find.text('Qwen 3 8B'), findsNothing);
     await tester.tap(find.text(t('models.filter_all')));
     await pumpFrames(tester);
     expect(find.text('Gemma 4 E2B'), findsOneWidget);
+    expect(find.text('Qwen 3 8B'), findsOneWidget);
 
     // Opt-in reveals the cloud fallback hint for blocked models.
     await tester.runAsync(() async {
       await services.settingsController.setCloudFallback(true);
     });
     await pumpFrames(tester);
-    expect(find.text(t('models.cloud_fallback')), findsNWidgets(3));
+    expect(find.text(t('models.cloud_fallback')), findsNWidgets(4));
 
     // RAM breakdown expansion shows the formula components.
     await tester.tap(find.text(t('models.breakdown')).first);
@@ -247,6 +254,54 @@ void main() {
     expect(find.text(t('models.kv_cache')), findsOneWidget);
     expect(find.text(t('models.runtime_overhead')), findsOneWidget);
     expect(find.text(t('models.os_audio_buffer')), findsOneWidget);
+
+    await shutdownApp(tester, services);
+  });
+
+  testWidgets('models tab shows the 8B model in its own optional section, blocked on a small device',
+      (tester) async {
+    final services = await pumpApp(
+      tester,
+      specs: testDevice(totalRamMb: 8192, availableRamMb: 1300, freeStorageMb: 20000),
+      beforePump: (s) async {
+        await s.settingsController.update(s.settings.copyWith(onboardingDone: true, lang: 'de'));
+      },
+    );
+    final i18n = services.i18n;
+    String t(String key, [Map<String, String>? args]) =>
+        i18n.resolve(key, 'de', args: args);
+
+    await tester.tap(find.byIcon(Icons.memory_outlined));
+    await pumpFrames(tester);
+
+    // The optional section is clearly labelled and lists the 8B model.
+    await tester.scrollUntilVisible(
+      find.text(t('models.optional_title')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await pumpFrames(tester);
+    expect(find.text(t('models.optional_title')), findsOneWidget);
+    expect(find.text('Qwen 3 8B'), findsOneWidget);
+
+    // On this small device the 8B card carries the red "blocked" verdict
+    // and honestly suggests the largest fitting standard model instead.
+    final card = find.ancestor(
+      of: find.text('Qwen 3 8B'),
+      matching: find.byType(SectionCard),
+    );
+    expect(card, findsOneWidget);
+    expect(
+      find.descendant(of: card, matching: find.text(t('models.blocked'))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text(t('models.suggestion_model', {'model': 'Qwen 3.5 0.8B'})),
+      ),
+      findsOneWidget,
+    );
 
     await shutdownApp(tester, services);
   });

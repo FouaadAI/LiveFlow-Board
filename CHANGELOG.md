@@ -43,6 +43,21 @@ Runde 2 – 2026-12-27 (Blocker-Runde nach Phase-1-Audit):
   Inhalte/Stimmen, öffentliches Manifest-Hosting
   (siehe `docs/flutter_release_checklist.md`).
 
+Runde 3 – 2026-12-28 (8B-Sichtbarkeit):
+
+- **8B-Modell im Modell-Screen sichtbar:** Das optionale Qwen 3 8B
+  (Q4_K_M, 4.794,9 MB) erscheint jetzt im Modelle-Tab in einer eigenen,
+  beschrifteten Sektion „Optional — für Geräte mit viel RAM"
+  (`models.optional_title`/`models.optional_subtitle`, de+en; i18n jetzt
+  618 Keys). Die Kompatibilitäts-Ampel bewertet es mit derselben Engine
+  und denselben Regeln wie die vier Standardmodelle
+  (`ModelCompatibilityEngine.evaluateOptional`): Auf Geräten der
+  12-GB-RAM-Klasse kann es empfohlen sein, auf kleineren Geräten ist es
+  ehrlich als „Zu groß" markiert — inklusive Fallback-Vorschlag auf das
+  größte passende Standardmodell. Die Standardauswahl bleibt unverändert
+  bei vier Modellen (`registry.all`); der Zugriff auf die optionale Stufe
+  läuft über `registry.optional`.
+
 ## Flutter App 1.0.0 – 2026-12-26
 
 Erste vollständige, offline-first Android-App unter `app/` auf Basis des Python-Kerns

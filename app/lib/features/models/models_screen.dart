@@ -43,6 +43,22 @@ class _ModelsScreenState extends State<ModelsScreen> {
     }
   }
 
+  Widget _buildCard(AppServices services, ModelCompatibility compat) {
+    return _ModelCard(
+      compat: compat,
+      device: services.deviceSpecs,
+      isActive: services.settings.activeModelId == compat.model.id,
+      installed: File(p.join(
+        services.dataRoot,
+        'models',
+        'llm',
+        compat.model.fileName,
+      )).existsSync(),
+      activating: _activatingId == compat.model.id,
+      onActivate: () => _activate(services, compat.model),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
@@ -56,6 +72,14 @@ class _ModelsScreenState extends State<ModelsScreen> {
     );
     final visible = [
       for (final compat in evaluations)
+        if (!_fitsOnly || compat.fits) compat,
+    ];
+    final optionalEvaluations = services.compatibility.evaluateOptional(
+      device,
+      cloudFallbackOptIn: settings.cloudFallbackOptIn,
+    );
+    final visibleOptional = [
+      for (final compat in optionalEvaluations)
         if (!_fitsOnly || compat.fits) compat,
     ];
     return ListView(
@@ -93,21 +117,20 @@ class _ModelsScreenState extends State<ModelsScreen> {
           )
         else
           for (final compat in visible) ...[
-            _ModelCard(
-              compat: compat,
-              device: device,
-              isActive: settings.activeModelId == compat.model.id,
-              installed: File(p.join(
-                services.dataRoot,
-                'models',
-                'llm',
-                compat.model.fileName,
-              )).existsSync(),
-              activating: _activatingId == compat.model.id,
-              onActivate: () => _activate(services, compat.model),
-            ),
+            _buildCard(services, compat),
             const SizedBox(height: 12),
           ],
+        if (visibleOptional.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(t('models.optional_title'), style: theme.textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text(t('models.optional_subtitle')),
+          const SizedBox(height: 12),
+          for (final compat in visibleOptional) ...[
+            _buildCard(services, compat),
+            const SizedBox(height: 12),
+          ],
+        ],
       ],
     );
   }

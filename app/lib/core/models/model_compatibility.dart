@@ -219,6 +219,20 @@ class ModelCompatibilityEngine {
     ];
   }
 
+  /// Evaluations for the optional tiers ([ModelRegistry.optional], e.g.
+  /// the 8B class). They are rated with the exact same rules as the
+  /// default line-up; a blocked optional model falls back to the largest
+  /// fitting model of the default line-up, like any other model.
+  List<ModelCompatibility> evaluateOptional(
+    DeviceSpecs device, {
+    bool cloudFallbackOptIn = false,
+  }) {
+    return [
+      for (final model in registry.optional)
+        evaluate(model, device, cloudFallbackOptIn: cloudFallbackOptIn),
+    ];
+  }
+
   /// All registry models that are not blocked on this device, in registry
   /// order.
   List<ModelSpec> fittingModels(DeviceSpecs device) {
