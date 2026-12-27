@@ -245,7 +245,7 @@ app/lib/
 - Kein Netzwerkzugriff beim Start; Manifest/Downloads nur auf explizite Nutzeraktion.
 - Kein Cloud-LLM ohne `cloudFallbackOptIn`; Cloud-Fallback ist nur ein Hinweis, kein automatischer Call.
 - Downloads: HTTPS, SHA-256 vor Aktivierung, Größenprüfung, Pfad-Traversal-Schutz, Atomic Swap + Rollback.
-- Kein Token-Logging; Token wird in `app_settings` gespeichert (für Produktion: Android Keystore/EncryptedSharedPreferences empfohlen – offener Punkt).
+- Kein Token-Logging; Token liegt im Android Keystore (`SecureTokenStore`, AES-Schlüssel im Keystore, nur IV + Ciphertext werden persistiert); ein Legacy-Token aus `app_settings` wird beim Start dorthin migriert (Runde 2, 2026-12-27: Doku an den Code-Stand angepasst).
 - Content-DBs read-only; Nutzer-DB WAL + Checkpoint; Session-Checkpoints für Crash-Recovery.
 - Keine Telemetrie, keine Analytics, keine Werbe-IDs.
 
@@ -272,12 +272,30 @@ app/lib/
 
 ## 7. Offene Punkte
 
-1. **Native Android-Binaries:** `libliveflow_ai.so` (JNI um llama.cpp/whisper.cpp/Piper) fehlt; `MainActivity` liefert `NATIVE_UNAVAILABLE`. OS-TTS/OS-STT funktionieren als Fallback, sofern Plugins/Berechtigungen vorhanden sind.
+Stand Runde 2, 2026-12-27 (Doku an den verifizierten Code-Stand angepasst;
+erledigte Punkte sind als solche markiert statt gestrichen):
+
+1. **Native Android-Binaries:** Die JNI-Anbindung ist vollständig implementiert
+   (Module `:native_llama`/`:native_whisper`, dlopen-Fassade `liveflow_ai.cpp`,
+   `NativeAi.kt` mit `NATIVE_UNAVAILABLE`-Fallback). Offen ist nur noch der
+   eigentliche Build: Quellen per `tools/flutter/fetch_native_sources.ps1`
+   (Pins llama.cpp `v1.2.0`, whisper.cpp `v1.9.6`) holen und Release-APK bauen
+   (siehe `docs/flutter_native_ai.md`). OS-TTS/OS-STT funktionieren als Fallback,
+   sofern Plugins/Berechtigungen vorhanden sind.
 2. **Echte Geräte-Benchmarks:** RAM-Verbrauch, Latenz, Thermal, Akku, Soak-Tests auf realen Android-Geräten (4/6/8/12 GB) stehen aus; die Formel ist konservativ, aber nicht gemessen.
-3. **Private-Repo-Downloads:** GitHub-Token-Handling ist funktional, aber nicht hardwareverschlüsselt; für Produktion Mirror/öffentliches Release + Keystore.
-4. **Hintergrund-Downloads:** WorkManager/Foreground-Service-Integration für Bildschirm-aus-Szenarien fehlt bewusst; aktuell Pause/Resume im Vordergrund.
-5. **Audio-Player:** Mushaf-Audio-Segmente werden angezeigt, aber noch nicht über einen nativen Player abgespielt (kein `just_audio`-Plugin eingebunden).
-6. **Lizenzen:** Piper-Stimmen, Koran-Audio/Übersetzungen, Rezeptquellen, Fonts und Gemma-Terms müssen vor Store-Einreichung geprüft werden.
+3. **Private-Repo-Downloads:** ✅ Token-Ablage ist erledigt (Android Keystore,
+   `SecureTokenStore`, Legacy-Migration). Offen: für Produktion Mirror/
+   öffentliches Release, damit Endnutzer kein Token brauchen.
+4. **Hintergrund-Downloads:** ✅ Erledigt: Downloads laufen über einen
+   Foreground-Service (`DownloadForegroundService` + `BackgroundDownloads`);
+   WorkManager wird nicht eingesetzt.
+5. **Audio-Player:** ✅ Erledigt: Mushaf-Audio läuft über den nativen
+   `AudioPlayerController` (MethodChannel `com.fouaadai.liveflow/audio`).
+   Offen sind nur die Al-Afasy-Audiodaten selbst (Archiv-Pack-Konzept:
+   `docs/quran_audio_pack.md`).
+6. **Lizenzen:** Übersicht in `docs/licenses_and_sources.md` (Runde 2);
+   Piper-Stimmen, Koran-Audio/Übersetzungen, Rezeptquellen, Fonts und
+   Gemma-Terms müssen vor Store-Einreichung geprüft werden.
 7. **iOS/Desktop:** Architektur ist gekapselt, aber Plattformordner/Builds für iOS/macOS/Linux/Windows sind nicht angelegt; `sqflite_common_ffi` ist als Dev-Dependency vorhanden.
 8. **Manifest-Hosting:** Standard-URL zeigt auf das private Repo; für Endnutzer muss ein öffentliches Manifest/Release oder ein Mirror konfiguriert werden.
 

@@ -6,9 +6,42 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
-- Offen: native Android-Binaries (`libliveflow_ai.so` für llama.cpp/whisper.cpp/Piper),
-  echte Geräte-Benchmarks, Produktions-Keystore, Lizenzprüfung der Inhalte/Stimmen,
-  öffentliches Manifest-Hosting (siehe `docs/flutter_release_checklist.md`).
+Runde 2 – 2026-12-27 (Blocker-Runde nach Phase-1-Audit):
+
+- **Build-Blocker behoben:** `app/lib/core/models/model_registry.dart`,
+  `app/lib/core/models/model_compatibility.dart` und
+  `app/lib/features/models/models_screen.dart` waren im Repo referenziert,
+  aber nicht eingecheckt – sie sind wiederhergestellt und verifiziert
+  (`flutter analyze` ohne Befunde, `flutter test` 142/142 grün,
+  Flutter 3.41.8 / Dart 3.11.5).
+- **Modell-Registry:** optionales 8B-Tier ergänzt (Qwen 3 8B Q4_K_M,
+  4.794,9 MB, SHA-256 gegen die HF-API verifiziert) als `optional_models`
+  für die 12-GB-Geräteklasse; die vier Standardmodelle sind unverändert.
+- **Native Build reproduzierbar:** `tools/flutter/fetch_native_sources.ps1`
+  lädt llama.cpp `v1.2.0` und whisper.cpp `v1.9.6` (Pins per GitHub-API
+  und Header-Abgleich verifiziert) nach `app/android/third_party/`;
+  Ablauf in `docs/flutter_native_ai.md`. `lf_llama.cpp` bleibt unverändert:
+  Die dort genutzte `llama_batch_ext_*`-API ist am Pin die aktuelle
+  Upstream-API (`llama_batch_init`/`llama_decode` sind dort deprecated).
+- **Al-Afasy-Audio-Pack:** Konzept (`docs/quran_audio_pack.md`) und
+  Build-Skript (`tools/quran/build_afasy_pack.py`) für ein
+  PackInstaller-Archiv-Pack (separates Pack `quran.audio.alafasy.archive`,
+  Tar-Teile < 2 GB, Hash-Manifest `quran/afasy_manifest.json`); der
+  Lazy-Einzeldownload bleibt unverändert der optionale Mirror-Pfad.
+  Audiodaten selbst werden lokal von Fouaad gepackt.
+- **Lizenzen:** `docs/licenses_and_sources.md` angelegt (verifiziert vs.
+  „zu prüfen" getrennt; Blocker: Piper-Stimmen einzeln, Al-Afasy-Rechte).
+- **Korrekturen zum Stand 1.0.0** (Code war weiter als die Doku):
+  Token-Ablage ist per Android-Keystore migriert (`SecureTokenStore`,
+  Legacy-SQLite-Token wird migriert); Downloads laufen über einen
+  Foreground-Service (`DownloadForegroundService`); Mushaf-Audio hat einen
+  nativen Player-Controller (`AudioPlayerController`, eigener
+  MethodChannel); die i18n-Datei enthält 616 Keys (nicht 586);
+  Testanzahl ist 142 (nicht 124).
+- Offen: native Binaries auf Windows bauen (Fetch-Skript + Release-Build),
+  echte Geräte-Benchmarks, Produktions-Keystore, Lizenzprüfung der
+  Inhalte/Stimmen, öffentliches Manifest-Hosting
+  (siehe `docs/flutter_release_checklist.md`).
 
 ## Flutter App 1.0.0 – 2026-12-26
 
@@ -21,7 +54,7 @@ unverändert (1.482 Tests grün).
 - **App-Gerüst (`app/`)**: Flutter 3.41.8 / Dart 3.11.5, Paket `liveflow`, Org
   `com.fouaadai` (Android `com.fouaadai.liveflow`), minSdk 24, targetSdk 36.
   Startet vollständig offline; die 6,4 GB Assets sind **nicht** in die APK eingebettet.
-- **i18n & Barrierefreiheit**: 40 Sprachen aus `modules/i18n.py` exportiert (586 Keys),
+- **i18n & Barrierefreiheit**: 40 Sprachen aus `modules/i18n.py` exportiert (616 Keys),
   RTL (`ar`, `he`, `fa`, `ur`), Fallback-Kette exakt → Familie → `en` → Key,
   Themes (Hell/Dunkel/Auto/High-Contrast), Schriftgrößen, Blind-First-Modus,
   Untertitel- und Leselineal-Einstellungen, Onboarding in 4 Schritten.
@@ -49,8 +82,9 @@ unverändert (1.482 Tests grün).
 - **Kernmodule**: Home/Briefing, Rezepte, Mushaf/Afasy, Kinder, Scribe, Notfall,
   Settings, Storage-Manager, Updates, Modelle, Onboarding.
 - **Native Bridge**: MethodChannel `com.fouaadai.liveflow/device` und `/ai` in
-  `MainActivity.kt`; `/ai` ist ein Stub (`NATIVE_UNAVAILABLE`), bis die JNI-Bibliothek
-  gebaut ist.
+  `MainActivity.kt`; die JNI-Anbindung (Module `:native_llama`/`:native_whisper`,
+  dlopen-Fassade `liveflow_ai.cpp`, `NativeAi.kt`) ist implementiert und meldet
+  `NATIVE_UNAVAILABLE`, solange die nativen Bibliotheken nicht gebaut sind.
 - **Tests & Doku**: 14 Testdateien (124 Tests, `flutter test`), `flutter analyze` sauber;
   `docs/flutter_app_architecture.md`, `docs/pack_manifest_schema.json`,
   `docs/flutter_release_checklist.md`; Generator `tools/flutter/generate_assets.py`;
@@ -63,8 +97,11 @@ unverändert (1.482 Tests grün).
 - Keine echten Geräte-Benchmarks; RAM-Formel ist konservativ, aber nicht gemessen.
 - Release-Build ist mit dem Debug-Key signiert (Flutter-Template) – vor Store-Einreichung
   Produktions-Keystore konfigurieren.
-- Downloads laufen im Vordergrund (kein WorkManager/Foreground-Service).
-- Mushaf-Audio wird angezeigt, aber noch nicht abgespielt.
+- Downloads laufen über einen Android-Foreground-Service
+  (`DownloadForegroundService`), kein WorkManager.
+- Mushaf-Audio wird über den nativen `AudioPlayerController` abgespielt
+  (eigener MethodChannel `com.fouaadai.liveflow/audio`); die Al-Afasy-Audiodaten
+  selbst sind noch nicht veröffentlicht (Pack-Konzept: Runde 2, siehe oben).
 - Manifest/Assets liegen im privaten Repo; Endnutzer benötigen Token oder einen Mirror.
 - iOS-/Desktop-Builds sind nicht angelegt (Architektur ist darauf vorbereitet).
 

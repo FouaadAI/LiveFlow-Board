@@ -67,13 +67,22 @@ Geräten (4 / 6 / 8 / 12 GB RAM, Android 24–36) prüfen:
 - [ ] Speicher-Tab: Größen, Cache leeren, Pack löschen (inkl. Content-DB-Handles).
 - [ ] Inhaltsmodule offline: Rezepte, Mushaf, Kinder, Scribe, Notfall, Briefing.
 
-## 5. Native Binaries (bewusst offener Punkt)
+## 5. Native Binaries
 
-- [ ] `libliveflow_ai.so` (JNI um llama.cpp/whisper.cpp/Piper) für `arm64-v8a` (und
-      optional `armeabi-v7a`/`x86_64`) bauen und unter `app/android/app/src/main/jniLibs/`
-      ablegen; `MainActivity.kt` (`com.fouaadai.liveflow/ai`) an die Bibliothek anbinden.
-- [ ] Ohne diese Bibliothek meldet die Bridge `NATIVE_UNAVAILABLE`; die App bleibt
-      funktionsfähig (FastRouter + OS-TTS/OS-STT), lokale LLM/STT/TTS sind dann nicht verfügbar.
+Stand Runde 2, 2026-12-27: Die JNI-Anbindung ist implementiert (Module
+`:native_llama`/`:native_whisper`, dlopen-Fassade `liveflow_ai.cpp`,
+`NativeAi.kt`); es fehlen nur die gebauten Bibliotheken. Ablauf in
+`docs/flutter_native_ai.md`.
+
+- [ ] Quellen holen: `tools\flutter\fetch_native_sources.ps1` ausführen
+      (llama.cpp `v1.2.0`, whisper.cpp `v1.9.6` → `app/android/third_party/`).
+- [ ] Release-Build baut `libliveflow_llama.so` + `libliveflow_whisper.so`
+      (arm64-v8a; NDK 28.2.13676358, CMake 3.22.1) über die Gradle-Module mit;
+      kein manuelles Ablegen unter `jniLibs/` nötig.
+- [ ] Auf Gerät prüfen: Bridge meldet nicht mehr `NATIVE_UNAVAILABLE`,
+      LLM-Chat und Whisper-Transkription laufen lokal.
+- [ ] Ohne die Bibliotheken meldet die Bridge `NATIVE_UNAVAILABLE`; die App bleibt
+      funktionsfähig (FastRouter + OS-TTS/OS-STT), lokale LLM/STT sind dann nicht verfügbar.
 - [ ] Lizenzen der Binaries (llama.cpp MIT, whisper.cpp MIT, Piper/Stimmen separat) beilegen.
 
 ## 6. Lizenzen, Datenschutz, Store-Hinweise
@@ -94,8 +103,9 @@ Geräten (4 / 6 / 8 / 12 GB RAM, Android 24–36) prüfen:
       oder die App liefert mit Token (Settings → GitHub-Token) aus – für Produktion ist
       ein öffentliches Manifest/Release bzw. ein eigener Mirror empfohlen.
 - [ ] Standard-Manifest-URL (`manifestUrl` in den Settings) zeigt auf das richtige Release.
-- [ ] GitHub-Token wird derzeit in `app_settings` (SQLite) gespeichert, nicht im Keystore –
-      für Produktion verschlüsselte Ablage oder Mirror ohne Token vorziehen.
+- [x] GitHub-Token liegt im Android Keystore (`SecureTokenStore`; Legacy-Token aus
+      `app_settings` wird migriert) – erledigt, Stand Runde 2, 2026-12-27.
+      Für Produktion trotzdem Mirror ohne Token erwägen.
 
 ## 8. Veröffentlichung & Nachbereitung
 
