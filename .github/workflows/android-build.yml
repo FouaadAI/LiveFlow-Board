@@ -1,0 +1,109 @@
+# LiveFlow – Android CI Build (GitHub Actions)
+#
+# Dieser Lauf macht alles auf GitHub, was bisher lokal lief:
+# gepinnte Native-Quellen (llama.cpp / whisper.cpp) holen,
+# flutter analyze, flutter test und flutter build apk --release.
+# Die fertige APK steht danach als Actions-Artefakt zum Download bereit.
+#
+# EHRLICHER SIGNATUR-HINWEIS: In der CI liegt kein Produktions-Keystore.
+# app/android/app/build.gradle.kts faellt ohne key.properties bzw. ohne die
+# LIVEFLOW_KEYSTORE_*-Umgebungsvariablen bewusst auf die Debug-Signatur
+# zurueck. Die Artefakt-APK ist damit ein interner Test-Build und NICHT
+# fuer den Play Store oder als Update einer produktiv signierten App
+# geeignet.
+#
+# Alle Versionen stammen aus dem Repo (Stand Runde 2, 2026-12-27):
+#   Flutter 3.41.8 / Dart 3.11.5 - docs/flutter_native_ai.md; pubspec.yaml sdk ^3.11.5
+#   JDK 17                       - compileOptions/kotlinOptions (app/build.gradle.kts), AGP 8.11.1
+#   AGP 8.11.1 / Kotlin 2.2.20   - app/android/settings.gradle.kts
+#   Gradle 8.14                  - app/android/gradle/wrapper/gradle-wrapper.properties
+#   compileSdk 36                - native Module (explizit); App via flutter.compileSdkVersion
+#   NDK 28.2.13676358            - ndkVersion in allen drei build.gradle.kts
+#   CMake 3.22.1                 - externalNativeBuild.cmake.version in allen drei Modulen
+#   Native-Pins                  - llama.cpp v1.2.0, whisper.cpp v1.9.6
+#                                  (tools/flutter/fetch_native_sources.ps1)
+#   ABI                          - nur arm64-v8a (abiFilters), daher eine universelle
+#                                  arm64-APK als Artefakt (kein Split noetig).
+
+name: Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'tools/**'
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+# Keine gestapelten Laeufe: ein neuer Push wartet, bis der laufende fertig ist.
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Analyze, Test & Release-APK (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 17 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Flutter 3.41.8 einrichten
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.8'
+          cache: true
+
+      - name: Android SDK einrichten (Lizenzen akzeptieren)
+        uses: android-actions/setup-android@v3
+
+      - name: Gepinnte SDK-Pakete installieren (Plattform 36, NDK, CMake)
+        shell: pwsh
+        run: |
+          $sdkRoot = $env:ANDROID_SDK_ROOT
+          if (-not $sdkRoot) { $sdkRoot = $env:ANDROID_HOME }
+          $sdkmanager = Join-Path $sdkRoot 'cmdline-tools\latest\bin\sdkmanager.bat'
+          & $sdkmanager --install 'platforms;android-36' 'ndk;28.2.13676358' 'cmake;3.22.1'
+          if ($LASTEXITCODE -ne 0) { throw "sdkmanager-Installation fehlgeschlagen (Exit $LASTEXITCODE)" }
+
+      - name: Native Quellen holen (llama.cpp / whisper.cpp, gepinnt)
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File tools\flutter\fetch_native_sources.ps1
+
+      - name: flutter pub get
+        working-directory: app
+        run: flutter pub get
+
+      - name: flutter analyze
+        working-directory: app
+        run: flutter analyze
+
+      - name: flutter test
+        working-directory: app
+        run: flutter test
+
+      - name: Release-APK bauen
+        working-directory: app
+        run: flutter build apk --release
+
+      - name: APK als Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: liveflow-release-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
