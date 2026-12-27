@@ -68,15 +68,25 @@ jobs:
           flutter-version: '3.41.8'
           cache: true
 
-      - name: Android SDK einrichten (Lizenzen akzeptieren)
-        uses: android-actions/setup-android@v3
-
-      - name: Gepinnte SDK-Pakete installieren (Plattform 36, NDK, CMake)
+      # Kein android-actions/setup-android mehr: v3 installiert per Default
+      # ('packages'-Input) das Paket 'tools', das Google aus dem
+      # SDK-Repository entfernt hat - sdkmanager meldet "Failed to find
+      # package 'tools'" und endet mit Exit 1 (so in Lauf #1 geschehen).
+      # windows-latest bringt ein Android SDK bereits vorinstalliert mit
+      # (ANDROID_SDK_ROOT/ANDROID_HOME gesetzt, sdkmanager unter
+      # cmdline-tools\latest). Lizenzen und gepinnte Pakete werden daher
+      # direkt per sdkmanager erledigt - ein Schritt und eine fragile
+      # Action-Abhaengigkeit weniger.
+      - name: Android SDK (vorinstalliert) - Lizenzen + gepinnte Pakete (Plattform 36, NDK, CMake)
         shell: pwsh
         run: |
           $sdkRoot = $env:ANDROID_SDK_ROOT
           if (-not $sdkRoot) { $sdkRoot = $env:ANDROID_HOME }
+          if (-not $sdkRoot) { throw "ANDROID_SDK_ROOT/ANDROID_HOME nicht gesetzt - kein vorinstalliertes Android SDK gefunden" }
           $sdkmanager = Join-Path $sdkRoot 'cmdline-tools\latest\bin\sdkmanager.bat'
+          if (-not (Test-Path $sdkmanager)) { throw "sdkmanager nicht gefunden: $sdkmanager" }
+          1..100 | ForEach-Object { 'y' } | & $sdkmanager --licenses
+          if ($LASTEXITCODE -ne 0) { throw "sdkmanager --licenses fehlgeschlagen (Exit $LASTEXITCODE)" }
           & $sdkmanager --install 'platforms;android-36' 'ndk;28.2.13676358' 'cmake;3.22.1'
           if ($LASTEXITCODE -ne 0) { throw "sdkmanager-Installation fehlgeschlagen (Exit $LASTEXITCODE)" }
 
