@@ -118,5 +118,37 @@
       "archive_format": null,
       "archive_member": null
     }
+  ],
+  "optional_models": [
+    {
+      "id": "qwen3-8b-q4_k_m",
+      "name": "Qwen 3 8B",
+      "family": "Qwen",
+      "tier": "xlarge",
+      "device_class": "12 GB RAM class",
+      "file_size_mb": 4794.9,
+      "min_free_ram_mb": 6100,
+      "recommended_total_ram_mb": 12288,
+      "ctx_default": 4096,
+      "ctx_options": [
+        1024,
+        2048,
+        4096
+      ],
+      "quant": "Q4_K_M",
+      "kv_bytes_per_token": 0.2,
+      "runtime_overhead_mb": 240,
+      "os_audio_buffer_mb": 512,
+      "download_urls": [
+        "https://huggingface.co/unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf?download=true"
+      ],
+      "sha256": "120307ba529eb2439d6c430d94104dabd578497bc7bfe7e322b5d9933b449bd4",
+      "file_name": "Qwen3-8B-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "source": "unsloth/Qwen3-8B-GGUF",
+      "pack_id": null,
+      "archive_format": null,
+      "archive_member": null
+    }
   ]
 }
