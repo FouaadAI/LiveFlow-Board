@@ -35,3 +35,6 @@ node_modules/
 # Betriebssystem / Editor
 .DS_Store
 Thumbs.db
+
+# Al-Afasy-Pipeline: Arbeitsverzeichnis (Downloads, Fixture-DB, Pack-Bau)
+afasy_work/
