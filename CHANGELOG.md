@@ -71,6 +71,37 @@ Sprach-Pack-Architektur + Stufe 0 (Sprachinhalte) – 2026-12-28:
   Runnern war das Budget erschöpft, bevor Lade-Kette und
   Audio-Status fertig waren).
 
+Sprach-Packs verpackt + Veröffentlichung vorbereitet – 2026-12-28:
+
+- **Alle 44 Stufe-0-Sprach-DBs sind als Pack-Archive gebaut und
+  verifiziert:** je ein `tar.gz` mit genau einem Member
+  (`<pack-id>.db`, Ziel `databases/lang/<pack-id>.db`) — Quran
+  id/ur/fa/bn/hi/it/nl/zh (Archive 0,41–0,65 MB), Adhkar en
+  (25.482 B), Kids für 35 Sprachen (je ~3,4–3,8 KB). Verifikation je
+  Pack: Member-SHA-256 = DB-SHA-256 aus dem Bau-Report,
+  `integrity_check` ok, Zeilenzählungen (Quran 6.236, Kids 73,
+  Adhkar 260 + 7 Kategorie-Titel).
+- **Manifest-Einträge vorbereitet, noch nicht eingetragen:** 44
+  Einträge in `tools/langpacks/pack_entries.json` (IDs
+  `quran.<lang>`/`adhkar.en`/`kids.<lang>`, `lang` + `content_area`,
+  `requires: [db.content]`, URLs auf die Familien-Releases
+  `lang-quran-v1`/`lang-adhkar-v1`/`lang-kids-v1`) — validiert gegen
+  den echten Dart-Parser (vorbereitetes Manifest mit 52 Packs parst
+  fehlerfrei) und per Installations-Smoke-Test mit echten Archiven
+  (quran.fa + kids.bg installieren und routen korrekt).
+  `tools/langpacks/apply_pack_entries.py` übernimmt die Einträge ins
+  echte Manifest (manifest_version 2026.12.28.4, databases-Kanal
+  1.1.0) — **erst nach dem tatsächlichen Release-Upload**, damit die
+  App keine Packs mit ins Leere laufenden Downloads anzeigt.
+- **Upload steht noch aus (ehrlich):** Auf der Bau-VM gibt es keine
+  funktionierende Route für Release-Asset-Uploads (GitHub-Connector
+  ohne Release-Schreibfunktionen, `gh` nicht authentifiziert). Die
+  drei Familien-Releases + 44 Assets werden per GitHub-Web-UI
+  angelegt/hochgeladen; exakte Asset-Liste mit Größen/Hashes im
+  Bericht `liveflow-sprachpacks-veroeffentlichung.md` und in
+  `tools/langpacks/README.md`. Fortschritts-Tabelle führt die Packs
+  bis dahin als „Pack verpackt".
+
 Piper-Daten als ein Archiv (Change-Set 4c, Abschluss von 4b) – 2026-12-28:
 
 - **Die espeak-ng-Daten reisen jetzt als ein einziges ZIP-Asset:**

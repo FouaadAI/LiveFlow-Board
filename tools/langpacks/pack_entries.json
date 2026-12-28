@@ -1,0 +1,1894 @@
+[
+  {
+    "id": "quran.bn",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Quran translation — বাংলা",
+    "description": "Quran translation from an open edition (alquran.cloud), 6,236 ayahs. Source and translator: docs/licenses_and_sources.md.",
+    "size_bytes": 535340,
+    "min_free_storage_mb": 9,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): Quran translation, open edition via alquran.cloud.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.quran.bn",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "quran.bn.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-quran-v1/quran.bn.tar.gz"
+            ],
+            "size_bytes": 535340,
+            "sha256": "8fb895fd82f2cdf6f4b32334ec1c7f759e0c43ebda03bf205162d1d8c6db8485"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "quran.bn.db",
+            "target_path": "databases/lang/quran.bn.db",
+            "size_bytes": 2928640,
+            "sha256": "da5a0b685aa77589b942417eb6f678e96bbd10a1cc74ccccf60d4b790b960f61"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "bn",
+    "content_area": "quran"
+  },
+  {
+    "id": "quran.fa",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Quran translation — فارسی",
+    "description": "Quran translation from an open edition (alquran.cloud), 6,236 ayahs. Source and translator: docs/licenses_and_sources.md.",
+    "size_bytes": 573161,
+    "min_free_storage_mb": 8,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): Quran translation, open edition via alquran.cloud.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.quran.fa",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "quran.fa.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-quran-v1/quran.fa.tar.gz"
+            ],
+            "size_bytes": 573161,
+            "sha256": "b41f5c520325a8797e3813cd98a443683d3d6191b585ccb31766ba862ded6981"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "quran.fa.db",
+            "target_path": "databases/lang/quran.fa.db",
+            "size_bytes": 2351104,
+            "sha256": "f6d95864f0b5119de00e2db6a061834fc9877a600ef010cc364bff9d1d0957b6"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "fa",
+    "content_area": "quran"
+  },
+  {
+    "id": "quran.hi",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Quran translation — हिन्दी",
+    "description": "Quran translation from an open edition (alquran.cloud), 6,236 ayahs. Source and translator: docs/licenses_and_sources.md.",
+    "size_bytes": 647237,
+    "min_free_storage_mb": 10,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): Quran translation, open edition via alquran.cloud.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.quran.hi",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "quran.hi.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-quran-v1/quran.hi.tar.gz"
+            ],
+            "size_bytes": 647237,
+            "sha256": "1f942cc7c989fbc4c48b8e05a2a4ad94a73b6254b882ce2b94cc8e915df38b22"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "quran.hi.db",
+            "target_path": "databases/lang/quran.hi.db",
+            "size_bytes": 3620864,
+            "sha256": "210caba1874fa302d770821d260b2c28ca161f0aaeed68d4b618fce4447647ab"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "hi",
+    "content_area": "quran"
+  },
+  {
+    "id": "quran.id",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Quran translation — Bahasa Indonesia",
+    "description": "Quran translation from an open edition (alquran.cloud), 6,236 ayahs. Source and translator: docs/licenses_and_sources.md.",
+    "size_bytes": 468272,
+    "min_free_storage_mb": 7,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): Quran translation, open edition via alquran.cloud.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.quran.id",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "quran.id.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-quran-v1/quran.id.tar.gz"
+            ],
+            "size_bytes": 468272,
+            "sha256": "bda27adf26c1869e22a0fcf86efbe235d538235fe28d65843cf819bf3b2571e5"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "quran.id.db",
+            "target_path": "databases/lang/quran.id.db",
+            "size_bytes": 1806336,
+            "sha256": "a0d5c527991f50871692412481f3da551af35e3b38018e57e51d36f43ca22d6b"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "id",
+    "content_area": "quran"
+  },
+  {
+    "id": "quran.it",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Quran translation — Italiano",
+    "description": "Quran translation from an open edition (alquran.cloud), 6,236 ayahs. Source and translator: docs/licenses_and_sources.md.",
+    "size_bytes": 443109,
+    "min_free_storage_mb": 6,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): Quran translation, open edition via alquran.cloud.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.quran.it",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "quran.it.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-quran-v1/quran.it.tar.gz"
+            ],
+            "size_bytes": 443109,
+            "sha256": "53403b7d8c3dc5e407f6544c82f4e16c84b77f846642592a99153b6072df31b4"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "quran.it.db",
+            "target_path": "databases/lang/quran.it.db",
+            "size_bytes": 1564672,
+            "sha256": "3bd5bf083f62f8ef1a57879f5ebc467daed282494e025f19f8d1427569b53c50"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "it",
+    "content_area": "quran"
+  },
+  {
+    "id": "quran.nl",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Quran translation — Nederlands",
+    "description": "Quran translation from an open edition (alquran.cloud), 6,236 ayahs. Source and translator: docs/licenses_and_sources.md.",
+    "size_bytes": 475059,
+    "min_free_storage_mb": 6,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): Quran translation, open edition via alquran.cloud.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.quran.nl",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "quran.nl.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-quran-v1/quran.nl.tar.gz"
+            ],
+            "size_bytes": 475059,
+            "sha256": "ee26c6f3930b30af1273878a0cf15a3eaad57bd5b082327983f37455d4205599"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "quran.nl.db",
+            "target_path": "databases/lang/quran.nl.db",
+            "size_bytes": 1597440,
+            "sha256": "dfaa6ad652f60236cfa85447e5d36a245b12126211a07267def8bb5eb7ad4efe"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "nl",
+    "content_area": "quran"
+  },
+  {
+    "id": "quran.ur",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Quran translation — اردو",
+    "description": "Quran translation from an open edition (alquran.cloud), 6,236 ayahs. Source and translator: docs/licenses_and_sources.md.",
+    "size_bytes": 513964,
+    "min_free_storage_mb": 8,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): Quran translation, open edition via alquran.cloud.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.quran.ur",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "quran.ur.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-quran-v1/quran.ur.tar.gz"
+            ],
+            "size_bytes": 513964,
+            "sha256": "9a2b60acd4cba0d4781e6411f1b57972d84aae85397c8e935b182d6af2801105"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "quran.ur.db",
+            "target_path": "databases/lang/quran.ur.db",
+            "size_bytes": 2260992,
+            "sha256": "f22ddd65ed0b33233b8bd1605499b1fdcd9b110ea867c09ae9969b02fff96a93"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "ur",
+    "content_area": "quran"
+  },
+  {
+    "id": "quran.zh",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Quran translation — 中文",
+    "description": "Quran translation from an open edition (alquran.cloud), 6,236 ayahs. Source and translator: docs/licenses_and_sources.md.",
+    "size_bytes": 407454,
+    "min_free_storage_mb": 5,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): Quran translation, open edition via alquran.cloud.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.quran.zh",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "quran.zh.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-quran-v1/quran.zh.tar.gz"
+            ],
+            "size_bytes": 407454,
+            "sha256": "b89fd18ff2266e7411e4d9713ee42e17bebf3206927b222b04d9e813fe1b2604"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "quran.zh.db",
+            "target_path": "databases/lang/quran.zh.db",
+            "size_bytes": 1261568,
+            "sha256": "e530056a864145766c794e080a7aeb6d6504a7d8cf27115627ec14477c1f8834"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "zh",
+    "content_area": "quran"
+  },
+  {
+    "id": "adhkar.en",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Adhkar — English",
+    "description": "Adhkar translations from the Hisn al-Muslim source. 260 of 267 items matched; 7 items honestly carry no translation.",
+    "size_bytes": 25482,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): English Adhkar translations (Hisn al-Muslim).",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.adhkar.en",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "adhkar.en.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-adhkar-v1/adhkar.en.tar.gz"
+            ],
+            "size_bytes": 25482,
+            "sha256": "92ab1c4f6c3fda05fd002d1f786d0a3340785bf1a488d4bf2300474b1e8b3ddb"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "adhkar.en.db",
+            "target_path": "databases/lang/adhkar.en.db",
+            "size_bytes": 110592,
+            "sha256": "0a63285cccfe36b53aa34491f59ee9238cc1dc172fcc4ed97956cf8e0c89c460"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "en",
+    "content_area": "adhkar"
+  },
+  {
+    "id": "kids.bg",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Български",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3663,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.bg",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.bg.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.bg.tar.gz"
+            ],
+            "size_bytes": 3663,
+            "sha256": "9f0bcdcea4fc245fc2f7ea1cac7919a6100abf0363d10d822a37f5cd63f551c9"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.bg.db",
+            "target_path": "databases/lang/kids.bg.db",
+            "size_bytes": 32768,
+            "sha256": "74ffc0b8d911d260415f0ee3653a067b3bc57a08cc92b7ed91068b328e203802"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "bg",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.bn",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — বাংলা",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3631,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.bn",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.bn.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.bn.tar.gz"
+            ],
+            "size_bytes": 3631,
+            "sha256": "a59433c6fe26b35b6d07ac5e561ce38055936f12aee5afca5613a7588b00a6de"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.bn.db",
+            "target_path": "databases/lang/kids.bn.db",
+            "size_bytes": 32768,
+            "sha256": "92eb59863b9949133ebf5d8fdd781b356e9f2b477905641d91697e31c5c2fcbf"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "bn",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.cs",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Čeština",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3508,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.cs",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.cs.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.cs.tar.gz"
+            ],
+            "size_bytes": 3508,
+            "sha256": "bde3865726dcf718c442043f20911a51810e3b8472273dcb05b6cd2599e7d0ea"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.cs.db",
+            "target_path": "databases/lang/kids.cs.db",
+            "size_bytes": 32768,
+            "sha256": "c45688436fb0f93cdcd173aec87d8f7962f86f428244b4d4a95e4ffb626c85a8"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "cs",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.da",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Dansk",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3352,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.da",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.da.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.da.tar.gz"
+            ],
+            "size_bytes": 3352,
+            "sha256": "caa519af526468ca13be4dac7815e5f10c1289f4b16f356ee06f6604ad2df780"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.da.db",
+            "target_path": "databases/lang/kids.da.db",
+            "size_bytes": 24576,
+            "sha256": "c3558cea44a5f5b204e6fcd5d103f1bf0ceb51fc8cd31bdc75b688a43d25dbad"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "da",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.el",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Ελληνικά",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3714,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.el",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.el.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.el.tar.gz"
+            ],
+            "size_bytes": 3714,
+            "sha256": "64ec24544cbb60fe4c204f24d7fbb59feb81762d3d5142804740d4c459929a69"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.el.db",
+            "target_path": "databases/lang/kids.el.db",
+            "size_bytes": 32768,
+            "sha256": "4cd32a6a2fa5ddec763bf4d9fedf0befd05ee4d729d7784c6788cc0aa9d143d4"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "el",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.es",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Español",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3662,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.es",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.es.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.es.tar.gz"
+            ],
+            "size_bytes": 3662,
+            "sha256": "021fc71858b3bb5d2f6f60d52e2cf3d234a7686e7bc468323c80516514060744"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.es.db",
+            "target_path": "databases/lang/kids.es.db",
+            "size_bytes": 32768,
+            "sha256": "24c2768c37d5967c237da99ecb08346a94c8acf9020cfc5af7111a9e752b7873"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "es",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.fa",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — فارسی",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3592,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.fa",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.fa.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.fa.tar.gz"
+            ],
+            "size_bytes": 3592,
+            "sha256": "c282722927c10487078bc68c1676b6d79dacd7e64fecdada8fed5bf32a5bdf9e"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.fa.db",
+            "target_path": "databases/lang/kids.fa.db",
+            "size_bytes": 32768,
+            "sha256": "6d6fde26338450ce1f058b03d5a5e7f4cdea6347fda082d4e11e417df75a13ac"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "fa",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.fi",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Suomi",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3488,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.fi",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.fi.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.fi.tar.gz"
+            ],
+            "size_bytes": 3488,
+            "sha256": "fdf8373cf18356b237a9138b55ccb995c78363f4347b670ff812a30c4fcdef1a"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.fi.db",
+            "target_path": "databases/lang/kids.fi.db",
+            "size_bytes": 32768,
+            "sha256": "d9ba9d1d61de2abc4b58081b2a1c36ccc2c3d683becf8337b8294ed12287e81c"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "fi",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.fr",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Français",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3640,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.fr",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.fr.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.fr.tar.gz"
+            ],
+            "size_bytes": 3640,
+            "sha256": "bebfe88ed32efeb31d5d513ccdeb79a33aef29bc38a41842b67f35eb628384d3"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.fr.db",
+            "target_path": "databases/lang/kids.fr.db",
+            "size_bytes": 32768,
+            "sha256": "71f9ecfa47ae7ae055b9eea115fc3ec225283efda71efb0ca8ae518c1fc21fcd"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "fr",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.he",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — עברית",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3539,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.he",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.he.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.he.tar.gz"
+            ],
+            "size_bytes": 3539,
+            "sha256": "08a75d3603d099e9fceaac05ece3fe04c65b6bd2f5e233c887c1586dffc13ed2"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.he.db",
+            "target_path": "databases/lang/kids.he.db",
+            "size_bytes": 32768,
+            "sha256": "be03ce525cac41d8462b612a8f7842e658517d3deace9e58ff6e27eac6c9d198"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "he",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.hi",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — हिन्दी",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3632,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.hi",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.hi.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.hi.tar.gz"
+            ],
+            "size_bytes": 3632,
+            "sha256": "ce273560e8a05189ef50de7b757c334f5158d123fdef63152fdedde3d3b9b88d"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.hi.db",
+            "target_path": "databases/lang/kids.hi.db",
+            "size_bytes": 32768,
+            "sha256": "74571b3dd84193102eadc2db88f93755483e55e9a96f93bdab9c5263456762bb"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "hi",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.hr",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Hrvatski",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3430,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.hr",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.hr.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.hr.tar.gz"
+            ],
+            "size_bytes": 3430,
+            "sha256": "f84336d840aee6c347e84324cd687dcb9cc52af1b731d21ba44c8ab92fa3a1ee"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.hr.db",
+            "target_path": "databases/lang/kids.hr.db",
+            "size_bytes": 32768,
+            "sha256": "5c1cb52602dc9abd2829de6ed8a589a5781b2e8e8bdb10d1251351e4a6fbc38c"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "hr",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.hu",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Magyar",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3492,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.hu",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.hu.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.hu.tar.gz"
+            ],
+            "size_bytes": 3492,
+            "sha256": "b3bea673bddb2358d7cbb999dea7e0607f39b27eaad5f1c4459883168cd13b03"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.hu.db",
+            "target_path": "databases/lang/kids.hu.db",
+            "size_bytes": 32768,
+            "sha256": "2e839947d7cbd83c60364aabca862ed28b7d0f45e3b88b17df3d5210df2dbbaa"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "hu",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.id",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Bahasa Indonesia",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3451,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.id",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.id.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.id.tar.gz"
+            ],
+            "size_bytes": 3451,
+            "sha256": "69e8e3ccd006cfcb74d8b057fdc7fbe617abad4cda0109506a5b4322992bfaee"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.id.db",
+            "target_path": "databases/lang/kids.id.db",
+            "size_bytes": 32768,
+            "sha256": "883ced95dd44273b1ca4ba228a05ff95415c72216b05b87af23dad99a5cde976"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "id",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.it",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Italiano",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3459,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.it",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.it.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.it.tar.gz"
+            ],
+            "size_bytes": 3459,
+            "sha256": "67f792580d7dfcc27fe6cb11bdd9fbcefacaa799e4740b59f80db718ef0e0d4d"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.it.db",
+            "target_path": "databases/lang/kids.it.db",
+            "size_bytes": 32768,
+            "sha256": "7b9f7fabff6809683d7fadbc70f82d898e9551f48f4b25137feca790f26a0ae3"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "it",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.ja",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — 日本語",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3491,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.ja",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.ja.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.ja.tar.gz"
+            ],
+            "size_bytes": 3491,
+            "sha256": "042db35cc4854ea2c69e7b435629472fc34c084035b4d8b02cec8b001e68b293"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.ja.db",
+            "target_path": "databases/lang/kids.ja.db",
+            "size_bytes": 32768,
+            "sha256": "366e2c05c8e8fc84f70dbdf3da5dcf786da88ca32ec5cf3394b7222705ad5fcb"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "ja",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.ko",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — 한국어",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3479,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.ko",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.ko.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.ko.tar.gz"
+            ],
+            "size_bytes": 3479,
+            "sha256": "c1336f8ea67f86c24fc2b782cf8216eda757daacb682f942be5a3ffc66659d87"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.ko.db",
+            "target_path": "databases/lang/kids.ko.db",
+            "size_bytes": 32768,
+            "sha256": "76d5c8b8c830d1e3e84159a25c9ccac31fd2910afba9f028c7c135e611c3e151"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "ko",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.ms",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Bahasa Melayu",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3475,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.ms",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.ms.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.ms.tar.gz"
+            ],
+            "size_bytes": 3475,
+            "sha256": "9ada68a90acfdf3ec746e02a05cf61f3ff9febf7320f6c70f0035e47f588854c"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.ms.db",
+            "target_path": "databases/lang/kids.ms.db",
+            "size_bytes": 32768,
+            "sha256": "798d27de825de347b46df04fd00f4473a25c92aa00b8b3d9a0f841916cd26cc7"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "ms",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.nl",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Nederlands",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3392,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.nl",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.nl.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.nl.tar.gz"
+            ],
+            "size_bytes": 3392,
+            "sha256": "e79a96f18fe5c8dcc0897d65bd9f98969dee2a6c33e53b51fbf5782c0e662c81"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.nl.db",
+            "target_path": "databases/lang/kids.nl.db",
+            "size_bytes": 32768,
+            "sha256": "a2196305a43b1f7dae702adadfbd2dc15a346a42431296124ca14aff592969af"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "nl",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.no",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Norsk",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3345,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.no",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.no.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.no.tar.gz"
+            ],
+            "size_bytes": 3345,
+            "sha256": "b9972c10f983f1b47b184b90dd8fc3a2c2ed384a876dd7161f2989ad2ff3d583"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.no.db",
+            "target_path": "databases/lang/kids.no.db",
+            "size_bytes": 24576,
+            "sha256": "525ca476ce7e8ae0faac18f7b88ee4cacc1f02b84ed943c7d5a3830172ee632a"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "no",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.pl",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Polski",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3523,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.pl",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.pl.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.pl.tar.gz"
+            ],
+            "size_bytes": 3523,
+            "sha256": "c62637807cbd9b3bb76a05025243e39fa8394b29c3716e90fd872f67cb4b536a"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.pl.db",
+            "target_path": "databases/lang/kids.pl.db",
+            "size_bytes": 32768,
+            "sha256": "a5d738da64dd85820db213f27850d764e90d3922f21ef30ebb393208b95bb3b7"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "pl",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.pt",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Português",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3463,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.pt",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.pt.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.pt.tar.gz"
+            ],
+            "size_bytes": 3463,
+            "sha256": "d3f6a0083b47d30bf9b9a3ab4cc2bf503d79dc7f6cc62e0fa1e9ee5b96176e1c"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.pt.db",
+            "target_path": "databases/lang/kids.pt.db",
+            "size_bytes": 32768,
+            "sha256": "72cafb7bc72bf829a914bef360ad8365f4f29531c2d698a0b7a13e655f72d72e"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "pt",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.ro",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Română",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3463,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.ro",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.ro.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.ro.tar.gz"
+            ],
+            "size_bytes": 3463,
+            "sha256": "7655c4194ebe770b078284bf6ccf23e510840c783a990161fc8fe8f749bf9b48"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.ro.db",
+            "target_path": "databases/lang/kids.ro.db",
+            "size_bytes": 32768,
+            "sha256": "08c2fd9baa7c42f04b14eaf43629857d9bbbdcadf736969108a27cc2171cb92a"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "ro",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.ru",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Русский",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3669,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.ru",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.ru.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.ru.tar.gz"
+            ],
+            "size_bytes": 3669,
+            "sha256": "d136552af8f417c5277fd2661651819c408a4bdd41b553af23d66088ad2c34ae"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.ru.db",
+            "target_path": "databases/lang/kids.ru.db",
+            "size_bytes": 32768,
+            "sha256": "6a52ead4736f8bf781dc433d361ed43e48d09a580008bf43ec8fe327af6c6fe9"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "ru",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.sk",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Slovenčina",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3498,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.sk",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.sk.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.sk.tar.gz"
+            ],
+            "size_bytes": 3498,
+            "sha256": "416da2935cfcdf6dda7b67e6b86ebe43e6d4a1f53c83f9ef092c7b38e0056fcb"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.sk.db",
+            "target_path": "databases/lang/kids.sk.db",
+            "size_bytes": 32768,
+            "sha256": "b9a29cc5ab751f285c369a56f6f4622363317e5e836c54432b77d2450751a851"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "sk",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.sr",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Српски",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3641,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.sr",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.sr.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.sr.tar.gz"
+            ],
+            "size_bytes": 3641,
+            "sha256": "ed8675abe01dab02c3a9de7adb53c9581f365267894655f32fd8a1568521e241"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.sr.db",
+            "target_path": "databases/lang/kids.sr.db",
+            "size_bytes": 32768,
+            "sha256": "0997107eba7f48d0fa08be52bc20e205deee681388932f49e9e528dee5613848"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "sr",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.sv",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Svenska",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3378,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.sv",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.sv.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.sv.tar.gz"
+            ],
+            "size_bytes": 3378,
+            "sha256": "409172c86f1520fff536e487650193a10303088c719d90a3867edbec39d9f6b8"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.sv.db",
+            "target_path": "databases/lang/kids.sv.db",
+            "size_bytes": 24576,
+            "sha256": "ae5c1edb36bd8c49de0c86543743b23e3e5483110d1ad2121ec91e39a58a67b8"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "sv",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.sw",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Kiswahili",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3379,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.sw",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.sw.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.sw.tar.gz"
+            ],
+            "size_bytes": 3379,
+            "sha256": "2d1b98f47bedb8eb1551f758bb5419dd50295a8f0b94c97994d9720489118978"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.sw.db",
+            "target_path": "databases/lang/kids.sw.db",
+            "size_bytes": 32768,
+            "sha256": "f9d37e391bd2def0b582b673ab90432633927a535e30400cdee7ad24c1606bb8"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "sw",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.ta",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — தமிழ்",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3759,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.ta",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.ta.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.ta.tar.gz"
+            ],
+            "size_bytes": 3759,
+            "sha256": "1fc6df777967346e77ded04f04f1127d9c2a59ada89d51dcdb27eebcdec2ea97"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.ta.db",
+            "target_path": "databases/lang/kids.ta.db",
+            "size_bytes": 32768,
+            "sha256": "fb22cacdcb6dd91ff14d67f06a65e61f3c59cb92ae2842a866cdfaa12793baf1"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "ta",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.te",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — తెలుగు",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3737,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.te",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.te.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.te.tar.gz"
+            ],
+            "size_bytes": 3737,
+            "sha256": "7e34a44dd44e2cbff33aadc82387d651bc2f1d82b430052dfaa51d09627c7db0"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.te.db",
+            "target_path": "databases/lang/kids.te.db",
+            "size_bytes": 32768,
+            "sha256": "fd204082c4abaf7c402ccd7f8679a3faf5cfd4b10ea695c0dcb51a262bf2fa2b"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "te",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.th",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — ไทย",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3697,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.th",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.th.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.th.tar.gz"
+            ],
+            "size_bytes": 3697,
+            "sha256": "733771795ba430472b1f1f54b1282ee9cfc6778804d0b2fcad7c07d66b049da7"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.th.db",
+            "target_path": "databases/lang/kids.th.db",
+            "size_bytes": 32768,
+            "sha256": "6383f30f0dcac5aa81df8dd6b7fc2c9d94983129d16177f5cf1b6f4031537860"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "th",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.uk",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Українська",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3712,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.uk",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.uk.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.uk.tar.gz"
+            ],
+            "size_bytes": 3712,
+            "sha256": "cddfb823840a9c1b400561a0e1d165109a5d7694bc37ff07d80b5cb560dabe3d"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.uk.db",
+            "target_path": "databases/lang/kids.uk.db",
+            "size_bytes": 32768,
+            "sha256": "cad3c5f8d362089ec9bc79793982fd887874e14a872c044d99a4b06bbe8bb056"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "uk",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.ur",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — اردو",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3563,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.ur",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.ur.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.ur.tar.gz"
+            ],
+            "size_bytes": 3563,
+            "sha256": "005765aff2b9007f322643c24cbe4fd24407b627d899911d8298ae1825f47b4a"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.ur.db",
+            "target_path": "databases/lang/kids.ur.db",
+            "size_bytes": 32768,
+            "sha256": "898f4a96027123ce44b3f296d578a80fc766d303ba95b28ad02ee2df07ade084"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "ur",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.vi",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — Tiếng Việt",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3566,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.vi",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.vi.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.vi.tar.gz"
+            ],
+            "size_bytes": 3566,
+            "sha256": "d2ce7b1afcc36d0ac5f358a4d4408a4d5d57ce90664802cafbb2294b5633183f"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.vi.db",
+            "target_path": "databases/lang/kids.vi.db",
+            "size_bytes": 32768,
+            "sha256": "acc76d9966fe3cbb2870797aec2efb71655edd90313d94876920015b8e1ffb17"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "vi",
+    "content_area": "kids"
+  },
+  {
+    "id": "kids.zh",
+    "type": "database",
+    "channel": "databases",
+    "version": "1.0.0",
+    "title": "Kids vocabulary — 中文",
+    "description": "Complete kids vocabulary for this language (73 of 73 concepts).",
+    "size_bytes": 3394,
+    "min_free_storage_mb": 4,
+    "min_free_ram_mb": 0,
+    "changelog": "Initial language pack (Stufe 0): kids vocabulary completed to 73/73 concepts.",
+    "bundled": false,
+    "requires": [
+      "db.content"
+    ],
+    "archives": [
+      {
+        "id": "archive.kids.zh",
+        "format": "tar.gz",
+        "parts": [
+          {
+            "name": "kids.zh.tar.gz",
+            "urls": [
+              "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-kids-v1/kids.zh.tar.gz"
+            ],
+            "size_bytes": 3394,
+            "sha256": "71145175fa4fd4c849f9b7f7f12097e1ade18349deafb6e8620caa2969d9181c"
+          }
+        ],
+        "members": [
+          {
+            "archive_path": "kids.zh.db",
+            "target_path": "databases/lang/kids.zh.db",
+            "size_bytes": 24576,
+            "sha256": "b5eff4ab29b785187ea44a8222727d16389c522c7e0e752abba78a07b9ec1e53"
+          }
+        ]
+      }
+    ],
+    "files": [],
+    "lang": "zh",
+    "content_area": "kids"
+  }
+]

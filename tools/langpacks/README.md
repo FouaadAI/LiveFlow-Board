@@ -88,24 +88,43 @@ python3 build_kids_lang.py [--base-db PATH] [--staging-dir PATH]
   `completed_by: tools/langpacks curated table`. Verifikation: 73/73,
   keine leeren Wörter, `integrity_check`, Report mit ergänzten Zeilen.
 
-## Manifest-Eintrags-Vorlage (nur Vorlage — NICHT ins echte Manifest eingetragen)
+## Veröffentlichung der Stufe-0-Packs (Stand 2026-12-28)
 
-Pro gebautem Pack ein Eintrag nach `docs/pack_manifest_schema.json`:
-
-```json
-{
-  "id": "quran.<lang>",
-  "lang": "<lang>",
-  "content_area": "quran",
-  "release_tag": "lang-quran-v1",
-  "member": "databases/lang/quran.<lang>.db",
-  "sha256": "<aus report.md>",
-  "size_bytes": 0
-}
-```
+Alle 44 gebauten Sprach-DBs sind als Pack-Archive verpackt und
+verifiziert (je ein `tar.gz`, ein Member `<pack-id>.db`, Ziel
+`databases/lang/<pack-id>.db`; Member-SHA-256 = DB-SHA-256,
+`integrity_check` ok, Zeilenzählungen geprüft). Die Archive liegen im
+Staging unter `~/workspace/liveflow-lang-staging/packs/` — sie gehören
+**nicht** ins Git, sondern als Assets in die Familien-Releases:
 
 | Bereich | Pack-ID | Release-Tag | Member-Ziel |
 |---|---|---|---|
 | Quran | `quran.<lang>` | `lang-quran-v1` | `databases/lang/quran.<lang>.db` |
 | Adhkar | `adhkar.<lang>` | `lang-adhkar-v1` | `databases/lang/adhkar.<lang>.db` |
 | Kids | `kids.<lang>` | `lang-kids-v1` | `databases/lang/kids.<lang>.db` |
+
+**Verbleibende Schritte (in dieser Reihenfolge):**
+
+1. Per GitHub-Web-UI die drei Releases `lang-quran-v1`,
+   `lang-adhkar-v1`, `lang-kids-v1` anlegen und die 44 Archive als
+   Assets hochladen (8 Quran + 1 Adhkar + 35 Kids; Dateinamen =
+   `<pack-id>.tar.gz`). Exakte Asset-Liste mit Größen und
+   Archiv-SHA-256: `packs-summary.json` im Staging bzw. Bericht
+   `liveflow-sprachpacks-veroeffentlichung.md` (Goal-Ordner).
+   Auf der Bau-VM gibt es dafür keine Route (Connector ohne
+   Release-Schreibfunktionen, `gh` nicht authentifiziert) — deshalb
+   Web-UI.
+2. Danach die vorbereiteten Einträge ins echte Manifest übernehmen:
+   `python3 tools/langpacks/apply_pack_entries.py`
+   (44 Einträge aus `pack_entries.json`, idempotent;
+   manifest_version → 2026.12.28.4, databases-Kanal → 1.1.0) und den
+   Manifest-Commit pushen. **Nicht vorher** — die App darf keine
+   Packs anzeigen, deren Downloads noch nicht existieren.
+3. Verifizieren: `flutter analyze` + `flutter test`, danach in der
+   App ein Pack installieren (z. B. `quran.fa`) und das Routing
+   prüfen.
+
+Die Einträge in `pack_entries.json` sind gegen den echten Dart-Parser
+validiert (vorbereitetes Manifest mit 52 Packs parst fehlerfrei); ein
+Installations-Smoke-Test mit den echten Archiven `quran.fa` und
+`kids.bg` (echter PackInstaller + ContentRepository) war grün.
