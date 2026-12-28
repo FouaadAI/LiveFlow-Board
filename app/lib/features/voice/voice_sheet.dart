@@ -188,6 +188,7 @@ class _VoiceSheetState extends State<VoiceSheet> {
     final t = context.tr;
     final key = result.responseKey!;
     if (key == 'voice.mic_denied') return t('voice.mic_denied');
+    if (key == 'voice.not_recognized') return t('voice.not_recognized');
     if (key == 'voice.unavailable') return t('voice.unavailable');
     if (key == 'voice.no_model') return t('voice.no_model');
     if (key == 'voice.router_only') {

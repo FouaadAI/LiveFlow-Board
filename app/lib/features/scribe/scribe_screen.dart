@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/runtime/voice_pipeline.dart' show SttFailure;
 import '../../core/services/diary_service.dart';
 import '../../core/services/scribe_pins.dart';
 import '../../core/services/scribe_tools.dart';
@@ -296,14 +297,31 @@ class _ScribeScreenState extends State<ScribeScreen> {
     try {
       final available = await services.stt.initialize();
       if (!available) {
-        if (mounted) showAppSnack(context, t('scribe.stt_unavailable'));
+        // initialize() triggers the permission request; a failure with a
+        // missing permission is a permission problem, not an outage.
+        final permitted = await services.stt.hasPermission();
+        if (!mounted) return;
+        showAppSnack(
+          context,
+          t(permitted ? 'scribe.stt_unavailable' : 'scribe.stt_permission_denied'),
+        );
         return;
       }
-      final text = await services.stt.listen();
-      if (text == null || text.trim().isEmpty) {
-        if (mounted) showAppSnack(context, t('scribe.stt_not_understood'));
+      final outcome = await services.stt.listen();
+      if (!outcome.hasText) {
+        if (mounted) {
+          showAppSnack(
+            context,
+            t(switch (outcome.failure) {
+              SttFailure.permissionDenied => 'scribe.stt_permission_denied',
+              SttFailure.unavailable => 'scribe.stt_unavailable',
+              _ => 'scribe.stt_not_understood',
+            }),
+          );
+        }
         return;
       }
+      final text = outcome.text!;
       final existing = _controller.text.trimRight();
       _controller.text = existing.isEmpty ? text : '$existing\n$text';
       _controller.selection = TextSelection.collapsed(offset: _controller.text.length);

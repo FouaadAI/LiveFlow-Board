@@ -194,6 +194,11 @@ class AppServices {
     final downloads = downloadManager ?? DownloadManager();
     final updates = updateService ?? UpdateService();
     final ttsBackend = tts ?? FlutterTtsBackend();
+    // One shared backend speaks for the whole app: push the persisted
+    // global speech-rate factor into it so every TTS path (Kids, Reader,
+    // Diary, Senior, Emergency, Mushaf, voice answers) uses the same,
+    // deliberately slower tempo.
+    ttsBackend.setRateFactor(settingsController.value.speechRateFactor);
     final sttBackend = stt ?? SpeechToTextBackend();
 
     PackManifest? remoteManifest;
@@ -636,6 +641,7 @@ class AppServices {
   Future<void> syncVoiceSettings() async {
     voicePipeline.cloudFallbackOptIn = settings.cloudFallbackOptIn;
     voicePipeline.lang = settings.lang;
+    tts.setRateFactor(settings.speechRateFactor);
   }
 
   Future<StorageUsage> storageUsage() async {

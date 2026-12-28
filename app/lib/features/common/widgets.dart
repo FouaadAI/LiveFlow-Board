@@ -33,6 +33,7 @@ class SectionCard extends StatelessWidget {
     this.trailing,
     required this.child,
     this.padding = const EdgeInsets.all(16),
+    this.highlighted = false,
   });
 
   final String? title;
@@ -42,10 +43,24 @@ class SectionCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
 
+  /// Whole-card emphasis (primary border + tinted surface). Used e.g. for
+  /// the ayah that is currently being recited in the Mushaf, so the active
+  /// card stands out as one block instead of a thin overlay line.
+  final bool highlighted;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
+      color: highlighted
+          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.35)
+          : null,
+      shape: highlighted
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: theme.colorScheme.primary, width: 1.5),
+            )
+          : null,
       child: Padding(
         padding: padding,
         child: Column(

@@ -25,11 +25,17 @@ class _MushafScreenState extends State<MushafScreen> {
   List<Surah> _surahs = const [];
   final List<Ayah> _ayahs = [];
   final Map<String, String?> _translations = {};
+  final Map<String, GlobalKey> _ayahKeys = {};
+  final ScrollController _scrollController = ScrollController();
   int? _selectedSurah;
   bool _loading = true;
   bool _loadingMore = false;
   int? _speakingAyahId;
   AppServices? _services;
+
+  /// The ayah the view was last auto-scrolled to during playback.
+  String? _followedAyahKey;
+  bool _following = false;
 
   MushafAudioController get _player => _services!.mushafPlayer;
 
@@ -43,14 +49,17 @@ class _MushafScreenState extends State<MushafScreen> {
   void dispose() {
     final services = _services;
     if (services != null) {
+      services.mushafPlayer.removeListener(_onPlayerChanged);
       unawaited(services.mushafPlayer.stop());
     }
+    _scrollController.dispose();
     super.dispose();
   }
 
   Future<void> _init() async {
     final services = AppScope.of(context);
     _services = services;
+    services.mushafPlayer.addListener(_onPlayerChanged);
     final surahs = await services.content.listSurahs();
     if (!mounted) return;
     final initial = widget.initialSurah ?? (surahs.isNotEmpty ? surahs.first.number : null);
@@ -99,9 +108,85 @@ class _MushafScreenState extends State<MushafScreen> {
       _selectedSurah = surah;
       _ayahs.clear();
       _translations.clear();
+      _ayahKeys.clear();
+      _followedAyahKey = null;
     });
     await _loadAyahs(surah);
     await _player.loadSurah(surah);
+  }
+
+  GlobalKey _keyFor(String ayahKey) =>
+      _ayahKeys.putIfAbsent(ayahKey, () => GlobalKey());
+
+  /// Playback follow: while recitation runs, keep the current ayah's card
+  /// (Arabic text + translation) on screen. Loads further pages when the
+  /// recitation runs ahead of the paged list, then scrolls the card into
+  /// view. Without this the user had to scroll by hand and the translation
+  /// of the ayah being heard was usually off-screen.
+  void _onPlayerChanged() {
+    final player = _player;
+    final active = player.isPlaying || player.state == MushafAudioState.paused;
+    final key = player.currentAyahKey;
+    if (!active || key == null || key == _followedAyahKey || _following) {
+      return;
+    }
+    unawaited(_followAyah(key));
+  }
+
+  Future<void> _followAyah(String ayahKey) async {
+    _following = true;
+    try {
+      var guard = 0;
+      while (mounted && !_ayahs.any((a) => a.ayahKey == ayahKey)) {
+        final surah = _selectedSurah;
+        if (surah == null || guard++ > 40) return;
+        final total = _surahs
+            .where((s) => s.number == surah)
+            .firstOrNull
+            ?.ayahCount;
+        if (total != null && _ayahs.length >= total) return;
+        await _loadAyahs(surah, append: true);
+      }
+      if (!mounted) return;
+      _followedAyahKey = ayahKey;
+      _scrollToward(ayahKey, 160);
+    } finally {
+      _following = false;
+    }
+  }
+
+  /// Scrolls toward the current ayah's card frame by frame. The list
+  /// builds its children lazily, so a far-away card does not exist yet and
+  /// `Scrollable.ensureVisible` has nothing to target: step toward the end
+  /// of the list (each step builds the children it passes) until the card
+  /// appears, then align it exactly. Aborts when the recitation has moved
+  /// on to another ayah in the meantime.
+  void _scrollToward(String ayahKey, int attemptsLeft) {
+    if (!mounted || attemptsLeft <= 0) return;
+    if (_player.currentAyahKey != ayahKey) return;
+    final target = _ayahKeys[ayahKey]?.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeInOut,
+        alignment: 0.18,
+      );
+      return;
+    }
+    if (_scrollController.hasClients) {
+      final position = _scrollController.position;
+      final step = position.viewportDimension * 1.5;
+      final next = (position.pixels + step)
+          .clamp(0.0, position.maxScrollExtent)
+          .toDouble();
+      if (next > position.pixels) {
+        _scrollController.jumpTo(next);
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _scrollToward(ayahKey, attemptsLeft - 1),
+    );
   }
 
   Future<void> _playAyah(Ayah ayah) async {
@@ -152,15 +237,20 @@ class _MushafScreenState extends State<MushafScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(t('mushaf.title'))),
-      body: ReadingRulerOverlay(
-        enabled: services.settings.readingRuler,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : ListenableBuilder(
-                listenable: _player,
-                builder: (context, _) {
-                  final player = _player;
-                  return ListView(
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListenableBuilder(
+              listenable: _player,
+              builder: (context, _) {
+                final player = _player;
+                return ReadingRulerOverlay(
+                  // The reading ruler is a static reading aid with a fixed
+                  // band. During recitation the highlighted, auto-scrolled
+                  // ayah card takes over the guidance — leaving the band
+                  // enabled would cut across the playing card.
+                  enabled: services.settings.readingRuler && !player.isPlaying,
+                  child: ListView(
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                     children: [
                       SectionCard(
@@ -218,12 +308,16 @@ class _MushafScreenState extends State<MushafScreen> {
                         ),
                       for (final ayah in _ayahs)
                         _AyahCard(
+                          key: _keyFor(ayah.ayahKey),
                           ayah: ayah,
                           translation: _translations[ayah.ayahKey],
                           isSpeaking: _speakingAyahId == ayah.id,
                           isPlaying:
                               player.isPlaying &&
                               player.currentAyahKey == ayah.ayahKey,
+                          isCurrent: player.currentAyahKey == ayah.ayahKey &&
+                              (player.isPlaying ||
+                                  player.state == MushafAudioState.paused),
                           onSpeak: () => _speak(ayah),
                           onPlayAudio: () => _playAyah(ayah),
                         ),
@@ -242,10 +336,10 @@ class _MushafScreenState extends State<MushafScreen> {
                           ),
                         ),
                     ],
-                  );
-                },
-              ),
-      ),
+                  ),
+                );
+              },
+            ),
     );
   }
 
@@ -281,6 +375,10 @@ class _MushafAudioPlayerCard extends StatelessWidget {
     final statusKey = player.statusKey;
     final statusText = statusKey == null ? null : t(statusKey, args: player.statusArgs);
     final canDownload = player.hasSegments && sourceConfigured && hashKnown;
+    // Everything already on the device (e.g. via the archive pack): no
+    // mirror warning and no download offers — both were shown before even
+    // when all ayahs were installed locally and playing.
+    final allLocal = status?.allInstalled ?? false;
 
     String repeatLabel() => switch (player.repeatMode) {
           MushafRepeatMode.off => t('mushaf.repeat_off'),
@@ -404,7 +502,7 @@ class _MushafAudioPlayerCard extends StatelessWidget {
               ],
             ),
           ],
-          if (player.hasSegments) ...[
+          if (player.hasSegments && !allLocal) ...[
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -440,12 +538,33 @@ class _MushafAudioPlayerCard extends StatelessWidget {
               ),
           ],
           const SizedBox(height: 4),
-          Text(
-            t('mushaf.audio_pack_desc'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          if (allLocal)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.offline_pin_outlined,
+                  size: 18,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    t('mushaf.audio_all_local'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else
+            Text(
+              t('mushaf.audio_pack_desc'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -461,10 +580,12 @@ class _MushafAudioPlayerCard extends StatelessWidget {
 
 class _AyahCard extends StatelessWidget {
   const _AyahCard({
+    super.key,
     required this.ayah,
     required this.translation,
     required this.isSpeaking,
     required this.isPlaying,
+    required this.isCurrent,
     required this.onSpeak,
     required this.onPlayAudio,
   });
@@ -473,6 +594,10 @@ class _AyahCard extends StatelessWidget {
   final String? translation;
   final bool isSpeaking;
   final bool isPlaying;
+
+  /// True while this ayah is the recitation's current one (playing or
+  /// paused): the whole card is highlighted as one block.
+  final bool isCurrent;
   final VoidCallback onSpeak;
   final VoidCallback onPlayAudio;
 
@@ -481,6 +606,7 @@ class _AyahCard extends StatelessWidget {
     final t = context.tr;
     final theme = Theme.of(context);
     return SectionCard(
+      highlighted: isCurrent,
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

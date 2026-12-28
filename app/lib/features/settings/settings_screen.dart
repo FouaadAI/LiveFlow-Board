@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/runtime/voice_pipeline.dart' show TtsSpeechRate;
 import '../common/widgets.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -186,6 +187,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: Text(t('settings.reading_ruler')),
                 value: settings.readingRuler,
                 onChanged: (value) => services.settingsController.setReadingRuler(value),
+              ),
+              const Divider(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        t('settings.speech_rate'),
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                    ),
+                    Text(
+                      '${(settings.speechRateFactor * 100).round()}%',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+              Slider(
+                value: settings.speechRateFactor,
+                min: TtsSpeechRate.minFactor,
+                max: TtsSpeechRate.maxFactor,
+                divisions: 10,
+                onChanged: (value) async {
+                  await services.settingsController.setSpeechRateFactor(value);
+                  await services.syncVoiceSettings();
+                },
               ),
             ],
           ),

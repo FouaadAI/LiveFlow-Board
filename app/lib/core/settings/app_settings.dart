@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../runtime/voice_pipeline.dart' show TtsSpeechRate;
+
 /// Persisted app settings. Stored in `liveflow.db` table `app_settings`.
 @immutable
 class AppSettings {
@@ -7,6 +9,7 @@ class AppSettings {
     this.lang = 'en',
     this.themeMode = 'auto',
     this.fontScale = 'normal',
+    this.speechRateFactor = TtsSpeechRate.defaultFactor,
     this.blindMode = false,
     this.captionsEnabled = true,
     this.readingRuler = false,
@@ -25,6 +28,12 @@ class AppSettings {
   final String lang;
   final String themeMode; // light | dark | auto | high_contrast
   final String fontScale; // normal | large | xl
+
+  /// Global TTS speed factor (1.0 = neutral, smaller = slower). Applied to
+  /// the shared TTS backend, so it covers every spoken output in the app.
+  /// Defaults to [TtsSpeechRate.defaultFactor] (0.8 — noticeably slower
+  /// than the OS default, which users found too fast in all languages).
+  final double speechRateFactor;
   final bool blindMode;
   final bool captionsEnabled;
   final bool readingRuler;
@@ -69,6 +78,7 @@ class AppSettings {
     String? lang,
     String? themeMode,
     String? fontScale,
+    double? speechRateFactor,
     bool? blindMode,
     bool? captionsEnabled,
     bool? readingRuler,
@@ -86,6 +96,9 @@ class AppSettings {
       lang: lang ?? this.lang,
       themeMode: themeMode ?? this.themeMode,
       fontScale: fontScale ?? this.fontScale,
+      speechRateFactor: speechRateFactor == null
+          ? this.speechRateFactor
+          : TtsSpeechRate.clampFactor(speechRateFactor),
       blindMode: blindMode ?? this.blindMode,
       captionsEnabled: captionsEnabled ?? this.captionsEnabled,
       readingRuler: readingRuler ?? this.readingRuler,
@@ -112,6 +125,7 @@ class AppSettings {
         'lang': lang,
         'theme_mode': themeMode,
         'font_scale': fontScale,
+        'speech_rate_factor': speechRateFactor.toString(),
         'blind_mode': blindMode.toString(),
         'captions_enabled': captionsEnabled.toString(),
         'reading_ruler': readingRuler.toString(),
@@ -143,6 +157,10 @@ class AppSettings {
       fontScale: fontScales.contains(map['font_scale'])
           ? map['font_scale']!
           : 'normal',
+      speechRateFactor: TtsSpeechRate.clampFactor(
+        double.tryParse(map['speech_rate_factor'] ?? '') ??
+            TtsSpeechRate.defaultFactor,
+      ),
       blindMode: flag('blind_mode', false),
       captionsEnabled: flag('captions_enabled', true),
       readingRuler: flag('reading_ruler', false),
@@ -211,6 +229,9 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setFontScale(String scale) =>
       update(_value.copyWith(fontScale: scale));
+
+  Future<void> setSpeechRateFactor(double factor) =>
+      update(_value.copyWith(speechRateFactor: factor));
 
   Future<void> setBlindMode(bool enabled) =>
       update(_value.copyWith(blindMode: enabled));

@@ -391,30 +391,48 @@ class ContentRepository {
   }
 
   // --- recipes -------------------------------------------------------------
-  Future<List<RecipeSummary>> searchRecipes(String query, {int limit = 25}) async {
+
+  /// Page size for recipe browsing/search. This is a paging window for
+  /// lazy loading only — NOT a cap: [countRecipes] reports the full number
+  /// of matches and callers page through all of them via `offset`.
+  static const int recipePageSize = 50;
+
+  static String _ftsTerms(String q) => q
+      .split(RegExp(r'\s+'))
+      .where((t) => t.isNotEmpty)
+      .map((t) => '"${t.replaceAll('"', '""')}"')
+      .join(' AND ');
+
+  /// One page of recipes matching [query] (empty query = whole stock,
+  /// ordered by id). Search runs over the ENTIRE stock (FTS index, with a
+  /// LIKE fallback); [limit]/[offset] only window the result for display.
+  /// (Until 2026-12-28 this defaulted to `limit = 25` with no paging, so
+  /// the list showed "25 recipes" out of ~86,970 and hits ranked below 25
+  /// were unreachable.)
+  Future<List<RecipeSummary>> searchRecipes(
+    String query, {
+    int limit = recipePageSize,
+    int offset = 0,
+  }) async {
     final db = _recipes;
     if (db == null) return const [];
     final q = query.trim();
     if (q.isEmpty) {
       final rows = await db.rawQuery(
         'SELECT id, title, summary, cuisine, category, prep_minutes, cook_minutes, '
-        'servings, difficulty, lang_code FROM recipes ORDER BY id LIMIT ?',
-        [limit],
+        'servings, difficulty, lang_code FROM recipes ORDER BY id LIMIT ? OFFSET ?',
+        [limit, offset],
       );
       return rows.map(RecipeSummary.fromRow).toList();
     }
-    final terms = q
-        .split(RegExp(r'\s+'))
-        .where((t) => t.isNotEmpty)
-        .map((t) => '"${t.replaceAll('"', '""')}"')
-        .join(' AND ');
+    final terms = _ftsTerms(q);
     try {
       final rows = await db.rawQuery(
         'SELECT r.id, r.title, r.summary, r.cuisine, r.category, r.prep_minutes, '
         'r.cook_minutes, r.servings, r.difficulty, r.lang_code '
         'FROM recipes_fts JOIN recipes r ON r.id = recipes_fts.recipe_id '
-        'WHERE recipes_fts MATCH ? ORDER BY rank LIMIT ?',
-        [terms, limit],
+        'WHERE recipes_fts MATCH ? ORDER BY rank, r.id LIMIT ? OFFSET ?',
+        [terms, limit, offset],
       );
       return rows.map(RecipeSummary.fromRow).toList();
     } catch (_) {
@@ -423,10 +441,39 @@ class ContentRepository {
         'SELECT id, title, summary, cuisine, category, prep_minutes, cook_minutes, '
         'servings, difficulty, lang_code FROM recipes '
         'WHERE title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ? '
-        'ORDER BY id LIMIT ?',
-        [like, like, like, limit],
+        'ORDER BY id LIMIT ? OFFSET ?',
+        [like, like, like, limit, offset],
       );
       return rows.map(RecipeSummary.fromRow).toList();
+    }
+  }
+
+  /// Total number of recipes matching [query] across the whole stock —
+  /// the same search space as [searchRecipes], never capped.
+  Future<int> countRecipes(String query) async {
+    final db = _recipes;
+    if (db == null) return 0;
+    final q = query.trim();
+    if (q.isEmpty) {
+      final rows = await db.rawQuery('SELECT COUNT(*) AS c FROM recipes');
+      return (rows.first['c'] as int?) ?? 0;
+    }
+    try {
+      final rows = await db.rawQuery(
+        'SELECT COUNT(*) AS c FROM recipes_fts '
+        'JOIN recipes r ON r.id = recipes_fts.recipe_id '
+        'WHERE recipes_fts MATCH ?',
+        [_ftsTerms(q)],
+      );
+      return (rows.first['c'] as int?) ?? 0;
+    } catch (_) {
+      final like = '%$q%';
+      final rows = await db.rawQuery(
+        'SELECT COUNT(*) AS c FROM recipes '
+        'WHERE title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ?',
+        [like, like, like],
+      );
+      return (rows.first['c'] as int?) ?? 0;
     }
   }
 

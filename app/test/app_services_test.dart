@@ -474,6 +474,21 @@ void main() {
     await services.shutdown();
   });
 
+  test('global speech-rate factor reaches the shared TTS backend', () async {
+    final tts = FakeTtsBackend();
+    final services = await bootstrap(tts: tts);
+    // Bootstrap pushes the persisted factor into the one shared backend
+    // that every screen speaks through (Kids, Reader, Diary, Senior,
+    // Emergency, Mushaf, voice answers).
+    expect(tts.rateFactors, [TtsSpeechRate.defaultFactor]);
+    expect(services.settings.speechRateFactor, TtsSpeechRate.defaultFactor);
+
+    await services.settingsController.setSpeechRateFactor(0.6);
+    await services.syncVoiceSettings();
+    expect(tts.rateFactors.last, 0.6);
+    await services.shutdown();
+  });
+
   test('stale cached remote manifest is ignored gracefully', () async {
     final dataRoot = p.join(temp.path, 'data');
     final first = await bootstrap(dataRoot: dataRoot);

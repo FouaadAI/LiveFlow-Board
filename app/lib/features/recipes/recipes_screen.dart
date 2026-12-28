@@ -18,17 +18,24 @@ class RecipesScreen extends StatefulWidget {
 
 class _RecipesScreenState extends State<RecipesScreen> {
   final TextEditingController _queryController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   List<RecipeSummary> _results = const [];
+  String _query = '';
+  int _total = 0;
   bool _loading = true;
+  bool _loadingMore = false;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) => _search(''));
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _queryController.dispose();
     super.dispose();
   }
@@ -37,11 +44,38 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final services = AppScope.of(context);
     if (!mounted) return;
     setState(() => _loading = true);
+    final total = await services.content.countRecipes(query);
     final results = await services.content.searchRecipes(query);
     if (!mounted) return;
     setState(() {
+      _query = query;
+      _total = total;
       _results = results;
       _loading = false;
+    });
+  }
+
+  /// Pages through the whole stock while scrolling — the list is a window
+  /// onto all matches, not a capped subset.
+  void _onScroll() {
+    if (_loading || _loadingMore || _results.length >= _total) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 400) {
+      unawaited(_loadMore());
+    }
+  }
+
+  Future<void> _loadMore() async {
+    final services = AppScope.of(context);
+    setState(() => _loadingMore = true);
+    final page = await services.content.searchRecipes(
+      _query,
+      offset: _results.length,
+    );
+    if (!mounted) return;
+    setState(() {
+      _results = [..._results, ...page];
+      _loadingMore = false;
     });
   }
 
@@ -104,7 +138,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                t('recipes.results', args: {'count': '${_results.length}'}),
+                t('recipes.results', args: {'count': '$_total'}),
                 style: Theme.of(context).textTheme.labelMedium,
               ),
             ),
@@ -117,9 +151,16 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   : _results.isEmpty
                       ? EmptyHint(icon: Icons.search_off, title: t('recipes.empty'))
                       : ListView.builder(
+                          controller: _scrollController,
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                          itemCount: _results.length,
+                          itemCount: _results.length + (_loadingMore ? 1 : 0),
                           itemBuilder: (context, index) {
+                            if (index >= _results.length) {
+                              return const Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Center(child: CircularProgressIndicator()),
+                              );
+                            }
                             final recipe = _results[index];
                             return Card(
                               child: ListTile(

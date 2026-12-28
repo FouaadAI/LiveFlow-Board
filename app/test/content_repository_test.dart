@@ -397,4 +397,92 @@ void main() {
     expect(await repo.searchKidsWords('en'), isEmpty);
     await repo.close();
   });
+
+  test('recipe browsing and search are not capped at 25', () async {
+    await _createManyRecipesDb(contentDir, factory);
+    final repo = await ContentRepository.open(contentDir: contentDir, factory: factory);
+    expect(repo.hasRecipes, isTrue);
+
+    // The whole stock is counted, not one page.
+    expect(await repo.countRecipes(''), 60);
+    expect(await repo.countRecipes('Recipe'), 60);
+    expect(await repo.countRecipes('Zimtstern'), 1);
+
+    // Browsing pages through everything: 50 + 10, ids 1..60, no repeats.
+    final page1 = await repo.searchRecipes('');
+    expect(page1, hasLength(ContentRepository.recipePageSize));
+    final page2 = await repo.searchRecipes('', offset: page1.length);
+    expect(page2, hasLength(10));
+    final browsedIds = [...page1, ...page2].map((r) => r.id).toList();
+    expect(browsedIds.toSet(), hasLength(60));
+    expect(browsedIds.reduce((a, b) => a > b ? a : b), 60);
+
+    // A search term matching the whole stock also pages past the old
+    // 25-row cap: hits ranked beyond 25 stay reachable.
+    final found = <int>{};
+    var offset = 0;
+    while (true) {
+      final page = await repo.searchRecipes('Recipe', offset: offset);
+      if (page.isEmpty) break;
+      found.addAll(page.map((r) => r.id));
+      offset += page.length;
+    }
+    expect(found, hasLength(60));
+    expect(found.contains(58), isTrue);
+
+    // A unique hit far beyond the first 25 rows is found directly.
+    final unique = await repo.searchRecipes('Zimtstern');
+    expect(unique.single.id, 58);
+    expect(unique.single.title, contains('Zimtstern'));
+
+    await repo.close();
+  });
+}
+
+/// 60 recipes (ids 1..60, every title contains "Recipe", #58 also carries
+/// the unique token "Zimtstern"), plus the production-shaped FTS index.
+Future<void> _createManyRecipesDb(String dir, DatabaseFactory factory) async {
+  Directory(dir).createSync(recursive: true);
+  final db = await factory.openDatabase(
+    p.join(dir, 'recipes.db'),
+    options: OpenDatabaseOptions(singleInstance: false),
+  );
+  await db.execute('''
+    CREATE TABLE recipes (
+      id INTEGER PRIMARY KEY, title TEXT, summary TEXT, cuisine TEXT, category TEXT,
+      prep_minutes INTEGER, cook_minutes INTEGER, servings INTEGER, difficulty TEXT,
+      lang_code TEXT, ingredients_json TEXT, steps_json TEXT, nutrition_json TEXT, source_name TEXT
+    )
+  ''');
+  await db.execute('''
+    CREATE VIRTUAL TABLE recipes_fts USING fts5(
+      title, summary, ingredients, recipe_id UNINDEXED
+    )
+  ''');
+  for (var i = 1; i <= 60; i++) {
+    final title = i == 58 ? 'Recipe 58 Zimtstern Deluxe' : 'Recipe $i';
+    await db.insert('recipes', {
+      'id': i,
+      'title': title,
+      'summary': 'Summary $i',
+      'cuisine': 'test',
+      'category': i.isEven ? 'hauptgericht' : 'suppe',
+      'prep_minutes': 5,
+      'cook_minutes': 15,
+      'servings': 2,
+      'difficulty': 'easy',
+      'lang_code': 'en',
+      'ingredients_json': jsonEncode([
+        {'name': 'Ingredient $i', 'amount': 1},
+      ]),
+      'steps_json': jsonEncode(['Cook it']),
+    });
+    await db.insert('recipes_fts', {
+      'title': title,
+      'summary': 'Summary $i',
+      'ingredients': 'Ingredient $i',
+      'recipe_id': i,
+    });
+  }
+  await db.close();
 }

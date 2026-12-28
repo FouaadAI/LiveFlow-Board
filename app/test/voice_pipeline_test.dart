@@ -200,7 +200,9 @@ void main() {
     expect(r1.responseKey, 'voice.unavailable');
     expect(r1.intent, 'unknown');
 
-    final denied = buildPipeline(stt: FakeSttBackend(nextText: null));
+    final denied = buildPipeline(
+      stt: FakeSttBackend(nextFailure: SttFailure.permissionDenied),
+    );
     final r2 = await denied.handleVoice();
     expect(r2.responseKey, 'voice.mic_denied');
 
@@ -212,6 +214,40 @@ void main() {
     expect(r3.intent, 'timer_set');
     expect(r3.routerOnly, isTrue);
     expect(tts.spoken, hasLength(1));
+  });
+
+  test('handleVoice: failure causes stay distinct (permission vs silence vs outage)', () async {
+    // Recognizer failed to initialize AND the permission is missing:
+    // the permission is the actionable reason.
+    final initDenied = buildPipeline(
+      stt: FakeSttBackend(available: false, permissionGranted: false),
+    );
+    expect((await initDenied.handleVoice()).responseKey, 'voice.mic_denied');
+
+    // Recognizer initialized, but the permission was revoked meanwhile.
+    final listenDenied = buildPipeline(
+      stt: FakeSttBackend(nextFailure: SttFailure.permissionDenied),
+    );
+    expect((await listenDenied.handleVoice()).responseKey, 'voice.mic_denied');
+
+    // The user simply said nothing: NOT a permission problem — this used
+    // to be reported as "microphone denied" as well.
+    final silent = buildPipeline(stt: FakeSttBackend(nextText: null));
+    expect((await silent.handleVoice()).responseKey, 'voice.not_recognized');
+
+    final silentExplicit = buildPipeline(
+      stt: FakeSttBackend(nextFailure: SttFailure.noSpeech),
+    );
+    expect(
+      (await silentExplicit.handleVoice()).responseKey,
+      'voice.not_recognized',
+    );
+
+    // Backend died mid-listen.
+    final outage = buildPipeline(
+      stt: FakeSttBackend(nextFailure: SttFailure.unavailable),
+    );
+    expect((await outage.handleVoice()).responseKey, 'voice.unavailable');
   });
 
   group('NativeAiBridge', () {
@@ -294,6 +330,9 @@ void main() {
 class _ThrowingTts implements TtsBackend {
   @override
   Future<void> speak(String text, {String? lang}) async => throw StateError('tts failed');
+
+  @override
+  void setRateFactor(double factor) {}
 
   @override
   Future<void> stop() async {}

@@ -6,6 +6,66 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Optimierungs-Runde (Gerätetest-Feedback) – 2026-12-28:
+
+- **TTS-Tempo global verlangsamt:** Die Sprachausgabe lief überall mit
+  der OS-Standardrate und war in allen Sprachen zu schnell. Neuer
+  zentraler Faktor (`TtsSpeechRate`, Default 0,8×) auf dem einen
+  geteilten TTS-Backend — wirkt damit auf Kids, Reader/Vorlesen,
+  Tagebuch-Sprachzusammenfassung, Senior, Scribe, Emergency, Rezepte,
+  Mushaf-TTS und Sprachantworten gleichermaßen. Persistierte Einstellung
+  `speech_rate_factor` mit Regler unter Einstellungen → Barrierefreiheit
+  (50–100 %); Umrechnung für flutter_tts (Rate 0,5 × Faktor) und Piper
+  (`length_scale` = 1/Faktor) an einer Stelle dokumentiert.
+- **Mushaf-Wiedergabe folgt der Rezitation:** Die laufende Aya wird als
+  ganze Karte hervorgehoben (neuer `highlighted`-Modus der SectionCard)
+  und die Ansicht scrollt automatisch mit — lädt dabei weitere Seiten
+  nach und schreitet frameweise durch die lazy gebaute Liste, bis die
+  Karte (samt Übersetzung) sichtbar ist. Das türkisfarbene Band quer
+  über den Screenshots war das Leselineal (`ReadingRulerOverlay`, fix
+  bei 42 % Höhe, Einstellung „Reading ruler") — kein Player-Element; es
+  pausiert jetzt während der Wiedergabe, weil Highlight + Auto-Scroll
+  die Führung übernehmen.
+- **Mushaf-Player zeigt den echten Zustand:** Sind alle Ayat einer Sure
+  lokal installiert (z. B. über das Archiv-Pack), verschwinden die rote
+  Mirror-Warnung und die Download-Buttons; stattdessen steht dort der
+  Hinweis, dass alles auf dem Gerät liegt und offline spielt (neuer
+  i18n-Schlüssel `mushaf.audio_all_local`, 40 Sprachen).
+- **Spracheingabe: ehrliche Fehlerursachen:** STT-Ergebnisse trennen
+  jetzt Berechtigung fehlt (`voice.mic_denied` mit Handlungsanweisung,
+  neuer Schlüssel `scribe.stt_permission_denied`), nichts verstanden
+  (neuer Schlüssel `voice.not_recognized`) und Erkennung nicht verfügbar
+  — statt wie bisher jede leere Erkennung als „Microphone permission
+  denied" bzw. „Not understood" zu melden. Das Backend prüft die
+  Berechtigung vor dem Zuhören und wertet `error_permission` aus; die
+  Anfrage selbst löst weiterhin `initialize()` des Plugins aus
+  (RECORD_AUDIO steht im Manifest). STT-Engine unverändert.
+- **Rezepte ohne 25er-Kappe:** `searchRecipes` hatte `LIMIT 25` als
+  Default — die Liste zeigte „25 recipes" von ~86.970, und Suchtreffer
+  jenseits von Rang 25 waren unerreichbar. Jetzt: Pagination
+  (Seitengröße 50, `LIMIT … OFFSET …`, stabile Sekundärsortierung
+  `rank, id`) plus `countRecipes` über den gesamten Bestand; der
+  Recipes-Screen zeigt die echte Gesamtzahl und lädt beim Scrollen
+  nach (Lazy-Build bestand bereits). Neue i18n-Schlüssel:
+  `settings.speech_rate`, `voice.not_recognized`,
+  `scribe.stt_permission_denied`, `mushaf.audio_all_local`
+  (je 40 Sprachen, Parity-Tests grün). Tests: 398 → 413.
+
+Modell-Download für Direct-Download-Modelle wiederhergestellt – 2026-12-28:
+
+- **Models-Screen:** Für direkt herunterladbare Modelle (z. B. Qwen 3.5
+  0.8B) gab es in der App keinen Download-Weg mehr — die Karte zeigte
+  nur „Not installed" ohne Button (der Fluss war bei der
+  Wiederherstellung des Screens verloren gegangen; die Download-Strings
+  lagen ungenutzt in allen 40 Sprachen vor). Neu:
+  `AppServices.downloadModel()` lädt per DownloadManager (Resume,
+  Pause/Abbrechen, Hintergrund-Fortschritt) nach `models/llm/` und
+  verifiziert gegen den Registry-SHA-256; `discardModelDownload()`
+  entfernt `.part`-Dateien. Die Modell-Karte zeigt für qualifizierte
+  Modelle einen Download-Button mit Fortschritt, danach „Installed" +
+  „Activate". Die Download-Quelle selbst war gesund (live geprüft:
+  HTTP 200, Größe und ETag = Registry-Hash). 5 neue Tests.
+
 Alafasy-Karten klar unterscheidbar (Manifest) – 2026-12-28:
 
 - **`liveflow_manifest.json`:** Die beiden Alafasy-Einträge begannen mit
