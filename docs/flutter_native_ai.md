@@ -14,7 +14,7 @@ Status: Runde 2, 2026-12-27; Piper engine added 2026-12-28 (Change-Set
 | TTS engine wrapper | `app/android/native_piper/src/main/cpp/lf_piper.cpp` (`.h`) → `libliveflow_piper.so` |
 | JNI facade (dlopen) | `app/android/app/src/main/cpp/liveflow_ai.cpp` → `libliveflow_ai.so` |
 | Kotlin bridge | `app/android/app/src/main/kotlin/com/fouaadai/liveflow/NativeAi.kt` |
-| espeak data prep | `app/android/app/src/main/kotlin/com/fouaadai/liveflow/PiperData.kt` (extracts the bundled `espeak-ng-data` assets once, publishes `ESPEAK_DATA_PATH`) |
+| espeak data prep | `app/android/app/src/main/kotlin/com/fouaadai/liveflow/PiperData.kt` (extracts the bundled `espeak-ng-data.zip` asset once, publishes `ESPEAK_DATA_PATH`) |
 | Vendored sources | `app/android/third_party/llama.cpp`, `app/android/third_party/whisper.cpp`, `app/android/third_party/piper1-gpl`, `app/android/third_party/espeak-ng`, `app/android/third_party/onnxruntime-android` (not in git; fetched, see below) |
 | Fetch script | `tools/flutter/fetch_native_sources.ps1` |
 | espeak data generator | `tools/flutter/build_espeak_data.sh` (host-only, see "Piper" below) |
@@ -107,10 +107,17 @@ writes a 16-bit PCM WAV for the CS4 playback chain.
   (espeak-ng's CMake compiles data only in non-cross builds, by running
   the host binary). The data tree is therefore generated once on a host
   from the same pinned espeak-ng commit with libpiper's option set
-  (`tools/flutter/build_espeak_data.sh`) and committed as module assets
-  (`app/android/native_piper/src/main/assets/espeak-ng-data`, 19 MB,
-  365 files). At runtime `PiperData.kt` extracts the assets once into
-  `filesDir/espeak-ng-data` and publishes the path via the
+  (`tools/flutter/build_espeak_data.sh`) and bundled as ONE module
+  asset, `app/android/native_piper/src/main/assets/espeak-ng-data.zip`
+  (9.2 MB, 365 files, 18.4 MB uncompressed). The single archive is a
+  deliberate transport decision: the project's upload path cannot
+  transfer the 365 individual binary files, while one zip stays below
+  its size limit and is uploaded as a single file. The archive's
+  entries are the tree's relative paths (no leading directory), so
+  extraction reproduces the tree as-is. At runtime `PiperData.kt`
+  extracts the archive once — atomically, into a temp directory that
+  is renamed into place, with a stamp recording entry count and total
+  size — into `filesDir/espeak-ng-data` and publishes the path via the
   `ESPEAK_DATA_PATH` environment variable, which `lf_piper_load` reads;
   without a valid data dir the load fails honestly
   (`ESPEAK_DATA_UNAVAILABLE`) and the device voice serves.

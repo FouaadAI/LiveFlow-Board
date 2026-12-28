@@ -6,6 +6,34 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Piper-Daten als ein Archiv (Change-Set 4c, Abschluss von 4b) – 2026-12-28:
+
+- **Die espeak-ng-Daten reisen jetzt als ein einziges ZIP-Asset:**
+  Die 365 Datendateien (18,4 MB) ließen sich einzeln nicht über den
+  Upload-Pfad des Projekts übertragen (Binär-Grenze des Connectors);
+  sie sind jetzt als `espeak-ng-data.zip` (9.245.814 Bytes, SHA-256
+  `4ef68130…c8218a`, Einträge = relative Pfade des Datenbaums) im
+  Assets-Verzeichnis von `:native_piper` gebündelt und werden per
+  Web-UI als eine Datei hochgeladen. Der Datenbaum selbst liegt nicht
+  mehr zusätzlich im Assets-Verzeichnis — die APK enthält die Daten
+  genau einmal.
+- **`PiperData.kt` extrahiert das Archiv:** Beim ersten TTS-Laden wird
+  das ZIP einmalig nach `filesDir/espeak-ng-data` entpackt — atomar
+  über ein Temp-Verzeichnis mit Rename, mit Zip-Slip-Schutz und einem
+  Stempel (Eintragszahl + Gesamtgröße), gegen den der extrahierte Baum
+  bei jedem Start geprüft wird; ein halb extrahierter Baum wird neu
+  entpackt. Fehler führen weiterhin ehrlich zu
+  `ESPEAK_DATA_UNAVAILABLE` und zur Geräte-Stimme.
+- **`build_espeak_data.sh` erzeugt jetzt direkt das ZIP** (gleiche
+  Pins, gleicher Optionssatz; der Pack-Schritt reproduziert das
+  ausgelieferte Archiv byte-identisch). Lokal nachgewiesen:
+  ZIP-Integrität (365/365 CRCs gegen den Quellbaum), Extraktion =
+  Quellbaum, echte deutsche Synthese über den Host-Shim mit Daten aus
+  dem ZIP (4,84 s, RMS 2007 — nicht still), Dart-Suite 570/570 und
+  Analyze sauber. Der Android-Compile-Nachweis der Kotlin-Änderung
+  folgt mit dem CI-Build dieses Commits; der Web-UI-Upload des ZIP
+  selbst ist der verbleibende manuelle Schritt.
+
 CI-Fix Piper-Engine (zu Change-Set 4b) – 2026-12-28:
 
 - **Android-Build #18 repariert:** Der NDK-Build von `:native_piper`
