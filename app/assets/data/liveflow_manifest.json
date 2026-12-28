@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "manifest_version": "2026.12.28.2",
-  "generated_at": "2026-12-28T12:38:25Z",
+  "manifest_version": "2026.12.28.3",
+  "generated_at": "2026-12-28T13:17:07Z",
   "release_tag": "assets-v1",
   "channel_versions": {
-    "manifest": "2026.12.28.2",
+    "manifest": "2026.12.28.3",
     "models": "1.0.0",
     "databases": "1.0.0",
     "packs": "1.0.0"
@@ -655,12 +655,12 @@
       "type": "audio",
       "channel": "packs",
       "version": "1.0.0",
-      "title": "Quran audio (Alafasy)",
-      "description": "Per-ayah MP3 recitation for ar.alafasy. No audio files exist in assets-v1 and no default mirror URL is defined; configure a mirror and the SHA-256 hash manifest in Settings > Quran audio. Download size is computed from the hash manifest at download time (size_bytes=0 means unknown).",
+      "title": "Quran audio (Alafasy) - per-ayah mirror download",
+      "description": "Per-ayah MP3 recitation for ar.alafasy, downloaded segment by segment from a mirror. No audio files exist in assets-v1 and no default mirror URL is defined; a mirror base URL must be configured in Settings > Quran audio first. Download size is computed from the hash manifest at download time (size_bytes=0 means unknown). For the complete recitation as a single one-time download without a mirror, use the archive pack 'quran.audio.alafasy.archive' instead.",
       "size_bytes": 0,
       "min_free_storage_mb": 0,
       "min_free_ram_mb": 0,
-      "changelog": "Initial audio pack descriptor. Segments come from sacred_islam.db (quran_audio_segments, 6236 ayahs for ar.alafasy).",
+      "changelog": "Per-ayah mirror download: requires a mirror base URL configured in Settings > Quran audio. For the complete one-time download without a mirror, use the archive pack 'quran.audio.alafasy.archive'. Initial audio pack descriptor. Segments come from sacred_islam.db (quran_audio_segments, 6236 ayahs for ar.alafasy).",
       "bundled": false,
       "requires": [
         "db.content"
@@ -682,12 +682,12 @@
       "type": "audio",
       "channel": "packs",
       "version": "1.0.0",
-      "title": "Quran audio (Alafasy) - archive pack",
-      "description": "Complete per-ayah MP3 recitation for ar.alafasy as tar archives (PackInstaller). Installs the same files the lazy per-file download would fetch, plus the SHA-256 hash manifest.",
+      "title": "Quran audio (Alafasy) - complete offline archive",
+      "description": "Complete per-ayah MP3 recitation for ar.alafasy as a single tar archive (PackInstaller): one-time download of about 826 MB, no mirror configuration needed. Installs the same files the lazy per-file download would fetch, plus the SHA-256 hash manifest.",
       "size_bytes": 866175048,
       "min_free_storage_mb": 1083,
       "min_free_ram_mb": 0,
-      "changelog": "Archive pack built 2026-12-27T21:19:30Z from local MP3s (6236 segments, 1 tar part(s)).",
+      "changelog": "Complete offline archive: one-time download (about 826 MB), no mirror needed. Archive pack built 2026-12-27T21:19:30Z from local MP3s (6236 segments, 1 tar part(s)).",
       "bundled": false,
       "requires": [
         "db.content"

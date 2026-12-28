@@ -6,6 +6,21 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Alafasy-Karten klar unterscheidbar (Manifest) – 2026-12-28:
+
+- **`liveflow_manifest.json`:** Die beiden Alafasy-Einträge begannen mit
+  demselben Titel (`Quran audio (Alafasy)` bzw. `… - archive pack`) und
+  ließen sich auf der Update-Seite kaum auseinanderhalten — der
+  Lazy-Deskriptor wurde versehentlich statt des Archiv-Packs angetippt.
+  Titel jetzt mechanismus-klar: `quran.audio.alafasy` →
+  `Quran audio (Alafasy) - per-ayah mirror download`,
+  `quran.audio.alafasy.archive` →
+  `Quran audio (Alafasy) - complete offline archive`. Beschreibungen und
+  Changelogs beider Einträge entsprechend präzisiert (Archiv = einmaliger
+  Download ~826 MB ohne Mirror; Lazy = segmentweiser Download, Mirror-URL
+  in den Einstellungen nötig, mit Verweis auf das Archiv-Pack). Pack-IDs
+  und alle Hashes unverändert. `manifest_version` → `2026.12.28.3`.
+
 Archiv-Pack-Hash-Korrektur (audio-v1) + Mirror-Blockade im Update-Plan – 2026-12-28:
 
 - **`liveflow_manifest.json`:** Der Part-Hash des Archiv-Packs
