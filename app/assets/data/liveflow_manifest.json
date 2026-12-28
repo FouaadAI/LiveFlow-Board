@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "manifest_version": "2026.12.28",
-  "generated_at": "2026-12-28T00:00:00Z",
+  "manifest_version": "2026.12.28.2",
+  "generated_at": "2026-12-28T12:38:25Z",
   "release_tag": "assets-v1",
   "channel_versions": {
-    "manifest": "2026.12.28",
+    "manifest": "2026.12.28.2",
     "models": "1.0.0",
     "databases": "1.0.0",
     "packs": "1.0.0"
@@ -703,7 +703,7 @@
                 "https://github.com/FouaadAI/LiveFlow-Board/releases/download/audio-v1/afasy-audio-001.tar"
               ],
               "size_bytes": 865218560,
-              "sha256": "d1f1a4cf33332f74fc9ef3f9252ab84c29e78dcd59b1875afee18ae63a514115"
+              "sha256": "08fd26a3e449a6b127e2db123ea1f2bb8622b23e21507c68c2fcd98423ee1534"
             }
           ],
           "members": [

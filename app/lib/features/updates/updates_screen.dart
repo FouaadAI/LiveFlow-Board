@@ -90,6 +90,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
       remote: services.manifest,
       installedVersions: await services.installedVersions(),
       device: services.deviceSpecs,
+      quranAudioMirrorConfigured: services.settings.quranAudioMirrorConfigured,
     );
     if (!mounted) return;
     setState(() {
@@ -244,9 +245,11 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
               child: Text(
                 blocked == 'requires'
                     ? '${t('updates.requires')}: ${item.missingRequirements.join(', ')}'
-                    : blocked == 'storage'
-                        ? t('models.storage_insufficient')
-                        : t('common.ram_insufficient'),
+                    : blocked == 'mirror'
+                        ? t('updates.mirror_not_configured')
+                        : blocked == 'storage'
+                            ? t('models.storage_insufficient')
+                            : t('common.ram_insufficient'),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.error,
                     ),

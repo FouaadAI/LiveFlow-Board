@@ -56,6 +56,15 @@ class AppSettings {
         _ => 1.0,
       };
 
+  /// True when at least one usable (http/https) Quran audio mirror base URL
+  /// is configured. Mirrors the parsing rule of
+  /// `QuranAudioService.configuredBaseUrls`, so UI gating and the download
+  /// path agree on what "configured" means.
+  bool get quranAudioMirrorConfigured => quranAudioBaseUrl
+      .split(RegExp(r'[\s,]+'))
+      .map((part) => part.trim())
+      .any((part) => part.startsWith('http://') || part.startsWith('https://'));
+
   AppSettings copyWith({
     String? lang,
     String? themeMode,

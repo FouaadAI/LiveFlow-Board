@@ -387,6 +387,7 @@ class AppServices {
         remote: remote,
         installedVersions: await installedVersions(),
         device: deviceSpecs,
+        quranAudioMirrorConfigured: current.quranAudioMirrorConfigured,
       );
       return UpdateCheckOutcome(notModified: false, plan: plan, etag: result.etag);
     } catch (error) {

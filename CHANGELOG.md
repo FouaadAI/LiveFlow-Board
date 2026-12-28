@@ -6,6 +6,27 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Archiv-Pack-Hash-Korrektur (audio-v1) + Mirror-Blockade im Update-Plan – 2026-12-28:
+
+- **`liveflow_manifest.json`:** Der Part-Hash des Archiv-Packs
+  `quran.audio.alafasy.archive` verzeichnete den auf der VM gebauten
+  Tar-Container. Das tatsächlich im Release `audio-v1` liegende Tar wurde
+  von der Laptop-Pipeline gebaut und ist als Container nicht byte-identisch
+  (Windows-Tar-Metadaten: Member-Modus `0o666` statt `0o660`, dadurch andere
+  Header-Prüfsummen) — die Installation brach mit SHA-256-Mismatch ab.
+  Part-Hash auf den am echten Release-Tar gemessenen Wert korrigiert
+  (Größe unverändert 865.218.560 B). Alle 6.236 Member des echten Tars
+  gegen das Release-Manifest verifiziert: 0 Abweichungen, Inhalt gesund.
+  `manifest_version` → `2026.12.28.2`.
+- **Update-Plan:** Der Lazy-Deskriptor `quran.audio.alafasy` wird ohne
+  konfigurierten Quran-Audio-Mirror jetzt als blockiert geführt
+  (`blockedReason 'mirror'`, Install-Button deaktiviert, Hinweistext mit
+  Verweis auf Mirror-Einstellung und Archiv-Pack, neuer i18n-Schlüssel
+  `updates.mirror_not_configured` in allen 40 Sprachen), statt erst beim
+  Installationsversuch mit der Roh-Fehlermeldung
+  `AUDIO_SOURCE_NOT_CONFIGURED` zu scheitern. Das Archiv-Pack ist davon
+  nicht betroffen.
+
 Manifest-Hash-Korrektur (assets-v1-Audit) – 2026-12-28:
 
 - **`liveflow_manifest.json`:** Der Member-Hash von `storage/kids_learn.db`

@@ -95,6 +95,7 @@ class UpdateItem {
     required this.ramOk,
     required this.requiresSatisfied,
     required this.missingRequirements,
+    this.mirrorOk = true,
   });
 
   final Pack pack;
@@ -105,12 +106,18 @@ class UpdateItem {
   final bool requiresSatisfied;
   final List<String> missingRequirements;
 
+  /// False only for lazy audio packs (per-file downloads) when no Quran
+  /// audio mirror is configured: installing would fail immediately with
+  /// AUDIO_SOURCE_NOT_CONFIGURED, so the pack is blocked up front instead.
+  final bool mirrorOk;
+
   bool get hasUpdate => kind != UpdateKind.upToDate;
-  bool get canInstall => hasUpdate && storageOk && ramOk && requiresSatisfied;
+  bool get canInstall => hasUpdate && storageOk && ramOk && requiresSatisfied && mirrorOk;
 
   String? get blockedReason {
     if (!hasUpdate) return null;
     if (!requiresSatisfied) return 'requires';
+    if (!mirrorOk) return 'mirror';
     if (!storageOk) return 'storage';
     if (!ramOk) return 'ram';
     return null;
@@ -175,6 +182,7 @@ class UpdateEngine {
     required PackManifest remote,
     required Map<String, String> installedVersions,
     required DeviceSpecs device,
+    bool quranAudioMirrorConfigured = true,
   }) {
     final effectiveInstalled = <String, String>{
       ...installedVersions,
@@ -201,6 +209,11 @@ class UpdateEngine {
           .toList();
       final storageOk = device.freeStorageMb >= pack.minFreeStorageMb;
       final ramOk = pack.minFreeRamMb <= 0 || device.availableRamMb >= pack.minFreeRamMb;
+      // Lazy audio packs download per file from a Quran audio mirror; with
+      // no mirror configured they can only fail, so block them up front.
+      // Archive packs (audio == null) install via the PackInstaller and are
+      // unaffected.
+      final mirrorOk = pack.audio == null || quranAudioMirrorConfigured;
 
       items.add(UpdateItem(
         pack: pack,
@@ -210,6 +223,7 @@ class UpdateEngine {
         ramOk: ramOk,
         requiresSatisfied: missing.isEmpty,
         missingRequirements: missing,
+        mirrorOk: mirrorOk,
       ));
     }
 

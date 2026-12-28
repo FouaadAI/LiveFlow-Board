@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:liveflow/core/download/pack_manifest.dart';
+import 'package:liveflow/core/settings/app_settings.dart';
 import 'package:liveflow/core/update/update_engine.dart';
 
 import 'test_helpers.dart';
@@ -20,6 +21,8 @@ Map<String, dynamic> _packJson({
   bool bundled = false,
   List<String> requires = const [],
   String changelog = 'notes',
+  Map<String, dynamic>? audio,
+  List<Map<String, dynamic>> archives = const [],
 }) {
   return {
     'id': id,
@@ -34,8 +37,9 @@ Map<String, dynamic> _packJson({
     'changelog': changelog,
     'bundled': bundled,
     'requires': requires,
-    'archives': <Map<String, dynamic>>[],
+    'archives': archives,
     'files': <Map<String, dynamic>>[],
+    'audio': ?audio,
   };
 }
 
@@ -60,6 +64,25 @@ PackManifest _manifest(List<Map<String, dynamic>> packs, {String version = '2026
 }
 
 void main() {
+  group('AppSettings.quranAudioMirrorConfigured', () {
+    test('follows the QuranAudioService parsing rule', () {
+      expect(const AppSettings().quranAudioMirrorConfigured, isFalse);
+      expect(const AppSettings(quranAudioBaseUrl: '   ').quranAudioMirrorConfigured, isFalse);
+      expect(const AppSettings(quranAudioBaseUrl: 'ftp://mirror.test').quranAudioMirrorConfigured, isFalse);
+      expect(const AppSettings(quranAudioBaseUrl: 'mirror.test/files').quranAudioMirrorConfigured, isFalse);
+      expect(const AppSettings(quranAudioBaseUrl: 'https://mirror.test/files').quranAudioMirrorConfigured, isTrue);
+      expect(const AppSettings(quranAudioBaseUrl: 'http://mirror.test').quranAudioMirrorConfigured, isTrue);
+      expect(
+        const AppSettings(quranAudioBaseUrl: 'junk, https://mirror.test/files').quranAudioMirrorConfigured,
+        isTrue,
+      );
+      expect(
+        const AppSettings(quranAudioBaseUrl: 'https://a.test\nhttps://b.test').quranAudioMirrorConfigured,
+        isTrue,
+      );
+    });
+  });
+
   group('compareVersions', () {
     test('compares versions numerically', () {
       expect(compareVersions('1.10.0', '1.9.0'), greaterThan(0));
@@ -179,6 +202,73 @@ void main() {
         device: device,
       );
       expect(satisfied.items.firstWhere((i) => i.pack.id == 'pack.needs').canInstall, isTrue);
+    });
+
+    test('blocks lazy audio packs when no Quran audio mirror is configured', () {
+      final remote = _manifest([
+        _packJson(
+          id: 'quran.audio.alafasy',
+          type: 'audio',
+          audio: const {'reciter_id': 'ar.alafasy', 'segment_count': 6236},
+        ),
+        _packJson(
+          id: 'quran.audio.alafasy.archive',
+          type: 'audio',
+          archives: [
+            {
+              'id': 'quran-audio-alafasy-001',
+              'format': 'tar',
+              'parts': [
+                {
+                  'name': 'afasy-audio-001.tar',
+                  'urls': ['https://example.test/afasy-audio-001.tar'],
+                  'size_bytes': 100,
+                  'sha256': 'a' * 64,
+                },
+              ],
+              'members': [
+                {
+                  'archive_path': 'quran/audio/ar.alafasy/1/ayat1.mp3',
+                  'target_path': 'quran/audio/ar.alafasy/1/ayat1.mp3',
+                  'size_bytes': 100,
+                  'sha256': 'b' * 64,
+                },
+              ],
+            },
+          ],
+        ),
+      ]);
+
+      final noMirror = engine.diff(
+        remote: remote,
+        installedVersions: const {},
+        device: device,
+        quranAudioMirrorConfigured: false,
+      );
+      final lazy = noMirror.items.firstWhere((i) => i.pack.id == 'quran.audio.alafasy');
+      expect(lazy.mirrorOk, isFalse);
+      expect(lazy.canInstall, isFalse);
+      expect(lazy.blockedReason, 'mirror');
+      // The archive pack installs via the PackInstaller: unaffected.
+      final archive = noMirror.items.firstWhere((i) => i.pack.id == 'quran.audio.alafasy.archive');
+      expect(archive.mirrorOk, isTrue);
+      expect(archive.canInstall, isTrue);
+      expect(archive.blockedReason, isNull);
+
+      final withMirror = engine.diff(
+        remote: remote,
+        installedVersions: const {},
+        device: device,
+        quranAudioMirrorConfigured: true,
+      );
+      final lazyOk = withMirror.items.firstWhere((i) => i.pack.id == 'quran.audio.alafasy');
+      expect(lazyOk.mirrorOk, isTrue);
+      expect(lazyOk.canInstall, isTrue);
+      expect(lazyOk.blockedReason, isNull);
+
+      // Default keeps the previous behaviour (no mirror gating).
+      final byDefault = engine.diff(remote: remote, installedVersions: const {}, device: device);
+      expect(byDefault.items.firstWhere((i) => i.pack.id == 'quran.audio.alafasy').canInstall, isTrue);
     });
 
     test('works against the checked-in fixture manifests', () async {
