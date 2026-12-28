@@ -164,8 +164,13 @@ class NativeAiBridge {
   Future<void> loadStt({required String modelPath}) =>
       _invoke<void>('loadStt', {'modelPath': modelPath});
 
-  Future<String> transcribe(String audioPath) async {
-    final result = await _invoke<String>('transcribe', {'audioPath': audioPath});
+  /// Transcribes a WAV file. [language] is an ISO code understood by
+  /// whisper.cpp (e.g. `de`, `ar`); when omitted the native side falls
+  /// back to its `auto` language detection.
+  Future<String> transcribe(String audioPath, {String? language}) async {
+    final args = <String, dynamic>{'audioPath': audioPath};
+    if (language != null) args['language'] = language;
+    final result = await _invoke<String>('transcribe', args);
     return result ?? '';
   }
 
@@ -336,7 +341,16 @@ class NativeLlmResource implements StreamingLlmResource {
   Future<void> stopGeneration() => _bridge.stopChatStream();
 }
 
-class NativeSttResource implements RuntimeResource {
+/// A loadable speech-to-text engine: a [RuntimeResource] that
+/// transcribes recorded WAV files, optionally pinned to a [language]
+/// (ISO code; null = native auto-detection).
+abstract class SttTranscriber implements RuntimeResource {
+  String get modelPath;
+
+  Future<String> transcribe(String audioPath, {String? language});
+}
+
+class NativeSttResource implements SttTranscriber {
   NativeSttResource({
     required this.id,
     required this.modelPath,
@@ -345,6 +359,8 @@ class NativeSttResource implements RuntimeResource {
 
   @override
   final String id;
+
+  @override
   final String modelPath;
   final NativeAiBridge _bridge;
   bool _loaded = false;
@@ -371,7 +387,9 @@ class NativeSttResource implements RuntimeResource {
     }
   }
 
-  Future<String> transcribe(String audioPath) => _bridge.transcribe(audioPath);
+  @override
+  Future<String> transcribe(String audioPath, {String? language}) =>
+      _bridge.transcribe(audioPath, language: language);
 }
 
 class NativeTtsResource implements RuntimeResource {

@@ -6,6 +6,38 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Whisper-Spracherkennung (Audit Change-Set 3, Befund 19) – 2026-12-28:
+
+- **Whisper ist jetzt echt verdrahtet:** Das installierte Whisper-Pack
+  (ggml-small, sonst ggml-base) wird über die native Bridge genutzt —
+  `NativeSttResource` wird instanziiert, durch den Resource-Arbiter
+  geladen und transkribiert aufgezeichnete WAV-Dateien. Bisher rief
+  kein Dart-Pfad die gebaute Engine je auf; die Erkennung hing allein
+  am OS-Recognizer.
+- **Eigener Aufnahme-Pfad:** Neuer nativer Recorder (AudioRecord,
+  16 kHz mono PCM16-WAV) mit Stille-Auto-Stopp (2,5 s nach Sprache),
+  8-s-Kein-Sprache-Timeout und 30-s-Maximum; dazu die
+  RECORD_AUDIO-Permission über denselben Kanal (Prüfen + Anfragen).
+- **Ein gemeinsamer STT-Dienst:** Voice-Sheet, Scribe-Diktat und
+  Chat-Eingabe laufen über denselben `CompositeSttBackend` —
+  Whisper zuerst, OS-Recognizer als ehrlicher Fallback (Pack fehlt,
+  native Engine fällt aus oder Whisper trägt die Sprache nicht).
+  Permission-Verweigerung und Stille von Whisper sind echte Antworten
+  und werden nicht doppelt erfragt.
+- **Sprache = App-Sprache:** Die Erkennung wird auf die gewählte
+  App-Sprache festgelegt (z. B. `en-GB` → `en`), nie auf die
+  Systemsprache. Alle 40 App-Sprachen werden von den Whisper-Modellen
+  getragen; für nicht getragene Sprachen gibt es eine ehrliche Ansage
+  statt stiller Fremderkennung (neuer Fehlergrund
+  `SttFailure.languageUnsupported`, eigene Texte in allen 40 Sprachen).
+- **Ehrliche Zustände:** Das Voice-Sheet zeigt Lade-, Aufnahme- und
+  Transkriptions-Phase (neuer Activity-Strom) und kennzeichnet im
+  Ergebnis, ob das Offline-Modell oder der Geräte-Dienst erkannt hat.
+  Ohne Pack wird nirgends behauptet, Whisper liefe.
+- **Python-Parität:** AGC wie im `SttWhisper`-Vertrag (Peak-Ziel
+  −6 dBFS, Gain ×1..×32, nur Verstärkung) und Idle-Unload des Modells
+  nach 45 s über den Arbiter.
+
 Modell-Chat (Audit Change-Set 2, Befund 2) – 2026-12-28:
 
 - **Echter Chat-Screen statt Einzelfragen:** Neuer Screen „Chat"

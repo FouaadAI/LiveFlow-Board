@@ -155,6 +155,7 @@ class _ChatScreenState extends State<ChatScreen> {
           context.tr(switch (outcome.failure) {
             SttFailure.permissionDenied => 'voice.mic_denied',
             SttFailure.unavailable => 'voice.unavailable',
+            SttFailure.languageUnsupported => 'voice.stt_language_unsupported',
             _ => 'voice.not_recognized',
           }),
         ),

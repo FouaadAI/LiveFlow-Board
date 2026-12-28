@@ -53,15 +53,29 @@ abstract class TtsBackend {
 /// Why a speech-to-text listen produced no usable text. Kept distinct so
 /// the UI can tell the user the real reason instead of one dead-end
 /// message for every failure.
-enum SttFailure { permissionDenied, noSpeech, unavailable }
+enum SttFailure { permissionDenied, noSpeech, unavailable, languageUnsupported }
+
+/// Which engine produced (or answered) a listen outcome: the local
+/// Whisper model or the device (OS) recognizer. Surfaced so the UI can
+/// state honestly which path ran — the offline model is never claimed
+/// when the device service did the work.
+enum SttEngine { whisper, device }
+
+/// Phase of an in-flight listen, for visible progress in the UI: the
+/// offline model may need a moment to load before recording starts, and
+/// transcription runs after the recording ends.
+enum SttActivity { loadingModel, recording, transcribing }
 
 /// Result of one listen attempt: either recognized [text] or a [failure].
 class SttOutcome {
-  const SttOutcome.success(this.text) : failure = null;
-  const SttOutcome.failed(this.failure) : text = null;
+  const SttOutcome.success(this.text, {this.engine}) : failure = null;
+  const SttOutcome.failed(this.failure, {this.engine}) : text = null;
 
   final String? text;
   final SttFailure? failure;
+
+  /// The engine that produced this outcome, when known.
+  final SttEngine? engine;
 
   bool get hasText => text != null && text!.trim().isNotEmpty;
 }
@@ -78,6 +92,12 @@ abstract class SttBackend {
 
   Future<SttOutcome> listen();
   Future<void> stop();
+
+  /// Progress phases of an in-flight [listen]. Backends that cannot
+  /// report phases emit nothing; the Whisper backend reports model
+  /// loading, recording and transcribing so the UI never sits silent
+  /// while the offline engine works.
+  Stream<SttActivity> get activity => const Stream.empty();
 }
 
 /// OS TTS fallback via `flutter_tts`. Used when the native Piper runtime is
@@ -143,9 +163,18 @@ class SpeechToTextBackend implements SttBackend {
   bool _initialized = false;
   bool _available = false;
   bool _permissionError = false;
+  final StreamController<SttActivity> _activity =
+      StreamController<SttActivity>.broadcast();
 
   @override
   bool get isAvailable => _available;
+
+  @override
+  Stream<SttActivity> get activity => _activity.stream;
+
+  void _emit(SttActivity phase) {
+    if (!_activity.isClosed) _activity.add(phase);
+  }
 
   @override
   Future<bool> initialize() async {
@@ -176,14 +205,19 @@ class SpeechToTextBackend implements SttBackend {
 
   @override
   Future<SttOutcome> listen() async {
-    if (!_available) return const SttOutcome.failed(SttFailure.unavailable);
+    if (!_available) {
+      return const SttOutcome.failed(SttFailure.unavailable,
+          engine: SttEngine.device);
+    }
     // initialize() already triggered the system permission request; if the
     // permission is still missing here it was denied — say so instead of
     // listening into a guaranteed failure.
     if (!await hasPermission()) {
-      return const SttOutcome.failed(SttFailure.permissionDenied);
+      return const SttOutcome.failed(SttFailure.permissionDenied,
+          engine: SttEngine.device);
     }
     _permissionError = false;
+    _emit(SttActivity.recording);
     final completer = Completer<SttOutcome>();
     try {
       await _speech.listen(
@@ -192,8 +226,9 @@ class SpeechToTextBackend implements SttBackend {
             final words = result.recognizedWords;
             completer.complete(
               words.trim().isEmpty
-                  ? const SttOutcome.failed(SttFailure.noSpeech)
-                  : SttOutcome.success(words),
+                  ? const SttOutcome.failed(SttFailure.noSpeech,
+                      engine: SttEngine.device)
+                  : SttOutcome.success(words, engine: SttEngine.device),
             );
           }
         },
@@ -207,6 +242,7 @@ class SpeechToTextBackend implements SttBackend {
     } catch (_) {
       return SttOutcome.failed(
         _permissionError ? SttFailure.permissionDenied : SttFailure.noSpeech,
+        engine: SttEngine.device,
       );
     }
     return completer.future.timeout(
@@ -215,6 +251,7 @@ class SpeechToTextBackend implements SttBackend {
         await _speech.stop();
         return SttOutcome.failed(
           _permissionError ? SttFailure.permissionDenied : SttFailure.noSpeech,
+          engine: SttEngine.device,
         );
       },
     );
@@ -255,6 +292,7 @@ class FakeSttBackend implements SttBackend {
     this.nextText,
     this.nextFailure,
     this.permissionGranted = true,
+    this.engine,
   });
 
   bool available;
@@ -264,6 +302,9 @@ class FakeSttBackend implements SttBackend {
   SttFailure? nextFailure;
 
   bool permissionGranted;
+
+  /// Engine stamped onto outcomes, mirroring a real backend.
+  SttEngine? engine;
   int listenCount = 0;
 
   @override
@@ -279,13 +320,16 @@ class FakeSttBackend implements SttBackend {
   Future<SttOutcome> listen() async {
     listenCount++;
     final failure = nextFailure;
-    if (failure != null) return SttOutcome.failed(failure);
+    if (failure != null) return SttOutcome.failed(failure, engine: engine);
     final text = nextText;
     if (text == null || text.trim().isEmpty) {
-      return const SttOutcome.failed(SttFailure.noSpeech);
+      return SttOutcome.failed(SttFailure.noSpeech, engine: engine);
     }
-    return SttOutcome.success(text);
+    return SttOutcome.success(text, engine: engine);
   }
+
+  @override
+  Stream<SttActivity> get activity => const Stream.empty();
 
   @override
   Future<void> stop() async {}
@@ -304,6 +348,7 @@ class VoiceResult {
     this.executed = false,
     this.cloudFallbackHint = false,
     this.spoken = false,
+    this.sttEngine,
   });
 
   final String intent;
@@ -321,6 +366,30 @@ class VoiceResult {
   final bool executed;
   final bool cloudFallbackHint;
   final bool spoken;
+
+  /// Which speech engine recognized the utterance that led to this
+  /// result (null for typed input and for listens that never reached an
+  /// engine). Lets the UI state honestly whether the offline model or
+  /// the device service did the recognition.
+  final SttEngine? sttEngine;
+
+  VoiceResult withSttEngine(SttEngine? engine) {
+    if (engine == null || engine == sttEngine) return this;
+    return VoiceResult(
+      intent: intent,
+      confidence: confidence,
+      params: params,
+      responseKey: responseKey,
+      responseText: responseText,
+      responseArgs: responseArgs,
+      usedLlm: usedLlm,
+      routerOnly: routerOnly,
+      executed: executed,
+      cloudFallbackHint: cloudFallbackHint,
+      spoken: spoken,
+      sttEngine: engine,
+    );
+  }
 }
 
 /// Resolves an i18n key + args into display text for executor outcomes
@@ -331,8 +400,10 @@ typedef VoiceTextResolver = String Function(
   Map<String, String> args,
 );
 
-/// Voice pipeline: OS-STT -> FastRouter -> IntentExecutor -> OS-TTS.
+/// Voice pipeline: STT -> FastRouter -> IntentExecutor -> OS-TTS.
 ///
+/// Speech input comes from the shared [SttBackend] (the local Whisper
+/// model when its pack is installed, the device recognizer otherwise).
 /// The FastRouter classifies all fixed intents locally without an LLM;
 /// the [IntentExecutor] then carries them out against the real app
 /// services (or answers honestly that a feature is not available yet).
@@ -489,10 +560,13 @@ class VoicePipeline {
         responseKey: switch (outcome.failure) {
           SttFailure.permissionDenied => 'voice.mic_denied',
           SttFailure.unavailable => 'voice.unavailable',
+          SttFailure.languageUnsupported => 'voice.stt_language_unsupported',
           _ => 'voice.not_recognized',
         },
+        sttEngine: outcome.engine,
       );
     }
-    return handleText(outcome.text!, speak: speak);
+    final result = await handleText(outcome.text!, speak: speak);
+    return result.withSttEngine(outcome.engine);
   }
 }

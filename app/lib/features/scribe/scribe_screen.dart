@@ -315,6 +315,8 @@ class _ScribeScreenState extends State<ScribeScreen> {
             t(switch (outcome.failure) {
               SttFailure.permissionDenied => 'scribe.stt_permission_denied',
               SttFailure.unavailable => 'scribe.stt_unavailable',
+              SttFailure.languageUnsupported =>
+                'scribe.stt_language_unsupported',
               _ => 'scribe.stt_not_understood',
             }),
           );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
@@ -17,9 +19,23 @@ class _VoiceSheetState extends State<VoiceSheet> {
   VoiceResult? _result;
   bool _busy = false;
   bool _listening = false;
+  StreamSubscription<SttActivity>? _activitySub;
+  SttActivity? _activity;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_activitySub == null) {
+      final services = AppScope.of(context);
+      _activitySub = services.stt.activity.listen((phase) {
+        if (mounted) setState(() => _activity = phase);
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _activitySub?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -58,9 +74,23 @@ class _VoiceSheetState extends State<VoiceSheet> {
         setState(() {
           _busy = false;
           _listening = false;
+          _activity = null;
         });
       }
     }
+  }
+
+  /// Status-pill label: while a listen is in flight, the STT backend's
+  /// own phase wins (the offline model may load before it can record),
+  /// so the sheet never sits on a silent "busy" state.
+  String _statusLabel(String Function(String) t) {
+    if (!_busy) return t('voice.idle');
+    return switch (_activity) {
+      SttActivity.loadingModel => t('voice.stt_loading_model'),
+      SttActivity.recording => t('voice.listening'),
+      SttActivity.transcribing => t('voice.stt_transcribing'),
+      null => _listening ? t('voice.listening') : t('voice.thinking'),
+    };
   }
 
   @override
@@ -85,9 +115,7 @@ class _VoiceSheetState extends State<VoiceSheet> {
                   child: Text(t('voice.title'), style: theme.textTheme.titleLarge),
                 ),
                 StatusPill(
-                  label: _busy
-                      ? (_listening ? t('voice.listening') : t('voice.thinking'))
-                      : t('voice.idle'),
+                  label: _statusLabel(t),
                   color: _busy ? Colors.orange : Colors.green,
                 ),
               ],
@@ -167,6 +195,17 @@ class _VoiceSheetState extends State<VoiceSheet> {
                         ),
                       ),
                     ],
+                    if (result.sttEngine != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        t(result.sttEngine == SttEngine.whisper
+                            ? 'voice.engine_whisper'
+                            : 'voice.engine_device'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                     if (result.cloudFallbackHint) ...[
                       const SizedBox(height: 6),
                       Text(
@@ -192,6 +231,9 @@ class _VoiceSheetState extends State<VoiceSheet> {
     if (key == 'voice.mic_denied') return t('voice.mic_denied');
     if (key == 'voice.not_recognized') return t('voice.not_recognized');
     if (key == 'voice.unavailable') return t('voice.unavailable');
+    if (key == 'voice.stt_language_unsupported') {
+      return t('voice.stt_language_unsupported');
+    }
     if (key == 'voice.no_model') return t('voice.no_model');
     // Executor outcomes arrive with their localized text already
     // resolved by the pipeline; the fallback is the raw key.

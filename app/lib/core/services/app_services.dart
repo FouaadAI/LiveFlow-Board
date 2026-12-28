@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart' as sqflite;
 
 import '../audio/audio_playback_backend.dart';
+import '../audio/audio_recorder.dart';
 import '../audio/mushaf_audio_controller.dart';
 import '../audio/quran_audio_service.dart';
 import '../db/app_database.dart';
@@ -26,6 +27,7 @@ import '../runtime/model_lifecycle_manager.dart';
 import '../runtime/native_ai_bridge.dart';
 import '../runtime/resource_arbiter.dart';
 import '../runtime/voice_pipeline.dart';
+import '../runtime/whisper_stt.dart';
 import '../settings/app_settings.dart';
 import '../settings/token_store.dart';
 import '../update/update_engine.dart';
@@ -235,13 +237,49 @@ class AppServices {
 
     final downloads = downloadManager ?? DownloadManager();
     final updates = updateService ?? UpdateService();
+    final arbiter = ResourceArbiter();
+    final lifecycle = ModelLifecycleManager(arbiter);
     final ttsBackend = tts ?? FlutterTtsBackend();
     // One shared backend speaks for the whole app: push the persisted
     // global speech-rate factor into it so every TTS path (Kids, Reader,
     // Diary, Senior, Emergency, Mushaf, voice answers) uses the same,
     // deliberately slower tempo.
     ttsBackend.setRateFactor(settingsController.value.speechRateFactor);
-    final sttBackend = stt ?? SpeechToTextBackend();
+    // One shared speech-to-text service for the whole app (voice sheet,
+    // Scribe dictation, chat input): the local Whisper model when its
+    // pack is installed, the device recognizer as the honest fallback.
+    // Tests inject their own backend and skip the composite entirely.
+    final SttBackend sttBackend;
+    if (stt != null) {
+      sttBackend = stt;
+    } else {
+      final aiBridge = NativeAiBridge();
+      final whisperBackend = WhisperSttBackend(
+        modelLocator: WhisperModelLocator(dataRoot),
+        transcriberFactory: (modelPath) => NativeSttResource(
+          id: 'model.whisper',
+          modelPath: modelPath,
+          bridge: aiBridge,
+        ),
+        recorder: PlatformAudioRecorder(),
+        langProvider: () => settingsController.value.lang,
+        activate: (resource) => lifecycle.activate(resource),
+        releaseResource: () => arbiter.release(ResourceKind.stt),
+        recordingsDir: () async {
+          final dir = Directory(p.join(dataRoot, '.staging', 'stt'));
+          await dir.create(recursive: true);
+          return dir;
+        },
+        nativeProbe: () async {
+          final status = await aiBridge.runtimeStatus();
+          return status['whisper'] == true;
+        },
+      );
+      sttBackend = CompositeSttBackend(
+        primary: whisperBackend,
+        fallback: SpeechToTextBackend(),
+      );
+    }
 
     PackManifest? remoteManifest;
     final cachedManifest = await db.getUpdateState('remote_manifest');
@@ -253,8 +291,6 @@ class AppServices {
       }
     }
 
-    final arbiter = ResourceArbiter();
-    final lifecycle = ModelLifecycleManager(arbiter);
     final compatibility = ModelCompatibilityEngine(registry);
 
     late final AppServices services;

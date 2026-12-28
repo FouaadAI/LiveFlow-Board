@@ -1,9 +1,11 @@
 package com.fouaadai.liveflow
 
+import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
@@ -11,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.StatFs
+import androidx.core.app.ActivityCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -24,11 +27,15 @@ class MainActivity : FlutterActivity() {
         private const val AI_CHANNEL = "com.fouaadai.liveflow/ai"
         private const val AI_CHAT_EVENTS_CHANNEL = "com.fouaadai.liveflow/ai_chat_events"
         private const val AUDIO_CHANNEL = "com.fouaadai.liveflow/audio"
+        private const val RECORDER_CHANNEL = "com.fouaadai.liveflow/recorder"
         private const val SECURE_STORAGE_CHANNEL = "com.fouaadai.liveflow/secure_storage"
         private const val BACKGROUND_DOWNLOAD_CHANNEL = "com.fouaadai.liveflow/background_download"
+        private const val REQUEST_RECORD_AUDIO = 4711
     }
 
     private var audioPlayer: AudioPlayerController? = null
+    private var audioRecorder: AudioRecorderController? = null
+    private var pendingPermissionResult: MethodChannel.Result? = null
     private var secureTokenStore: SecureTokenStore? = null
 
     // Streaming chat: generation runs on this single background thread so
@@ -60,6 +67,7 @@ class MainActivity : FlutterActivity() {
         configureAiChannel(MethodChannel(messenger, AI_CHANNEL))
         configureAiChatEvents(EventChannel(messenger, AI_CHAT_EVENTS_CHANNEL))
         configureAudioChannel(MethodChannel(messenger, AUDIO_CHANNEL))
+        configureRecorderChannel(MethodChannel(messenger, RECORDER_CHANNEL))
         configureSecureStorageChannel(MethodChannel(messenger, SECURE_STORAGE_CHANNEL))
         configureBackgroundDownloadChannel(MethodChannel(messenger, BACKGROUND_DOWNLOAD_CHANNEL))
     }
@@ -267,6 +275,67 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun configureRecorderChannel(channel: MethodChannel) {
+        val controller = AudioRecorderController(this)
+        audioRecorder = controller
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "hasPermission" -> result.success(controller.hasPermission())
+                "requestPermission" -> {
+                    when {
+                        controller.hasPermission() -> result.success(true)
+                        pendingPermissionResult != null -> result.success(false)
+                        else -> {
+                            pendingPermissionResult = result
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.RECORD_AUDIO),
+                                REQUEST_RECORD_AUDIO,
+                            )
+                        }
+                    }
+                }
+                "record" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrEmpty()) {
+                        result.error("RECORD_FAILED", "path is required", null)
+                    } else {
+                        controller.record(
+                            result,
+                            path,
+                            maxDurationMs = call.argument<Number>("maxDurationMs")?.toLong() ?: 30_000L,
+                            silenceStopMs = call.argument<Number>("silenceStopMs")?.toLong() ?: 2_500L,
+                            noSpeechTimeoutMs = call.argument<Number>("noSpeechTimeoutMs")?.toLong() ?: 8_000L,
+                        )
+                    }
+                }
+                "stopRecording" -> {
+                    controller.stop()
+                    result.success(null)
+                }
+                "cancelRecording" -> {
+                    controller.cancel()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_RECORD_AUDIO) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingPermissionResult?.success(granted)
+            pendingPermissionResult = null
+        }
+    }
+
     private fun configureSecureStorageChannel(channel: MethodChannel) {
         val store = SecureTokenStore(applicationContext)
         secureTokenStore = store
@@ -320,6 +389,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        audioRecorder?.cancel()
+        audioRecorder = null
         audioPlayer?.release()
         audioPlayer = null
         super.onDestroy()
