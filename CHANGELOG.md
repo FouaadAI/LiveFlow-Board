@@ -6,6 +6,46 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Piper-Engine-Modul (Audit Change-Set 4b) – 2026-12-28:
+
+- **Die Piper-Engine ist jetzt wirklich an Bord:** Neues natives Modul
+  `:native_piper`, das `libliveflow_piper.so` mit den von der Facade
+  erwarteten `lf_piper_*`-Symbolen baut — damit endet das ehrliche
+  Probe-Veto aus Change-Set 4 und mit installiertem Stimmen-Pack
+  spricht Piper (die Einstellungen zeigen dann „Mit der
+  Piper-Offline-Stimme gesprochen"). Gebündelt sind libpiper aus
+  piper1-gpl v1.9.2, espeak-ng (Commit-Pin, statisch, nur
+  Phonemisierung) und die vorgefertigte ONNX Runtime 1.22.0
+  (offizielles Maven-AAR, Hash-geprüft geholt). Alle Pins stehen in
+  `docs/flutter_native_ai.md`; das Fetch-Skript holt alle drei.
+- **espeak-ng-Daten als Modul-Assets:** Das Stimmen-Pack enthält keine
+  Phonemisierungs-Daten; ohne sie gibt es keine Sprache. Die
+  `espeak-ng-data` (19 MB, aus denselben gepinnten Quellen auf einem
+  Host generiert — ein Cross-Build kann sie nicht erzeugen,
+  `tools/flutter/build_espeak_data.sh`) liegen als Assets im Modul,
+  werden beim ersten TTS-Laden einmal in den App-Speicher extrahiert
+  und per `ESPEAK_DATA_PATH` an die Engine übergeben. Fehlen sie, lädt
+  die Stimme ehrlich nicht und die Geräte-Stimme spricht.
+- **Ehrlicher Umfang:** Nur Stimmen mit `phoneme_type: espeak`
+  sprechen über Piper. Die Pinyin-Stimme (zh) und die japanische
+  Stimme brauchen Phonemisierungs-Daten (g2pW- bzw. OpenJTalk-
+  Wörterbuch, ~107 MB), die upstream als Nachlade-Downloads angelegt
+  sind und hier nicht gebündelt werden — diese Stimmen werden beim
+  Laden ehrlich abgelehnt, die Geräte-Stimme übernimmt (gekennzeichnet
+  wie gehabt).
+- **Lizenz-Lage dokumentiert:** piper1-gpl und espeak-ng stehen unter
+  GPL-3.0 (nicht MIT wie das alte rhasspy/piper); ONNX Runtime unter
+  MIT. Die GPLv3-Pflichten für eine öffentliche Verbreitung sind in
+  `docs/licenses_and_sources.md` als zu klärender Punkt festgehalten.
+- **Vorab auf einem Host verifiziert:** Das auszuliefernde Modul wurde
+  vor dem ersten CI-Build vollständig für Linux gebaut und hat mit
+  echten Stimmen (Deutsch `de_DE-thorsten-medium`, Arabisch
+  `ar_JO-kareem-medium`) echte, nicht-stille WAVs synthetisiert —
+  inklusive Tempo-Pfad (`length_scale`) und der ehrlichen Fehlerpfade
+  (fehlende Daten, falscher Phonemisierungs-Typ, Synthese vor dem
+  Laden). Der Android-CI-Build bleibt der Compile-Nachweis für den
+  NDK-Cross-Build und die Gradle-Verpackung.
+
 Piper-Sprachausgabe (Audit Change-Set 4, Befund 20) – 2026-12-28:
 
 - **Piper ist jetzt durchgehend verdrahtet:** Neuer

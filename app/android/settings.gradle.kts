@@ -26,3 +26,4 @@ plugins {
 include(":app")
 include(":native_llama")
 include(":native_whisper")
+include(":native_piper")

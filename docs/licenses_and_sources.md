@@ -14,6 +14,9 @@ dieser Datei ist eine Rechtsberatung.
 | llama.cpp (Pin `v1.2.0`, siehe `docs/flutter_native_ai.md`) | MIT | **Verifiziert** 2026-12-27: `LICENSE` des gepinnten Tags gelesen (ggml authors) |
 | whisper.cpp (Pin `v1.9.6`) | MIT | **Verifiziert** 2026-12-27: `LICENSE` des gepinnten Tags gelesen (ggml authors) |
 | Piper (TTS-Engine) | MIT (Projektangabe rhasspy/piper) | Zu prüfen: Piper ist derzeit **nicht** in die App eingebunden (TTS-Fallback ist OS-TTS/`flutter_tts`); erst bei Einbindung final prüfen |
+| piper1-gpl (TTS-Engine, Pin `v1.9.2`, seit Change-Set 4b in `:native_piper` eingebunden) | **GPL-3.0** (`COPYING` des gepinnten Tags gelesen 2026-12-28; das alte rhasspy/piper war MIT, piper1-gpl ist es nicht) | **Eingebunden — vor öffentlicher Verbreitung zu klären:** GPLv3-Copyleft erfasst die kombinierte Arbeit (`libliveflow_piper.so` und damit die verteilte App): Quelltext-Verfügbarkeit, Lizenztexte und GPLv3-Bedingungen für das Gesamtwerk sind Pflicht; Entscheidung + Umsetzung durch den Inhaber vor einem öffentlichen Release (keine Rechtsberatung) |
+| espeak-ng (Phonemisierung für Piper, Commit-Pin `212928b3…`, statisch in `:native_piper`; inkl. mitgenerierter `espeak-ng-data` als Modul-Assets) | **GPL-3.0** (`COPYING` des Pins gelesen 2026-12-28), Teile unter Apache-2.0 / BSD-2 / Unicode-Data-Lizenz (`COPYING.APACHE`, `COPYING.BSD2`, `COPYING.UCD` im selben Baum) | **Eingebunden — wie piper1-gpl:** GPLv3-Pflichten vor öffentlicher Verbreitung klären |
+| ONNX Runtime (Inferenz für Piper, Pin `1.22.0`, vorgefertigte Android-Bibliothek aus dem offiziellen Maven-AAR) | MIT (`LICENSE` des Release-Artefakts gelesen 2026-12-28) | **Verifiziert** 2026-12-28 |
 
 ## Modelle
 
@@ -56,3 +59,4 @@ dieser Datei ist eine Rechtsberatung.
 4. Koran-Textedition + Übersetzungen klären.
 5. Gemma Terms of Use gegen die tatsächliche Nutzung prüfen.
 6. Rezept-Attribution in der UI vollständig anzeigen.
+7. **GPLv3-Pflichten für piper1-gpl + espeak-ng erfüllen** (seit Change-Set 4b Teil des Builds): Lizenztexte beilegen, Quelltext der kombinierten Arbeit verfügbar machen, Lizenz des Gesamtwerks klären.

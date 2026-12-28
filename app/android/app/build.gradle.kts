@@ -93,6 +93,7 @@ android {
 dependencies {
     implementation(project(":native_llama"))
     implementation(project(":native_whisper"))
+    implementation(project(":native_piper"))
 }
 
 flutter {

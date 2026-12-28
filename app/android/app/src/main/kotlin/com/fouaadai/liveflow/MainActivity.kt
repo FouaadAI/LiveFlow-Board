@@ -214,6 +214,10 @@ class MainActivity : FlutterActivity() {
                         result.error("TTS_LOAD_FAILED", "voicePath is required", null)
                         return@setMethodCallHandler
                     }
+                    // The Piper engine needs its espeak-ng data as real
+                    // files; extract the bundled assets once and publish
+                    // the path via ESPEAK_DATA_PATH before loading.
+                    PiperData.ensureReady(applicationContext)
                     val error = NativeAi.loadTts(voicePath)
                     if (error == null) {
                         result.success(null)
