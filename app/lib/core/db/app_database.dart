@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 
 import '../settings/app_settings.dart';
@@ -12,7 +14,7 @@ class AppDatabase {
   final Database db;
   final String path;
 
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
 
   static Future<AppDatabase> open({
     required String path,
@@ -29,12 +31,15 @@ class AppDatabase {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: (db, version) async {
-          await _createV2Schema(db);
+          await _createV3Schema(db);
           await _seed(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
             await _migrateV1ToV2(db);
+          }
+          if (oldVersion < 3) {
+            await _migrateV2ToV3(db);
           }
         },
       ),
@@ -241,6 +246,209 @@ class AppDatabase {
   /// Migration 1 -> 2: add app-specific tables without touching user data.
   static Future<void> _migrateV1ToV2(DatabaseExecutor db) async {
     await _createV2AppTables(db);
+  }
+
+  /// Fresh-create path for schema v3: the complete v2 schema plus the v3
+  /// additions, so a fresh database and a migrated one are identical.
+  static Future<void> _createV3Schema(DatabaseExecutor db) async {
+    await _createV2Schema(db);
+    await _createV3Additions(db);
+  }
+
+  /// Schema v3 additions: the `kids_progress` and `scribe_pins` tables plus
+  /// all v3 indices. Every statement is IF NOT EXISTS, so this is safe to
+  /// run on both the fresh-create path and the v2 -> v3 migration.
+  static Future<void> _createV3Additions(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS kids_progress (
+        kid_profile_id INTEGER NOT NULL,
+        activity_type TEXT NOT NULL,
+        item_key TEXT NOT NULL,
+        stars INTEGER NOT NULL DEFAULT 0,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_practice_at TEXT,
+        PRIMARY KEY (kid_profile_id, activity_type, item_key)
+      )
+    ''');
+    // DDL mirrors `scribe_pins` in the Python reference
+    // (modules/live_scribe_board.py) verbatim, plus ONE app extension:
+    // `sort_order` (the Python board orders pins by `id` only; the app
+    // supports manual pin reordering, which needs a persisted order).
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS scribe_pins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        content TEXT NOT NULL,
+        sub_content TEXT,
+        text_dir TEXT NOT NULL DEFAULT 'ltr',
+        sub_text_dir TEXT,
+        kind TEXT NOT NULL DEFAULT 'text',
+        mode TEXT NOT NULL DEFAULT 'handwriting',
+        design TEXT NOT NULL DEFAULT 'quran_calligraphy',
+        source TEXT NOT NULL DEFAULT '',
+        display_dim INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await _createV3Indices(db);
+  }
+
+  static Future<void> _createV3Indices(DatabaseExecutor db) async {
+    // (target table, CREATE INDEX statement) pairs. An index is only
+    // created when its table exists: a v1-derived database (see
+    // createV1SchemaForTest) carries only a subset of the core tables,
+    // and CREATE INDEX on a missing table would abort the upgrade.
+    const indices = <(String, String)>[
+      (
+        'flashcards',
+        'CREATE INDEX IF NOT EXISTS idx_flashcards_deck_id '
+            'ON flashcards(deck_id)',
+      ),
+      (
+        'flashcards',
+        'CREATE INDEX IF NOT EXISTS idx_flashcards_next_review_at '
+            'ON flashcards(next_review_at)',
+      ),
+      (
+        'book_sentences',
+        'CREATE INDEX IF NOT EXISTS idx_book_sentences_book_chapter_sentence '
+            'ON book_sentences(book_id, chapter_index, sentence_index)',
+      ),
+      (
+        'health_logs',
+        'CREATE INDEX IF NOT EXISTS idx_health_logs_routine_id '
+            'ON health_logs(routine_id)',
+      ),
+      (
+        'health_logs',
+        'CREATE INDEX IF NOT EXISTS idx_health_logs_logged_at '
+            'ON health_logs(logged_at)',
+      ),
+      (
+        'diary_entries',
+        'CREATE INDEX IF NOT EXISTS idx_diary_entries_created_at '
+            'ON diary_entries(created_at DESC)',
+      ),
+      (
+        'reading_clips',
+        'CREATE INDEX IF NOT EXISTS idx_reading_clips_created_at '
+            'ON reading_clips(created_at DESC)',
+      ),
+      (
+        'scribe_pins',
+        'CREATE INDEX IF NOT EXISTS idx_scribe_pins_sort_order_id '
+            'ON scribe_pins(sort_order, id)',
+      ),
+    ];
+    for (final (table, sql) in indices) {
+      if (await _tableExists(db, table)) {
+        await db.execute(sql);
+      }
+    }
+  }
+
+  static Future<bool> _tableExists(DatabaseExecutor db, String table) async {
+    final rows = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      [table],
+    );
+    return rows.isNotEmpty;
+  }
+
+  /// Migration 2 -> 3: add the v3 tables and indices, then migrate the
+  /// kids-progress JSON document (KV key `kids_progress_v1`, see
+  /// core/services/kids_progress.dart) into the `kids_progress` table.
+  ///
+  /// sqflite runs onUpgrade inside a transaction, so a thrown error would
+  /// abort the whole open (rollback); the steps are ordered tables ->
+  /// indices -> data, and the JSON migration below never throws, so the
+  /// upgrade cannot be left half-applied beyond that guarantee.
+  /// All statements are idempotent: re-running this migration is a no-op.
+  static Future<void> _migrateV2ToV3(DatabaseExecutor db) async {
+    await _createV3Additions(db);
+    await _migrateKidsProgressJson(db);
+  }
+
+  /// Copies the `kids_progress_v1` JSON document from `update_state` into
+  /// the `kids_progress` table. JSON shape (see decodeKidsProgress):
+  /// a map of profile-id strings to maps of `activity|itemKey` strings to
+  /// entry objects with activity_type, item_key, stars, attempts and
+  /// last_practice_at fields.
+  ///
+  /// Lossless for well-formed documents: rows are written with
+  /// INSERT OR REPLACE keyed by the table's primary key, so re-running
+  /// the migration changes nothing. Non-numeric profile keys and
+  /// non-object entries are skipped defensively. A malformed/corrupt
+  /// document must NOT abort the upgrade: it is skipped and the rest of
+  /// the migration continues. The KV key is deliberately NOT deleted
+  /// afterwards (rollback safety — older builds still read it).
+  static Future<void> _migrateKidsProgressJson(DatabaseExecutor db) async {
+    // kidsProgressKvKey in core/services/kids_progress.dart.
+    const kvKey = 'kids_progress_v1';
+    final rows = await db.query(
+      'update_state',
+      where: 'key = ?',
+      whereArgs: [kvKey],
+      limit: 1,
+    );
+    if (rows.isEmpty) return;
+    final raw = rows.first['value'] as String?;
+    if (raw == null || raw.isEmpty) return;
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      // Corrupt JSON document: skip its migration, keep upgrading.
+      return;
+    }
+    if (decoded is! Map) return;
+    for (final profileEntry in decoded.entries) {
+      final profileId = int.tryParse(profileEntry.key.toString());
+      if (profileId == null) continue; // defensive: skip non-numeric ids
+      final entries = profileEntry.value;
+      if (entries is! Map) continue;
+      for (final item in entries.entries) {
+        final entry = item.value;
+        if (entry is! Map) continue;
+        var activityType = (entry['activity_type'] ?? '').toString();
+        var itemKey = (entry['item_key'] ?? '').toString();
+        if (activityType.isEmpty || itemKey.isEmpty) {
+          // Fall back to the "<activity>|<itemKey>" map key.
+          final parts = item.key.toString().split('|');
+          if (parts.length == 2) {
+            if (activityType.isEmpty) activityType = parts[0];
+            if (itemKey.isEmpty) itemKey = parts[1];
+          }
+        }
+        if (activityType.isEmpty || itemKey.isEmpty) continue;
+        final starsRaw = entry['stars'];
+        final attemptsRaw = entry['attempts'];
+        final lastPractice = entry['last_practice_at'];
+        await db.insert(
+          'kids_progress',
+          {
+            'kid_profile_id': profileId,
+            'activity_type': activityType,
+            'item_key': itemKey,
+            'stars': starsRaw is num
+                ? starsRaw.toInt()
+                : int.tryParse('${starsRaw ?? ''}') ?? 0,
+            'attempts': attemptsRaw is num
+                ? attemptsRaw.toInt()
+                : int.tryParse('${attemptsRaw ?? ''}') ?? 0,
+            'last_practice_at': lastPractice?.toString(),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    }
+  }
+
+  /// Test helper: creates the complete v2 schema (core + app tables,
+  /// WITHOUT the v3 tables/indices) so migration tests can build a
+  /// genuine v2 database file.
+  static Future<void> createV2SchemaForTest(DatabaseExecutor db) async {
+    await _createV2Schema(db);
   }
 
   /// Test helper: creates the v1 baseline schema (core tables only).

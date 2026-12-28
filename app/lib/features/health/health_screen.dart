@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/services/health_service.dart';
+import '../../core/services/senior_mode.dart';
 import '../common/widgets.dart';
 
 /// Default unit per check-in log type (Python log types). Water is tracked
@@ -28,12 +29,22 @@ class HealthScreen extends StatefulWidget {
 class _HealthScreenState extends State<HealthScreen> {
   final TextEditingController _valueController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
+  final TextEditingController _medNameController = TextEditingController();
   late HealthService _health;
+  SeniorModeService? _senior;
   List<HealthRoutine> _routines = const [];
   List<HealthLogEntry> _history = const [];
   WeeklySummary? _summary;
   String _checkInType = 'water';
   bool _loading = true;
+
+  // Senior mode (senior_mode.dart): medication plan + due confirm + drink.
+  List<SeniorMedication> _meds = const [];
+  MedDueNow? _due;
+  DrinkCheckResult? _drink;
+  int _medHour = 8;
+  bool _tapCooldown = false;
+  String? _announcedDueToken;
 
   @override
   void initState() {
@@ -45,6 +56,7 @@ class _HealthScreenState extends State<HealthScreen> {
   void dispose() {
     _valueController.dispose();
     _noteController.dispose();
+    _medNameController.dispose();
     super.dispose();
   }
 
@@ -55,13 +67,99 @@ class _HealthScreenState extends State<HealthScreen> {
     final routines = await _health.routines(lang: lang);
     final history = await _health.logs(sinceDays: 7);
     final summary = await _health.weeklySummary();
+
+    // Senior mode service: KV-persisted med plan via update_state; every
+    // confirmation also lands in health_logs as log_type 'medication'
+    // (direct insert — 'medication' is not in HealthService.logTypes,
+    // which mirrors the Python LOG_TYPES, and health_logs has no CHECK
+    // constraint on log_type).
+    final senior = _senior ??= SeniorModeService(
+      read: services.db.getUpdateState,
+      write: services.db.setUpdateState,
+      healthLog: ({required logType, note}) async {
+        await services.db.db.insert('health_logs', {
+          'log_type': logType,
+          'note': note,
+          'logged_at': HealthService.utcNowIso(),
+        });
+      },
+    );
+    await senior.load();
+    final now = DateTime.now();
+    final today = SeniorModeService.dayKey(now);
+    final due = senior.medDueNow(nowHour: now.hour, today: today);
+    final drink = senior.drinkCheck(
+      SeniorModeService.minutesSinceLastDrink(
+        [
+          for (final entry in history)
+            if (entry.logType == 'water') DateTime.tryParse(entry.loggedAt),
+        ].whereType<DateTime>(),
+        now,
+      ),
+    );
     if (!mounted) return;
     setState(() {
       _routines = routines;
       _history = history;
       _summary = summary;
+      _meds = senior.medications;
+      _due = due;
+      _drink = drink;
       _loading = false;
     });
+    // Announce a newly due med once (Python med_due_now announces via
+    // voice): '<name> time. ' + the localised senior.med_confirm phrase.
+    if (due != null && _announcedDueToken != due.confirmToken) {
+      _announcedDueToken = due.confirmToken;
+      try {
+        await services.tts.speak(
+          due.spokenText(context.tr('senior.med_confirm')),
+          lang: lang,
+        );
+      } catch (_) {
+        // TTS is best-effort; the due card stays visible regardless.
+      }
+    }
+  }
+
+  Future<void> _addMedication() async {
+    final senior = _senior;
+    if (senior == null) return;
+    try {
+      await senior.addMedication(_medNameController.text, _medHour);
+    } on ArgumentError {
+      if (mounted) showAppSnack(context, context.tr('senior.med_invalid'));
+      return;
+    }
+    _medNameController.clear();
+    if (!mounted) return;
+    showAppSnack(context, context.tr('senior.med_added'));
+    await _load();
+  }
+
+  /// The large confirm button is routed through the CalmTouchDebouncer:
+  /// a second tap inside the 1.2 s window (tremor / double-tap) is
+  /// ignored and only shows the subtle "please wait" hint.
+  Future<void> _confirmDue() async {
+    final senior = _senior;
+    final due = _due;
+    if (senior == null || due == null) return;
+    final tap = senior.debouncer.tap(due.confirmToken);
+    if (!tap.accepted) {
+      setState(() => _tapCooldown = true);
+      return;
+    }
+    setState(() => _tapCooldown = false);
+    await senior.confirmMed(
+      due.name,
+      today: SeniorModeService.dayKey(DateTime.now()),
+    );
+    if (mounted) await _load();
+  }
+
+  Future<void> _logDrink() async {
+    await _health.log(logType: 'water');
+    if (mounted) await _load();
   }
 
   Future<void> _saveCheckIn() async {
@@ -157,6 +255,155 @@ class _HealthScreenState extends State<HealthScreen> {
                                 child: Text(t('health.start')),
                               ),
                             ),
+                      ],
+                    ),
+                  ),
+                  SectionCard(
+                    title: t('senior.title'),
+                    icon: Icons.elderly_outlined,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          t('senior.medications'),
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        if (_meds.isEmpty)
+                          Text(t('senior.no_meds'),
+                              style: theme.textTheme.bodyMedium)
+                        else
+                          for (final med in _meds)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.medication_outlined),
+                              title: Text(
+                                med.name,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              subtitle: Text(
+                                '${med.atHour.toString().padLeft(2, '0')}:00',
+                              ),
+                              trailing: med.lastConfirmedDay ==
+                                      SeniorModeService.dayKey(DateTime.now())
+                                  ? StatusPill(
+                                      label: t('senior.med_confirmed_today'),
+                                      color: Colors.green,
+                                      icon: Icons.check_circle,
+                                    )
+                                  : null,
+                            ),
+                        if (_due != null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  '${t('senior.med_due')} ${_due!.name}',
+                                  style: theme.textTheme.headlineSmall?.copyWith(
+                                    color: theme.colorScheme.onPrimaryContainer,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  height: 72,
+                                  child: FilledButton(
+                                    onPressed: _confirmDue,
+                                    child: Text(
+                                      t('senior.med_confirm'),
+                                      style: theme.textTheme.titleLarge,
+                                    ),
+                                  ),
+                                ),
+                                if (_tapCooldown) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    t('senior.tap_wait'),
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color:
+                                          theme.colorScheme.onPrimaryContainer,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: TextField(
+                                controller: _medNameController,
+                                decoration: InputDecoration(
+                                  hintText: t('senior.med_name_hint'),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 2,
+                              child: DropdownButtonFormField<int>(
+                                initialValue: _medHour,
+                                decoration: InputDecoration(
+                                  labelText: t('senior.med_hour'),
+                                ),
+                                items: [
+                                  for (var hour = 0; hour < 24; hour++)
+                                    DropdownMenuItem(
+                                      value: hour,
+                                      child: Text(
+                                          '${hour.toString().padLeft(2, '0')}:00'),
+                                    ),
+                                ],
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    setState(() => _medHour = value);
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        FilledButton.tonal(
+                          onPressed: _addMedication,
+                          child: Text(t('senior.add_medication')),
+                        ),
+                        const Divider(height: 28),
+                        Text(
+                          t('senior.drink_title'),
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        if (_drink != null)
+                          Text(
+                            _drink!.reminder
+                                ? t('senior.drink_reminder')
+                                : t('senior.drink_next', args: {
+                                    'min': '${_drink!.nextInMin ?? 0}',
+                                  }),
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 64,
+                          child: OutlinedButton.icon(
+                            onPressed: _logDrink,
+                            icon: const Icon(Icons.local_drink_outlined),
+                            label: Text(
+                              t('senior.drink_done'),
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),

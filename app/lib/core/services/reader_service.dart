@@ -204,6 +204,31 @@ class ClipSentence {
   final String text;
 }
 
+/// Result of a read-aloud lookup: the exact text the UI layer hands to
+/// the TTS backend, plus where it came from.
+class ReadAloudResult {
+  const ReadAloudResult({
+    required this.text,
+    this.sentenceId,
+    this.bookId,
+    this.clipId,
+    this.position,
+    this.langCode,
+  });
+
+  /// The sentence text to speak (Python `spoken_summary` of `read_aloud`).
+  final String text;
+  final int? sentenceId;
+  final int? bookId;
+  final int? clipId;
+
+  /// 0-based sentence position inside the clip (clips only).
+  final int? position;
+
+  /// Language of the book/clip the sentence belongs to, for TTS.
+  final String? langCode;
+}
+
 class AdvanceClipResult {
   const AdvanceClipResult({
     required this.clipId,
@@ -662,6 +687,62 @@ class ReaderService {
     );
   }
 
+  // ---------------------------------------------------------------------
+  // Read aloud
+  // ---------------------------------------------------------------------
+
+  /// Port of Python `read_aloud(sentence_id)`: looks the sentence up by
+  /// its row id and returns its text as the text to speak.
+  ///
+  /// Semantics mapping (Python -> Dart): Python injects a `voice` object
+  /// (announces the text) and a `player` object (`play(text)`) into the
+  /// service and reports `spoken`/`played` flags. This app injects TTS at
+  /// the UI layer instead (`AppScope`'s `TtsBackend`), so the service
+  /// only performs the lookup and returns the text in [ReadAloudResult];
+  /// the screen stops any current speech and calls `tts.speak(text)`.
+  /// Like Python, this performs NO position/state side effects: the
+  /// book's persisted reading position is not moved.
+  Future<ReadAloudResult> readAloud(int sentenceId) async {
+    if (sentenceId < 1) throw ArgumentError('sentence_id must be int >= 1');
+    final rows = await _conn.query(
+      'book_sentences',
+      where: 'id = ?',
+      whereArgs: [sentenceId],
+      limit: 1,
+    );
+    if (rows.isEmpty) throw ArgumentError('unknown sentence id $sentenceId');
+    final sentence = ReaderSentence.fromRow(rows.first);
+    final book = await getBook(sentence.bookId);
+    return ReadAloudResult(
+      text: sentence.text,
+      sentenceId: sentence.id,
+      bookId: sentence.bookId,
+      langCode: book?.langCode,
+    );
+  }
+
+  /// Clip analogue of [readAloud]: returns the text of the clip sentence
+  /// at [position] (default: the clip's persisted current position).
+  /// Like the Python book version it has no side effects — in particular
+  /// it does NOT persist a new position; use [jumpToClipSentence] or
+  /// [advanceClip]/[retreatClip] to move.
+  Future<ReadAloudResult> readAloudClip(int clipId, {int? position}) async {
+    if (clipId < 1) throw ArgumentError('clip_id must be int >= 1');
+    final clip = await getClip(clipId);
+    if (clip == null) throw ArgumentError('unknown clip id $clipId');
+    final sentences = splitSentences(clip.fullText);
+    final pos = position ?? clip.currentSentence;
+    if (pos < 0 || pos >= sentences.length) {
+      throw ArgumentError('clip sentence position $pos out of range');
+    }
+    return ReadAloudResult(
+      text: sentences[pos],
+      clipId: clip.id,
+      position: pos,
+      langCode: clip.langCode,
+    );
+  }
+
   Future<NavigationResult> nextSentence(int bookId) =>
       _navigate(bookId, forward: true);
 
@@ -777,6 +858,76 @@ class ReaderService {
       );
     }
     final pos = current >= 0 ? math.min(current + 1, sentences.length - 1) : 0;
+    await _conn.update(
+      'reading_clips',
+      {'current_sentence': pos},
+      where: 'id = ?',
+      whereArgs: [clipId],
+    );
+    return AdvanceClipResult(
+      clipId: clipId,
+      atBoundary: false,
+      position: pos,
+      total: sentences.length,
+      text: sentences[pos],
+    );
+  }
+
+  /// Deletes the `reading_clips` row for [clipId]. Returns true when a
+  /// row was actually deleted (rowcount > 0), false for an unknown id.
+  Future<bool> deleteClip(int clipId) async {
+    if (clipId < 1) throw ArgumentError('clip_id must be int >= 1');
+    final deleted = await _conn.delete(
+      'reading_clips',
+      where: 'id = ?',
+      whereArgs: [clipId],
+    );
+    return deleted > 0;
+  }
+
+  /// Jumps the clip's persisted position to [position] (0-based) and
+  /// returns the sentence there. This is the persistence counterpart of
+  /// tapping a sentence in the clip's sentence list.
+  Future<ClipSentence> jumpToClipSentence(int clipId, int position) async {
+    if (clipId < 1) throw ArgumentError('clip_id must be int >= 1');
+    final clip = await getClip(clipId);
+    if (clip == null) throw ArgumentError('unknown clip id $clipId');
+    final sentences = splitSentences(clip.fullText);
+    if (position < 0 || position >= sentences.length) {
+      throw ArgumentError('clip sentence position $position out of range');
+    }
+    await _conn.update(
+      'reading_clips',
+      {'current_sentence': position},
+      where: 'id = ?',
+      whereArgs: [clipId],
+    );
+    return ClipSentence(
+      clipId: clip.id,
+      title: clip.title,
+      position: position,
+      total: sentences.length,
+      text: sentences[position],
+    );
+  }
+
+  /// Moves the clip's persisted position one sentence back (clamped at
+  /// the first sentence, mirroring [advanceClip]'s end clamp) and returns
+  /// the sentence there.
+  Future<AdvanceClipResult> retreatClip(int clipId) async {
+    final clip = await getClip(clipId);
+    if (clip == null) throw ArgumentError('unknown clip id $clipId');
+    final sentences = splitSentences(clip.fullText);
+    if (sentences.isEmpty || clip.currentSentence < 0) {
+      return AdvanceClipResult(
+        clipId: clipId,
+        atBoundary: true,
+        position: null,
+        total: null,
+        text: null,
+      );
+    }
+    final pos = math.max(clip.currentSentence - 1, 0);
     await _conn.update(
       'reading_clips',
       {'current_sentence': pos},

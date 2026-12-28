@@ -215,6 +215,54 @@ class AudioSegment {
       );
 }
 
+/// Snapshot of the single-row `prayer_settings` table (row `id = 1`) in
+/// `sacred_islam.db`, mirroring the Python `prayer_settings` columns.
+///
+/// Only [latitude], [longitude] and [cityName] are nullable, matching the
+/// table DDL; the remaining columns are `NOT NULL` with defaults.
+class PrayerSettingsSnapshot {
+  const PrayerSettingsSnapshot({
+    this.latitude,
+    this.longitude,
+    this.cityName,
+    required this.method,
+    required this.asrJuristic,
+    required this.fajrAlert,
+    required this.dhuhrAlert,
+    required this.asrAlert,
+    required this.maghribAlert,
+    required this.ishaAlert,
+    required this.selectedAdhan,
+  });
+
+  final double? latitude;
+  final double? longitude;
+  final String? cityName;
+  final String method;
+  final String asrJuristic;
+  final String fajrAlert;
+  final String dhuhrAlert;
+  final String asrAlert;
+  final String maghribAlert;
+  final String ishaAlert;
+  final String selectedAdhan;
+
+  factory PrayerSettingsSnapshot.fromRow(Map<String, Object?> row) =>
+      PrayerSettingsSnapshot(
+        latitude: (row['latitude'] as num?)?.toDouble(),
+        longitude: (row['longitude'] as num?)?.toDouble(),
+        cityName: row['city_name'] as String?,
+        method: (row['method'] as String?) ?? 'MWL',
+        asrJuristic: (row['asr_juristic'] as String?) ?? 'Standard',
+        fajrAlert: (row['fajr_alert'] as String?) ?? 'adhan',
+        dhuhrAlert: (row['dhuhr_alert'] as String?) ?? 'adhan',
+        asrAlert: (row['asr_alert'] as String?) ?? 'adhan',
+        maghribAlert: (row['maghrib_alert'] as String?) ?? 'adhan',
+        ishaAlert: (row['isha_alert'] as String?) ?? 'adhan',
+        selectedAdhan: (row['selected_adhan'] as String?) ?? 'adhan_makkah',
+      );
+}
+
 class KidsWord {
   const KidsWord({
     required this.id,
@@ -549,6 +597,27 @@ class ContentRepository {
       return rows.map(Reciter.fromRow).toList();
     } catch (_) {
       return const [];
+    }
+  }
+
+  /// Reads the `prayer_settings` row (`id = 1`) from the sacred content DB.
+  ///
+  /// Returns `null` - never throws - when the sacred DB is not open, the
+  /// table is missing (older content packs), or no settings row exists.
+  Future<PrayerSettingsSnapshot?> getPrayerSettings() async {
+    final db = _sacred;
+    if (db == null) return null;
+    try {
+      final rows = await db.query(
+        'prayer_settings',
+        where: 'id = ?',
+        whereArgs: [1],
+        limit: 1,
+      );
+      if (rows.isEmpty) return null;
+      return PrayerSettingsSnapshot.fromRow(rows.first);
+    } catch (_) {
+      return null;
     }
   }
 

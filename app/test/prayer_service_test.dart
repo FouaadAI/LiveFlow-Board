@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liveflow/core/db/content_repository.dart';
 import 'package:liveflow/core/services/prayer_service.dart';
 
 /// Golden tests for the Dart port of the Python prayer-time calculation.
@@ -255,6 +258,209 @@ void main() {
       ),
       throwsStateError,
     );
+  });
+
+  group('EffectivePrayerSettings.resolve (user > content > defaults)', () {
+    const content = PrayerSettingsSnapshot(
+      latitude: 30.0444,
+      longitude: 31.2357,
+      cityName: 'Cairo',
+      method: 'Egypt',
+      asrJuristic: 'Hanafi',
+      fajrAlert: 'silent',
+      dhuhrAlert: 'beep',
+      asrAlert: 'silent',
+      maghribAlert: 'beep',
+      ishaAlert: 'silent',
+      selectedAdhan: 'adhan_madinah',
+    );
+
+    test('defaults only', () {
+      final effective = EffectivePrayerSettings.resolve();
+      expect(effective.latitude, 52.52);
+      expect(effective.longitude, 13.405);
+      expect(effective.cityName, 'Berlin');
+      expect(effective.method, PrayerMethod.mwl);
+      expect(effective.asrJuristic, AsrJuristic.standard);
+      expect(effective.fajrAlert, 'adhan');
+      expect(effective.dhuhrAlert, 'adhan');
+      expect(effective.asrAlert, 'adhan');
+      expect(effective.maghribAlert, 'adhan');
+      expect(effective.ishaAlert, 'adhan');
+      expect(effective.selectedAdhan, 'adhan_makkah');
+    });
+
+    test('content only: coords/method/asr/alerts come from the content DB', () {
+      final effective = EffectivePrayerSettings.resolve(content: content);
+      expect(effective.latitude, 30.0444);
+      expect(effective.longitude, 31.2357);
+      expect(effective.cityName, 'Cairo');
+      expect(effective.method, PrayerMethod.egypt);
+      expect(effective.asrJuristic, AsrJuristic.hanafi);
+      expect(effective.fajrAlert, 'silent');
+      expect(effective.dhuhrAlert, 'beep');
+      expect(effective.asrAlert, 'silent');
+      expect(effective.maghribAlert, 'beep');
+      expect(effective.ishaAlert, 'silent');
+      expect(effective.selectedAdhan, 'adhan_madinah');
+    });
+
+    test('content with null coords keeps the default coords only', () {
+      const sparse = PrayerSettingsSnapshot(
+        method: 'ISNA',
+        asrJuristic: 'Standard',
+        fajrAlert: 'adhan',
+        dhuhrAlert: 'adhan',
+        asrAlert: 'adhan',
+        maghribAlert: 'adhan',
+        ishaAlert: 'adhan',
+        selectedAdhan: 'adhan_makkah',
+      );
+      final effective = EffectivePrayerSettings.resolve(content: sparse);
+      expect(effective.latitude, 52.52);
+      expect(effective.longitude, 13.405);
+      expect(effective.cityName, 'Berlin');
+      expect(effective.method, PrayerMethod.isna);
+    });
+
+    test('user only', () {
+      const user = UserPrayerSettings(
+        latitude: 40.7128,
+        longitude: -74.006,
+        cityName: 'New York',
+        method: 'ISNA',
+        asrJuristic: 'Hanafi',
+        fajrAlert: 'beep',
+        selectedAdhan: 'adhan_custom',
+      );
+      final effective = EffectivePrayerSettings.resolve(user: user);
+      expect(effective.latitude, 40.7128);
+      expect(effective.longitude, -74.006);
+      expect(effective.cityName, 'New York');
+      expect(effective.method, PrayerMethod.isna);
+      expect(effective.asrJuristic, AsrJuristic.hanafi);
+      expect(effective.fajrAlert, 'beep');
+      expect(effective.dhuhrAlert, 'adhan', reason: 'unset user field -> default');
+      expect(effective.selectedAdhan, 'adhan_custom');
+    });
+
+    test('user + content: user wins shared fields, content fills the rest', () {
+      const user = UserPrayerSettings(
+        latitude: 41.0,
+        method: 'Karachi',
+        fajrAlert: 'adhan',
+      );
+      final effective = EffectivePrayerSettings.resolve(
+        content: content,
+        user: user,
+      );
+      expect(effective.latitude, 41.0, reason: 'user wins');
+      expect(effective.method, PrayerMethod.karachi, reason: 'user wins');
+      expect(effective.fajrAlert, 'adhan', reason: 'user wins over content silent');
+      expect(effective.longitude, 31.2357, reason: 'content fills');
+      expect(effective.cityName, 'Cairo', reason: 'content fills');
+      expect(effective.asrJuristic, AsrJuristic.hanafi, reason: 'content fills');
+      expect(effective.dhuhrAlert, 'beep', reason: 'content fills alert the user did not set');
+      expect(effective.ishaAlert, 'silent', reason: 'content fills');
+      expect(effective.selectedAdhan, 'adhan_madinah', reason: 'content fills');
+    });
+
+    test('old-format user JSON (no alert keys) parses and resolves', () {
+      final user = UserPrayerSettings.tryParse(
+        '{"latitude": 35.0, "longitude": 33.5, "method": "ISNA", "asr": "Hanafi"}',
+      );
+      expect(user, isNotNull);
+      expect(user!.latitude, 35.0);
+      expect(user.method, 'ISNA');
+      expect(user.asrJuristic, 'Hanafi');
+      expect(user.fajrAlert, isNull);
+      expect(user.selectedAdhan, isNull);
+      expect(user.cityName, isNull);
+      final effective = EffectivePrayerSettings.resolve(user: user);
+      expect(effective.method, PrayerMethod.isna);
+      expect(effective.fajrAlert, 'adhan');
+      expect(effective.selectedAdhan, 'adhan_makkah');
+    });
+
+    test('new user JSON round-trips alert types, selected adhan and city', () {
+      const user = UserPrayerSettings(
+        latitude: 52.52,
+        longitude: 13.405,
+        cityName: 'Berlin',
+        method: 'MWL',
+        asrJuristic: 'Standard',
+        fajrAlert: 'silent',
+        dhuhrAlert: 'adhan',
+        asrAlert: 'beep',
+        maghribAlert: 'adhan',
+        ishaAlert: 'silent',
+        selectedAdhan: 'adhan_madinah',
+      );
+      final parsed = UserPrayerSettings.tryParse(jsonEncode(user.toJson()));
+      expect(parsed, isNotNull);
+      expect(parsed!.cityName, 'Berlin');
+      expect(parsed.fajrAlert, 'silent');
+      expect(parsed.asrAlert, 'beep');
+      expect(parsed.ishaAlert, 'silent');
+      expect(parsed.selectedAdhan, 'adhan_madinah');
+      // Partial settings stay partial in JSON.
+      const partial = UserPrayerSettings(latitude: 1.0);
+      expect(partial.toJson(), {'latitude': 1.0});
+    });
+
+    test('invalid user JSON and unknown method ids are ignored', () {
+      expect(UserPrayerSettings.tryParse('not json'), isNull);
+      expect(UserPrayerSettings.tryParse(''), isNull);
+      expect(UserPrayerSettings.tryParse(null), isNull);
+      final effective = EffectivePrayerSettings.resolve(
+        user: const UserPrayerSettings(method: 'Diyanet', asrJuristic: 'X'),
+      );
+      expect(effective.method, PrayerMethod.mwl);
+      expect(effective.asrJuristic, AsrJuristic.standard);
+    });
+  });
+
+  group('adhanSchedule', () {
+    test('alert types propagate per prayer and times match prayerTimes', () {
+      const settings = EffectivePrayerSettings(
+        latitude: 52.52,
+        longitude: 13.405,
+        cityName: 'Berlin',
+        method: PrayerMethod.mwl,
+        asrJuristic: AsrJuristic.standard,
+        fajrAlert: 'silent',
+        dhuhrAlert: 'adhan',
+        asrAlert: 'beep',
+        maghribAlert: 'adhan',
+        ishaAlert: 'silent',
+        selectedAdhan: 'adhan_makkah',
+      );
+      final date = DateTime(2026, 6, 21);
+      final schedule = service.adhanSchedule(
+        date: date,
+        settings: settings,
+        tzOffsetHours: 2.0,
+      );
+      expect(
+        schedule.map((e) => e.name),
+        ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'],
+        reason: 'Python adhan_schedule excludes sunrise',
+      );
+      expect(
+        schedule.map((e) => e.alertType),
+        ['silent', 'adhan', 'beep', 'adhan', 'silent'],
+      );
+      final times = service.prayerTimes(
+        date: date,
+        latitude: 52.52,
+        longitude: 13.405,
+        tzOffsetHours: 2.0,
+      );
+      for (final entry in schedule) {
+        expect(entry.timeIso, times.iso(entry.name));
+      }
+      expect(schedule.first.timeIso, '2026-06-21T02:35:00+02:00');
+    });
   });
 
   test('fixAngle and fixHour wrap like the Python helpers', () {

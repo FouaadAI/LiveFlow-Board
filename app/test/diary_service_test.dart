@@ -454,6 +454,33 @@ void main() {
       expect(hits.first.id, entry.id);
     });
 
+    test('updateEntry regenerates the embedding when its row is missing',
+        () async {
+      final entry = await diary.addEntry(
+        langCode: 'de',
+        textDir: 'ltr',
+        content: cookingText,
+        sourceType: 'keyboard',
+      );
+      // Simulate a lost/legacy state: the entry exists, its vector not.
+      await db.db.delete('diary_embeddings');
+      expect(await db.db.query('diary_embeddings'), isEmpty);
+
+      await diary.updateEntry(id: entry.id, content: doctorText);
+
+      final rows = await db.db.query('diary_embeddings');
+      expect(rows, hasLength(1));
+      expect(rows.single['entry_id'], entry.id);
+      final blob = rows.single['vector_blob'] as List<int>;
+      final storedVec = DiaryService.unpackVector(
+        blob is Uint8List ? blob : Uint8List.fromList(blob),
+      );
+      final expected = DiaryService.embedLocal(doctorText);
+      for (var i = 0; i < expected.length; i++) {
+        expect(storedVec[i], closeTo(expected[i], 1e-6));
+      }
+    });
+
     test('updateEntry validates like addEntry', () async {
       final entry = await diary.addEntry(
         langCode: 'de',

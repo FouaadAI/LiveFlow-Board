@@ -5,6 +5,7 @@ import '../../core/i18n/i18n.dart';
 import '../../core/services/emergency_info.dart';
 import '../../core/services/panic_stop.dart';
 import '../common/widgets.dart';
+import '../shell/app_shell.dart' show showGuestExitDialog, showGuestSetPinDialog;
 
 class EmergencyScreen extends StatefulWidget {
   const EmergencyScreen({super.key});
@@ -101,6 +102,31 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
           ? t('emergency.panic_stopped')
           : '${t('emergency.panic_partial')}: ${report.failed.join(', ')}',
     );
+  }
+
+  /// Start guest mode (app-shell session lock): when no exit PIN exists
+  /// yet, the PIN-set dialog runs first; entering without a PIN is
+  /// impossible (GuestSessionController.enter throws StateError).
+  Future<void> _startGuest() async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    final guest = services.guestSession;
+    if (!await guest.hasExitPin()) {
+      if (!mounted) return;
+      final pinSet = await showGuestSetPinDialog(context, guest);
+      if (!pinSet || !mounted) return;
+    }
+    await guest.enter();
+    if (!mounted) return;
+    showAppSnack(context, t('guest.started'));
+  }
+
+  /// Exit guest mode via the PIN dialog. Independent of the panic state:
+  /// the guest lock can always be released with the exit PIN.
+  Future<void> _exitGuest() async {
+    final services = AppScope.of(context);
+    await showGuestExitDialog(context, services.guestSession);
+    if (mounted) setState(() {});
   }
 
   /// Speaks one of the short emergency info lines (offline, TTS only).
@@ -312,6 +338,39 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    // Guest mode (app-shell session lock, PIN-gated
+                    // exit): start flow + exit as an alternative to the
+                    // shell banner.
+                    AnimatedBuilder(
+                      animation: services.guestSession,
+                      builder: (context, _) {
+                        final guestActive = services.guestSession.isActive;
+                        return SectionCard(
+                          title: t('guest.title'),
+                          icon: Icons.person_outline,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(t('guest.description')),
+                              const SizedBox(height: 12),
+                              if (guestActive)
+                                FilledButton.icon(
+                                  onPressed: _exitGuest,
+                                  icon: const Icon(Icons.lock_open_outlined),
+                                  label: Text(t('guest.exit')),
+                                )
+                              else
+                                FilledButton.tonalIcon(
+                                  onPressed: _startGuest,
+                                  icon: const Icon(Icons.lock_outline),
+                                  label: Text(t('guest.start')),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 12),
                     Text(

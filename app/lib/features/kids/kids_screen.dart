@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 
 import '../../app.dart';
 import '../../core/db/content_repository.dart';
@@ -6,21 +9,7 @@ import '../../core/i18n/i18n.dart';
 import '../../core/services/app_services.dart';
 import '../../core/services/kids_progress.dart';
 import '../common/widgets.dart';
-
-/// Adapter: kids progress lives in the app DB's `update_state` KV store
-/// (see kids_progress.dart for why there is no kids_progress table).
-class _DbKidsProgressKv implements KidsProgressKv {
-  _DbKidsProgressKv(this._read, this._write);
-
-  final Future<String?> Function(String key) _read;
-  final Future<void> Function(String key, String value) _write;
-
-  @override
-  Future<String?> read(String key) => _read(key);
-
-  @override
-  Future<void> write(String key, String value) => _write(key, value);
-}
+import 'kids_canvas_screen.dart';
 
 class KidsScreen extends StatefulWidget {
   const KidsScreen({super.key});
@@ -45,30 +34,49 @@ class _KidsScreenState extends State<KidsScreen> {
   /// multi-profile concept yet, so progress is stored under profile 1.
   static const int _kidProfileId = 1;
 
-  KidsProgressDocument _progress = {};
+  List<KidsProgressEntry> _progress = const [];
+  int _totalStarsValue = 0;
   KidsProgressService? _progressService;
 
+  /// Table-backed progress service over the app DB's `kids_progress`
+  /// table (schema v3; see kids_progress.dart).
   KidsProgressService _progressSvc(AppServices services) {
-    return _progressService ??= KidsProgressService(
-      _DbKidsProgressKv(services.db.getUpdateState, services.db.setUpdateState),
-    );
+    return _progressService ??= KidsProgressService(services.db.db);
   }
 
   int _starsFor(String activityType, String itemKey) {
-    final entry =
-        _progress['$_kidProfileId']?[kidsProgressItemId(activityType, itemKey)];
-    return entry?.stars ?? 0;
+    for (final entry in _progress) {
+      if (entry.activityType == activityType && entry.itemKey == itemKey) {
+        return entry.stars;
+      }
+    }
+    return 0;
   }
 
-  int get _totalStars => kidsTotalStars(_progress, _kidProfileId);
+  int get _totalStars => _totalStarsValue;
 
   Future<void> _loadProgress(AppServices services) async {
-    _progress = await _progressSvc(services).load();
+    final service = _progressSvc(services);
+    _progress = await service.getProgress(_kidProfileId);
+    _totalStarsValue = await service.totalStars(_kidProfileId);
     if (mounted) setState(() {});
   }
 
+  /// Opens the drawing studio; its files live in `<dataRoot>/kids_canvas`.
+  Future<void> _openCanvas() async {
+    final services = AppScope.of(context);
+    final dir = Directory(p.join(services.dataRoot, 'kids_canvas'));
+    await dir.create(recursive: true);
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => KidsCanvasScreen(canvasDir: dir),
+      ),
+    );
+  }
+
   /// Records a practice result (stars = MAX, attempts + 1 — see
-  /// kids_progress.dart) and reloads the in-memory document.
+  /// kids_progress.dart) and reloads the progress rows.
   Future<KidsProgressResult> _record(
     AppServices services, {
     required String activityType,
@@ -322,6 +330,18 @@ class _KidsScreenState extends State<KidsScreen> {
                         child: Text(
                           '${t('kids.practice_total')}: $_totalStars ★',
                           style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      SectionCard(
+                        title: t('kids.canvas'),
+                        icon: Icons.brush,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.tonalIcon(
+                            onPressed: _openCanvas,
+                            icon: const Icon(Icons.draw_outlined),
+                            label: Text(t('kids.canvas')),
+                          ),
                         ),
                       ),
                       SectionCard(

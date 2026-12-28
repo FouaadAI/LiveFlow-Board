@@ -156,6 +156,58 @@ Future<void> _createContentDatabases(String dir, DatabaseFactory factory) async 
   await kids.close();
 }
 
+Future<void> _createSacredOnly(
+  String dir,
+  DatabaseFactory factory, {
+  required bool withPrayerSettingsTable,
+  bool withPrayerSettingsRow = false,
+}) async {
+  Directory(dir).createSync(recursive: true);
+  final sacred = await factory.openDatabase(
+    p.join(dir, 'sacred_islam.db'),
+    options: OpenDatabaseOptions(singleInstance: false),
+  );
+  await sacred.execute('''
+    CREATE TABLE surahs (
+      surah_number INTEGER PRIMARY KEY, name_ar TEXT, name_simple TEXT,
+      revelation_place TEXT, ayah_count INTEGER, start_page INTEGER
+    )
+  ''');
+  if (withPrayerSettingsTable) {
+    await sacred.execute('''
+      CREATE TABLE prayer_settings (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        latitude REAL, longitude REAL, city_name TEXT,
+        method TEXT NOT NULL DEFAULT 'MWL',
+        asr_juristic TEXT NOT NULL DEFAULT 'Standard',
+        fajr_alert TEXT NOT NULL DEFAULT 'adhan',
+        dhuhr_alert TEXT NOT NULL DEFAULT 'adhan',
+        asr_alert TEXT NOT NULL DEFAULT 'adhan',
+        maghrib_alert TEXT NOT NULL DEFAULT 'adhan',
+        isha_alert TEXT NOT NULL DEFAULT 'adhan',
+        selected_adhan TEXT NOT NULL DEFAULT 'adhan_makkah'
+      )
+    ''');
+    if (withPrayerSettingsRow) {
+      await sacred.insert('prayer_settings', {
+        'id': 1,
+        'latitude': 30.0444,
+        'longitude': 31.2357,
+        'city_name': 'Cairo',
+        'method': 'Egypt',
+        'asr_juristic': 'Hanafi',
+        'fajr_alert': 'silent',
+        'dhuhr_alert': 'adhan',
+        'asr_alert': 'beep',
+        'maghrib_alert': 'adhan',
+        'isha_alert': 'silent',
+        'selected_adhan': 'adhan_madinah',
+      });
+    }
+  }
+  await sacred.close();
+}
+
 void main() {
   sqfliteFfiInit();
   final factory = databaseFactoryFfi;
@@ -190,6 +242,46 @@ void main() {
     expect(await repo.searchKidsWords('en'), isEmpty);
     expect(await repo.listAlphabet('de'), isEmpty);
     expect(await repo.kidsCategories('en'), isEmpty);
+    expect(await repo.getPrayerSettings(), isNull);
+    await repo.close();
+  });
+
+  test('getPrayerSettings returns all fields of the prayer_settings row', () async {
+    await _createSacredOnly(
+      contentDir,
+      factory,
+      withPrayerSettingsTable: true,
+      withPrayerSettingsRow: true,
+    );
+    final repo = await ContentRepository.open(contentDir: contentDir, factory: factory);
+    final settings = await repo.getPrayerSettings();
+    expect(settings, isNotNull);
+    expect(settings!.latitude, 30.0444);
+    expect(settings.longitude, 31.2357);
+    expect(settings.cityName, 'Cairo');
+    expect(settings.method, 'Egypt');
+    expect(settings.asrJuristic, 'Hanafi');
+    expect(settings.fajrAlert, 'silent');
+    expect(settings.dhuhrAlert, 'adhan');
+    expect(settings.asrAlert, 'beep');
+    expect(settings.maghribAlert, 'adhan');
+    expect(settings.ishaAlert, 'silent');
+    expect(settings.selectedAdhan, 'adhan_madinah');
+    await repo.close();
+  });
+
+  test('getPrayerSettings returns null when the table is missing', () async {
+    await _createSacredOnly(contentDir, factory, withPrayerSettingsTable: false);
+    final repo = await ContentRepository.open(contentDir: contentDir, factory: factory);
+    expect(repo.hasSacred, isTrue);
+    expect(await repo.getPrayerSettings(), isNull);
+    await repo.close();
+  });
+
+  test('getPrayerSettings returns null when the table has no row', () async {
+    await _createSacredOnly(contentDir, factory, withPrayerSettingsTable: true);
+    final repo = await ContentRepository.open(contentDir: contentDir, factory: factory);
+    expect(await repo.getPrayerSettings(), isNull);
     await repo.close();
   });
 

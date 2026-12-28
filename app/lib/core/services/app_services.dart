@@ -27,6 +27,7 @@ import '../runtime/voice_pipeline.dart';
 import '../settings/app_settings.dart';
 import '../settings/token_store.dart';
 import '../update/update_engine.dart';
+import 'guest_session.dart';
 
 class StorageUsage {
   const StorageUsage({
@@ -94,6 +95,7 @@ class AppServices {
     required this.audioService,
     required this.audioBackend,
     required this.mushafPlayer,
+    required this.guestSession,
     required PackManifest bundledManifest,
     PackManifest? remoteManifest,
     required this.sessionId,
@@ -127,6 +129,10 @@ class AppServices {
   final QuranAudioService audioService;
   final AudioPlaybackBackend audioBackend;
   final MushafAudioController mushafPlayer;
+
+  /// Guest-mode app-shell session lock (persisted, PIN-gated exit).
+  /// Restored in [bootstrap] so a restart during guest mode stays locked.
+  final GuestSessionController guestSession;
   final PackManifest _bundledManifest;
   PackManifest? _remoteManifest;
   final String sessionId;
@@ -169,6 +175,12 @@ class AppServices {
     final tokens = tokenStore ?? SecureTokenStore();
     final settingsController = SettingsController(DbSettingsStore(db));
     await settingsController.load();
+
+    final guestSession = GuestSessionController(
+      read: db.getUpdateState,
+      write: db.setUpdateState,
+    );
+    await guestSession.restore();
     await _migrateGithubToken(settingsController, tokens);
 
     final content = await ContentRepository.open(
@@ -268,6 +280,7 @@ class AppServices {
       audioService: quranAudio,
       audioBackend: playbackBackend,
       mushafPlayer: player,
+      guestSession: guestSession,
       bundledManifest: bundledManifest,
       remoteManifest: remoteManifest,
       sessionId: sessionId,
@@ -639,6 +652,7 @@ class AppServices {
   }
 
   Future<void> shutdown() async {
+    guestSession.dispose();
     await lifecycleCoordinator.onShutdown();
     try {
       await audioBackend.dispose();

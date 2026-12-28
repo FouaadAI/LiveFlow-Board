@@ -310,5 +310,120 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('deleteClip returns true once, then false; row is gone', () async {
+      final clipId = await reader.addClip(
+        title: 'ToDelete',
+        fullText: 'One sentence here.',
+      );
+      expect(await reader.deleteClip(clipId), isTrue);
+      expect(await reader.getClip(clipId), isNull);
+      expect(await reader.listClips(), isEmpty);
+      expect(await reader.deleteClip(clipId), isFalse);
+      expect(await reader.deleteClip(9999), isFalse);
+      expect(() => reader.deleteClip(0), throwsArgumentError);
+    });
+
+    test('jumpToClipSentence persists the position and returns the sentence',
+        () async {
+      final clipId = await reader.addClip(
+        title: 'Jumper',
+        fullText: 'First one. Second one! Third one?',
+      );
+      final jumped = await reader.jumpToClipSentence(clipId, 2);
+      expect(jumped.position, 2);
+      expect(jumped.total, 3);
+      expect(jumped.text, 'Third one?');
+      expect((await reader.getClip(clipId))!.currentSentence, 2);
+
+      final back = await reader.jumpToClipSentence(clipId, 0);
+      expect(back.text, 'First one.');
+      expect((await reader.getClip(clipId))!.currentSentence, 0);
+
+      expect(() => reader.jumpToClipSentence(clipId, 3), throwsArgumentError);
+      expect(() => reader.jumpToClipSentence(clipId, -1), throwsArgumentError);
+      expect(() => reader.jumpToClipSentence(9999, 0), throwsArgumentError);
+      // A rejected jump does not move the persisted position.
+      expect((await reader.getClip(clipId))!.currentSentence, 0);
+    });
+
+    test('retreatClip walks back and clamps at the first sentence', () async {
+      final clipId = await reader.addClip(
+        title: 'Walker',
+        fullText: 'First one. Second one! Third one?',
+      );
+      await reader.jumpToClipSentence(clipId, 2);
+      var step = await reader.retreatClip(clipId);
+      expect(step.atBoundary, isFalse);
+      expect(step.position, 1);
+      expect(step.text, 'Second one!');
+      step = await reader.retreatClip(clipId);
+      expect(step.position, 0);
+      step = await reader.retreatClip(clipId);
+      expect(step.atBoundary, isFalse);
+      expect(step.position, 0);
+      expect(step.text, 'First one.');
+      expect((await reader.getClip(clipId))!.currentSentence, 0);
+      expect(() => reader.retreatClip(9999), throwsArgumentError);
+    });
+  });
+
+  group('readAloud (Python read_aloud port)', () {
+    test('returns the sentence text for a book sentence id, no side effects',
+        () async {
+      final bookId = await reader.addBook(
+        title: 'T',
+        author: 'A',
+        langCode: 'de',
+      );
+      await reader.importSentences(bookId, 0, 'Alpha. Beta. Gamma.');
+      await reader.openBook(bookId);
+      final sentence = await reader.sentenceAt(bookId, 0, 1);
+
+      final result = await reader.readAloud(sentence!.id);
+      expect(result.text, 'Beta.');
+      expect(result.sentenceId, sentence.id);
+      expect(result.bookId, bookId);
+      expect(result.langCode, 'de');
+
+      // Python read_aloud announces/plays only: the persisted reading
+      // position must be untouched.
+      final position = await reader.position(bookId);
+      expect(position.sentence, 0);
+      expect(position.sentenceRow!.text, 'Alpha.');
+
+      expect(() => reader.readAloud(9999), throwsArgumentError);
+      expect(() => reader.readAloud(0), throwsArgumentError);
+    });
+
+    test('readAloudClip defaults to the persisted position, no side effects',
+        () async {
+      final clipId = await reader.addClip(
+        title: 'Clip',
+        fullText: 'First one. Second one! Third one?',
+        langCode: 'en',
+      );
+      var result = await reader.readAloudClip(clipId);
+      expect(result.text, 'First one.');
+      expect(result.position, 0);
+      expect(result.clipId, clipId);
+      expect(result.langCode, 'en');
+
+      // An explicit position is a pure lookup: nothing is persisted.
+      result = await reader.readAloudClip(clipId, position: 2);
+      expect(result.text, 'Third one?');
+      expect((await reader.getClip(clipId))!.currentSentence, 0);
+
+      // After a persisted jump, the default follows the stored position.
+      await reader.jumpToClipSentence(clipId, 1);
+      result = await reader.readAloudClip(clipId);
+      expect(result.text, 'Second one!');
+
+      expect(
+        () => reader.readAloudClip(clipId, position: 3),
+        throwsArgumentError,
+      );
+      expect(() => reader.readAloudClip(9999), throwsArgumentError);
+    });
   });
 }

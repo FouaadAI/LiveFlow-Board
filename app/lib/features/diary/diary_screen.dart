@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
@@ -386,6 +388,25 @@ class _DiaryDetailState extends State<_DiaryDetail> {
   bool _loading = true;
   bool _summarizing = false;
 
+  /// The `spokenSummary` of the most recent summarize in this sheet, so
+  /// the listen button replays exactly what was announced.
+  String? _spokenSummary;
+
+  /// Speaks [text] via the AppScope TTS backend (stop first); errors are
+  /// swallowed so speech can never break the diary UI.
+  Future<void> _speak(String text, {String? lang}) async {
+    try {
+      final services = AppScope.of(context);
+      await services.tts.stop();
+      await services.tts.speak(
+        text,
+        lang: lang ?? _entry?.langCode ?? services.settings.lang,
+      );
+    } catch (_) {
+      // Swallowed like the other screens' TTS error paths.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -415,7 +436,10 @@ class _DiaryDetailState extends State<_DiaryDetail> {
       if (!mounted) return;
       setState(() {
         _entry = _entry?.copyWith(summary: result.summary);
+        _spokenSummary = result.spokenSummary;
       });
+      // Announce the spoken summary without blocking the UI.
+      unawaited(_speak(result.spokenSummary, lang: _entry?.langCode));
     } catch (_) {
       if (mounted) {
         showAppSnack(context, context.tr('diary.summary_failed'));
@@ -497,13 +521,24 @@ class _DiaryDetailState extends State<_DiaryDetail> {
             ),
           ),
         const SizedBox(height: 8),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
-            onPressed: _summarizing ? null : _summarize,
-            icon: const Icon(Icons.summarize_outlined),
-            label: Text(t('diary.summarize')),
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _summarizing ? null : _summarize,
+              icon: const Icon(Icons.summarize_outlined),
+              label: Text(t('diary.summarize')),
+            ),
+            if (entry.summary != null && entry.summary!.isNotEmpty)
+              OutlinedButton.icon(
+                onPressed: () => unawaited(
+                  _speak(_spokenSummary ?? entry.summary!),
+                ),
+                icon: const Icon(Icons.volume_up_outlined),
+                label: Text(t('diary.listen')),
+              ),
+          ],
         ),
         const SizedBox(height: 16),
         Text(t('diary.similar'), style: theme.textTheme.titleMedium),

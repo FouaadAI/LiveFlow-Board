@@ -6,6 +6,47 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Kompletter Feature- & Tabellen-Vollausbau (Folgeauftrag) – 2026-12-28:
+
+- **DB-Schema v3:** Nutzer-DB-Version 2 → 3 mit idempotenter Migration
+  (Kette 1 → 2 → 3). Neue Tabellen `kids_progress` (PK aus Profil/Aktivität/
+  Item) und `scribe_pins` (Python-DDL + `sort_order` für die Pin-Reihenfolge)
+  sowie Indizes auf den tatsächlich abgefragten Spalten. Die Migration
+  überführt das bisherige `kids_progress_v1`-JSON aus `update_state`
+  verlustfrei in die Tabelle (KV-Key bleibt als Rollback-Sicherung erhalten;
+  defektes JSON bricht das Upgrade nicht ab). Migrations-Tests inklusive.
+- **Kids:** `KidsProgressService` läuft jetzt auf der echten Tabelle
+  (Upsert mit MAX-Sterne-Regel wie Python). Neu: **Kids-Canvas** als Port
+  von `kids_canvas.py` — Malstudio mit 4 Werkzeugen, 10 Farben (mit
+  TTS-Farbansage), 8 Stempeln, Undo, Bestätigungs-Gate für „Alles löschen",
+  Auto-Speichern beim Verlassen und gespeicherten Zeichnungen als PNG +
+  Index im eigenen Kids-Verzeichnis.
+- **Scribe:** Neuer `ScribePinsService` (Anheften/Lösen/Reihenfolge/
+  Abdunkeln, Aya-Pins über die Content-DB, Tagesimpuls) vollständig im
+  `ScribeScreen` verdrahtet; **export_to_diary** schreibt den Tafeltext
+  nach Bestätigung direkt ins Tagebuch (inkl. Embedding-Erzeugung).
+- **Gebetszeiten:** `ContentRepository` liest jetzt `prayer_settings` aus
+  `sacred_islam.db`; wirksame Einstellungen folgen der Vorrang-Regel
+  Nutzer-DB > Content-DB > App-Defaults (inkl. Alert-Typen und
+  Adhan-Auswahl); `adhan_schedule` liefert pro Gebet den Alert-Typ.
+- **Reader & Tagebuch:** Gespeicherte `reading_clips` werden im
+  Reader-Screen angezeigt (Öffnen, Satzsprung mit Persistenz, Löschen mit
+  Bestätigung); `read_aloud` ist für Buch- und Clip-Sätze mit TTS
+  verdrahtet; die Tagebuch-Zusammenfassung (`spokenSummary`) wird im
+  Diary-Screen per TTS vorgelesen (inkl. Anhören-Button).
+- **Senior-Modus:** Port von `senior_mode.py` — Medikamenten-Plan mit
+  echtem Confirm-Flow („Einnahme bestätigen", persistiert in `update_state`,
+  Bestätigungen zusätzlich im `health_logs`-Verlauf), CalmTouch-Debounce
+  (1,2 s, tremor-sicher) auf dem Bestätigungs-Button und Trink-Erinnerung
+  (120-Minuten-Regel auf Basis der `water`-Logs).
+- **Notfall / Gast-Modus:** Echte App-Shell-Sitzungssperre — persistierter
+  Gast-Modus mit PIN-geschütztem Austritt (gesalzenes SHA-256) und auf die
+  Python-Allowlist beschränkter Navigation (Shell- und Home-Choke-Points),
+  inklusive Banner und Neustart-Festigkeit. Keine Android-System-/
+  Gerätesperre.
+- **i18n:** 76 neue Keys in allen 40 Sprachen vervollständigt
+  (868 Keys × 40 Sprachen, Paritätstest grün).
+
 Funktions-Vollausbau – 2026-12-28 (alle vorgeplanten Funktionen in der Flutter-App):
 
 - **Tagebuch & Vektorsuche:** `DiaryService` + Screen über `diary_entries`/

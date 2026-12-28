@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:math' as math;
+
+import '../db/content_repository.dart';
 
 /// Prayer-time calculation: an exact Dart port of the Python reference
 /// (`modules/sacred_islam.py`, `prayer_times` and its astronomy helpers).
@@ -129,6 +132,306 @@ class PrayerTimes {
     return '$sign${hours.toString().padLeft(2, '0')}:'
         '${minutes.toString().padLeft(2, '0')}';
   }
+}
+
+/// Partial user prayer settings, parsed from the `prayer.settings` JSON in
+/// the `update_state` KV store. Every field is nullable: a field that is
+/// absent (or invalid) simply does not override lower-precedence sources
+/// in [EffectivePrayerSettings.resolve].
+///
+/// Backwards compatible: the original JSON only carried `latitude`,
+/// `longitude`, `method` and `asr`; the alert types, [selectedAdhan] and
+/// [cityName] keys were added later and old JSON parses with them unset.
+/// Snake-case aliases (`asr_juristic`, `fajr_alert`, ...) are also accepted
+/// so a `prayer_settings` DB row shape can be fed in unchanged.
+class UserPrayerSettings {
+  const UserPrayerSettings({
+    this.latitude,
+    this.longitude,
+    this.cityName,
+    this.method,
+    this.asrJuristic,
+    this.fajrAlert,
+    this.dhuhrAlert,
+    this.asrAlert,
+    this.maghribAlert,
+    this.ishaAlert,
+    this.selectedAdhan,
+  });
+
+  final double? latitude;
+  final double? longitude;
+  final String? cityName;
+  final String? method;
+  final String? asrJuristic;
+  final String? fajrAlert;
+  final String? dhuhrAlert;
+  final String? asrAlert;
+  final String? maghribAlert;
+  final String? ishaAlert;
+  final String? selectedAdhan;
+
+  static String? _string(Map<String, dynamic> json, List<String> keys) {
+    for (final key in keys) {
+      final value = json[key];
+      if (value is String && value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  factory UserPrayerSettings.fromJson(Map<String, dynamic> json) =>
+      UserPrayerSettings(
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
+        cityName: _string(json, ['cityName', 'city_name']),
+        method: _string(json, ['method']),
+        asrJuristic: _string(json, ['asr', 'asrJuristic', 'asr_juristic']),
+        fajrAlert: _string(json, ['fajrAlert', 'fajr_alert']),
+        dhuhrAlert: _string(json, ['dhuhrAlert', 'dhuhr_alert']),
+        asrAlert: _string(json, ['asrAlert', 'asr_alert']),
+        maghribAlert: _string(json, ['maghribAlert', 'maghrib_alert']),
+        ishaAlert: _string(json, ['ishaAlert', 'isha_alert']),
+        selectedAdhan: _string(json, ['selectedAdhan', 'selected_adhan']),
+      );
+
+  /// Parses the stored JSON string; returns `null` for absent/invalid JSON.
+  static UserPrayerSettings? tryParse(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return UserPrayerSettings.fromJson(decoded);
+      }
+    } catch (_) {
+      // Invalid stored JSON is treated as "no user settings".
+    }
+    return null;
+  }
+
+  /// Serializes only the fields that are set, so partial overrides stay
+  /// partial when persisted.
+  Map<String, Object?> toJson() => {
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+        if (cityName != null) 'cityName': cityName,
+        if (method != null) 'method': method,
+        if (asrJuristic != null) 'asr': asrJuristic,
+        if (fajrAlert != null) 'fajrAlert': fajrAlert,
+        if (dhuhrAlert != null) 'dhuhrAlert': dhuhrAlert,
+        if (asrAlert != null) 'asrAlert': asrAlert,
+        if (maghribAlert != null) 'maghribAlert': maghribAlert,
+        if (ishaAlert != null) 'ishaAlert': ishaAlert,
+        if (selectedAdhan != null) 'selectedAdhan': selectedAdhan,
+      };
+}
+
+/// Fully resolved prayer settings used by the prayer screen and
+/// [PrayerService.adhanSchedule].
+///
+/// Precedence, strictly: user settings > content-DB `prayer_settings`
+/// snapshot > hardcoded app defaults (the Berlin preset: 52.52/13.405,
+/// MWL, Standard Asr, all alerts `adhan`, selected adhan `adhan_makkah`).
+/// An overlay field only wins when it is present (non-null/non-empty);
+/// unknown method/Asr ids in an overlay are ignored, keeping the
+/// lower-precedence value.
+class EffectivePrayerSettings {
+  const EffectivePrayerSettings({
+    required this.latitude,
+    required this.longitude,
+    required this.cityName,
+    required this.method,
+    required this.asrJuristic,
+    required this.fajrAlert,
+    required this.dhuhrAlert,
+    required this.asrAlert,
+    required this.maghribAlert,
+    required this.ishaAlert,
+    required this.selectedAdhan,
+  });
+
+  final double latitude;
+  final double longitude;
+  final String? cityName;
+  final PrayerMethod method;
+  final AsrJuristic asrJuristic;
+  final String fajrAlert;
+  final String dhuhrAlert;
+  final String asrAlert;
+  final String maghribAlert;
+  final String ishaAlert;
+  final String selectedAdhan;
+
+  /// Alias matching the older screen terminology.
+  AsrJuristic get asr => asrJuristic;
+
+  static const EffectivePrayerSettings defaults = EffectivePrayerSettings(
+    latitude: 52.52,
+    longitude: 13.405,
+    cityName: 'Berlin',
+    method: PrayerMethod.mwl,
+    asrJuristic: AsrJuristic.standard,
+    fajrAlert: 'adhan',
+    dhuhrAlert: 'adhan',
+    asrAlert: 'adhan',
+    maghribAlert: 'adhan',
+    ishaAlert: 'adhan',
+    selectedAdhan: 'adhan_makkah',
+  );
+
+  /// Alert type for one of the five adhan prayers, or `null` for
+  /// `sunrise`/unknown names (sunrise has no alert in the Python schedule).
+  String? alertFor(String prayer) => switch (prayer) {
+        'fajr' => fajrAlert,
+        'dhuhr' => dhuhrAlert,
+        'asr' => asrAlert,
+        'maghrib' => maghribAlert,
+        'isha' => ishaAlert,
+        _ => null,
+      };
+
+  EffectivePrayerSettings _overlay({
+    double? latitude,
+    double? longitude,
+    String? cityName,
+    String? methodId,
+    String? asrId,
+    String? fajrAlert,
+    String? dhuhrAlert,
+    String? asrAlert,
+    String? maghribAlert,
+    String? ishaAlert,
+    String? selectedAdhan,
+  }) {
+    var newMethod = method;
+    if (methodId != null && methodId.isNotEmpty) {
+      try {
+        newMethod = PrayerMethod.byId(methodId);
+      } catch (_) {
+        // Unknown method id: keep the lower-precedence value.
+      }
+    }
+    var newAsr = asrJuristic;
+    if (asrId != null && asrId.isNotEmpty) {
+      try {
+        newAsr = AsrJuristic.byId(asrId);
+      } catch (_) {
+        // Unknown Asr id: keep the lower-precedence value.
+      }
+    }
+    String pick(String? value, String current) =>
+        (value != null && value.isNotEmpty) ? value : current;
+    return EffectivePrayerSettings(
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      cityName:
+          (cityName != null && cityName.isNotEmpty) ? cityName : this.cityName,
+      method: newMethod,
+      asrJuristic: newAsr,
+      fajrAlert: pick(fajrAlert, this.fajrAlert),
+      dhuhrAlert: pick(dhuhrAlert, this.dhuhrAlert),
+      asrAlert: pick(asrAlert, this.asrAlert),
+      maghribAlert: pick(maghribAlert, this.maghribAlert),
+      ishaAlert: pick(ishaAlert, this.ishaAlert),
+      selectedAdhan: pick(selectedAdhan, this.selectedAdhan),
+    );
+  }
+
+  EffectivePrayerSettings copyWith({
+    double? latitude,
+    double? longitude,
+    String? cityName,
+    PrayerMethod? method,
+    AsrJuristic? asrJuristic,
+    String? fajrAlert,
+    String? dhuhrAlert,
+    String? asrAlert,
+    String? maghribAlert,
+    String? ishaAlert,
+    String? selectedAdhan,
+  }) =>
+      EffectivePrayerSettings(
+        latitude: latitude ?? this.latitude,
+        longitude: longitude ?? this.longitude,
+        cityName: cityName ?? this.cityName,
+        method: method ?? this.method,
+        asrJuristic: asrJuristic ?? this.asrJuristic,
+        fajrAlert: fajrAlert ?? this.fajrAlert,
+        dhuhrAlert: dhuhrAlert ?? this.dhuhrAlert,
+        asrAlert: asrAlert ?? this.asrAlert,
+        maghribAlert: maghribAlert ?? this.maghribAlert,
+        ishaAlert: ishaAlert ?? this.ishaAlert,
+        selectedAdhan: selectedAdhan ?? this.selectedAdhan,
+      );
+
+  /// All effective fields as a fully-populated [UserPrayerSettings], for
+  /// persisting a user edit as an explicit user override.
+  UserPrayerSettings toUserSettings() => UserPrayerSettings(
+        latitude: latitude,
+        longitude: longitude,
+        cityName: cityName,
+        method: method.id,
+        asrJuristic: asrJuristic.id,
+        fajrAlert: fajrAlert,
+        dhuhrAlert: dhuhrAlert,
+        asrAlert: asrAlert,
+        maghribAlert: maghribAlert,
+        ishaAlert: ishaAlert,
+        selectedAdhan: selectedAdhan,
+      );
+
+  /// Resolves the effective settings: defaults, overlaid with the
+  /// content-DB [content] snapshot, overlaid with the [user] settings.
+  static EffectivePrayerSettings resolve({
+    PrayerSettingsSnapshot? content,
+    UserPrayerSettings? user,
+  }) {
+    var result = defaults;
+    if (content != null) {
+      result = result._overlay(
+        latitude: content.latitude,
+        longitude: content.longitude,
+        cityName: content.cityName,
+        methodId: content.method,
+        asrId: content.asrJuristic,
+        fajrAlert: content.fajrAlert,
+        dhuhrAlert: content.dhuhrAlert,
+        asrAlert: content.asrAlert,
+        maghribAlert: content.maghribAlert,
+        ishaAlert: content.ishaAlert,
+        selectedAdhan: content.selectedAdhan,
+      );
+    }
+    if (user != null) {
+      result = result._overlay(
+        latitude: user.latitude,
+        longitude: user.longitude,
+        cityName: user.cityName,
+        methodId: user.method,
+        asrId: user.asrJuristic,
+        fajrAlert: user.fajrAlert,
+        dhuhrAlert: user.dhuhrAlert,
+        asrAlert: user.asrAlert,
+        maghribAlert: user.maghribAlert,
+        ishaAlert: user.ishaAlert,
+        selectedAdhan: user.selectedAdhan,
+      );
+    }
+    return result;
+  }
+}
+
+/// One entry of the adhan schedule: a prayer, its ISO time and the alert
+/// type configured for it (mirrors the Python `adhan_schedule` tuples).
+class AdhanEntry {
+  const AdhanEntry({
+    required this.name,
+    required this.timeIso,
+    required this.alertType,
+  });
+
+  final String name;
+  final String timeIso;
+  final String alertType;
 }
 
 class PrayerService {
@@ -329,6 +632,35 @@ class PrayerService {
           entry.key: _hoursToMinutes(entry.value + adj),
       },
     );
+  }
+
+  /// The adhan schedule for one day: (prayer, timeIso, alertType) for
+  /// fajr/dhuhr/asr/maghrib/isha (sunrise excluded), mirroring the Python
+  /// `adhan_schedule`. Times come from [prayerTimes] driven by [settings];
+  /// each entry carries that prayer's configured alert type.
+  List<AdhanEntry> adhanSchedule({
+    required DateTime date,
+    required EffectivePrayerSettings settings,
+    required double tzOffsetHours,
+    double elevationM = 0.0,
+  }) {
+    final times = prayerTimes(
+      date: date,
+      latitude: settings.latitude,
+      longitude: settings.longitude,
+      method: settings.method,
+      asr: settings.asrJuristic,
+      tzOffsetHours: tzOffsetHours,
+      elevationM: elevationM,
+    );
+    return [
+      for (final name in const ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'])
+        AdhanEntry(
+          name: name,
+          timeIso: times.iso(name),
+          alertType: settings.alertFor(name) ?? 'adhan',
+        ),
+    ];
   }
 
   /// Convenience wrapper taking the Python method/Asr names as strings.

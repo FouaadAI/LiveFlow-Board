@@ -4,16 +4,20 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
+import '../../core/db/content_repository.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/services/prayer_service.dart';
 import '../common/widgets.dart';
 
 /// Prayer times for today, calculated fully offline by [PrayerService].
 ///
-/// Location (latitude/longitude), calculation method and the Asr juristic
-/// factor are entered manually and persisted in the `update_state` KV store
-/// under `prayer.settings`. The defaults are an honest preset - Berlin,
-/// Muslim World League, Standard Asr - and are labelled as such in the UI.
+/// Location (latitude/longitude), calculation method, the Asr juristic
+/// factor, per-prayer alert types and the selected adhan are resolved by
+/// [EffectivePrayerSettings.resolve]: user settings persisted in the
+/// `update_state` KV store under `prayer.settings` win over the content
+/// DB's `prayer_settings` row, which wins over the app defaults - an
+/// honest preset: Berlin, Muslim World League, Standard Asr - labelled as
+/// such in the UI.
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key});
 
@@ -21,65 +25,28 @@ class PrayerScreen extends StatefulWidget {
   State<PrayerScreen> createState() => _PrayerScreenState();
 }
 
-class _PrayerSettings {
-  const _PrayerSettings({
-    required this.latitude,
-    required this.longitude,
-    required this.method,
-    required this.asr,
-  });
-
-  final double latitude;
-  final double longitude;
-  final PrayerMethod method;
-  final AsrJuristic asr;
-
-  static const _PrayerSettings defaults = _PrayerSettings(
-    latitude: 52.52,
-    longitude: 13.405,
-    method: PrayerMethod.mwl,
-    asr: AsrJuristic.standard,
-  );
-
-  Map<String, Object?> toJson() => {
-        'latitude': latitude,
-        'longitude': longitude,
-        'method': method.id,
-        'asr': asr.id,
-      };
-
-  static _PrayerSettings fromJson(Map<String, dynamic> json) {
-    PrayerMethod method = PrayerMethod.mwl;
-    AsrJuristic asr = AsrJuristic.standard;
-    try {
-      method = PrayerMethod.byId(json['method'] as String? ?? 'MWL');
-    } catch (_) {
-      method = PrayerMethod.mwl;
-    }
-    try {
-      asr = AsrJuristic.byId(json['asr'] as String? ?? 'Standard');
-    } catch (_) {
-      asr = AsrJuristic.standard;
-    }
-    return _PrayerSettings(
-      latitude: (json['latitude'] as num?)?.toDouble() ?? defaults.latitude,
-      longitude: (json['longitude'] as num?)?.toDouble() ?? defaults.longitude,
-      method: method,
-      asr: asr,
-    );
-  }
-}
-
 class _PrayerScreenState extends State<PrayerScreen> {
   static const String _settingsKey = 'prayer.settings';
+
+  /// Alert types offered in the settings sheet. A configured value outside
+  /// this list (e.g. from the content DB) is added dynamically so it is
+  /// never silently dropped.
+  static const List<String> _alertOptions = ['adhan', 'beep', 'silent'];
 
   final PrayerService _service = const PrayerService();
   final TextEditingController _latController = TextEditingController();
   final TextEditingController _lonController = TextEditingController();
+  final TextEditingController _cityController = TextEditingController();
+  final TextEditingController _adhanController = TextEditingController();
 
-  _PrayerSettings _settings = _PrayerSettings.defaults;
+  /// Effective settings, resolved with precedence
+  /// user JSON > content-DB `prayer_settings` > app defaults
+  /// (see [EffectivePrayerSettings.resolve]).
+  EffectivePrayerSettings _settings = EffectivePrayerSettings.defaults;
+  PrayerSettingsSnapshot? _contentSettings;
   PrayerTimes? _times;
   PrayerTimes? _tomorrowTimes;
+  List<AdhanEntry> _schedule = const [];
   String? _error;
   bool _loading = true;
   Timer? _ticker;
@@ -99,6 +66,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _ticker?.cancel();
     _latController.dispose();
     _lonController.dispose();
+    _cityController.dispose();
+    _adhanController.dispose();
     super.dispose();
   }
 
@@ -107,22 +76,31 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   Future<void> _load() async {
     final services = AppScope.of(context);
-    var settings = _PrayerSettings.defaults;
+    PrayerSettingsSnapshot? content;
+    try {
+      content = await services.content.getPrayerSettings();
+    } catch (_) {
+      content = null;
+    }
+    UserPrayerSettings? user;
     try {
       final raw = await services.db.getUpdateState(_settingsKey);
-      if (raw != null && raw.isNotEmpty) {
-        settings = _PrayerSettings.fromJson(
-          jsonDecode(raw) as Map<String, dynamic>,
-        );
-      }
+      user = UserPrayerSettings.tryParse(raw);
     } catch (_) {
-      settings = _PrayerSettings.defaults;
+      user = null;
     }
+    final settings = EffectivePrayerSettings.resolve(
+      content: content,
+      user: user,
+    );
     if (!mounted) return;
     setState(() {
+      _contentSettings = content;
       _settings = settings;
       _latController.text = settings.latitude.toString();
       _lonController.text = settings.longitude.toString();
+      _cityController.text = settings.cityName ?? '';
+      _adhanController.text = settings.selectedAdhan;
     });
     _recompute();
   }
@@ -147,10 +125,16 @@ class _PrayerScreenState extends State<PrayerScreen> {
         asr: _settings.asr,
         tzOffsetHours: _tzOffsetHours,
       );
+      final schedule = _service.adhanSchedule(
+        date: today,
+        settings: _settings,
+        tzOffsetHours: _tzOffsetHours,
+      );
       if (!mounted) return;
       setState(() {
         _times = times;
         _tomorrowTimes = tomorrow;
+        _schedule = schedule;
         _error = null;
         _loading = false;
       });
@@ -159,6 +143,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
       setState(() {
         _times = null;
         _tomorrowTimes = null;
+        _schedule = const [];
         _error = '$error';
         _loading = false;
       });
@@ -178,18 +163,67 @@ class _PrayerScreenState extends State<PrayerScreen> {
       showAppSnack(context, t('prayer.invalid_input'));
       return;
     }
-    final settings = _PrayerSettings(
+    final city = _cityController.text.trim();
+    final adhan = _adhanController.text.trim();
+    // Persist every edited field as a user override; resolution keeps it
+    // above the content-DB defaults on the next load.
+    final user = UserPrayerSettings(
       latitude: lat,
       longitude: lon,
-      method: _settings.method,
-      asr: _settings.asr,
+      cityName: city.isEmpty ? null : city,
+      method: _settings.method.id,
+      asrJuristic: _settings.asrJuristic.id,
+      fajrAlert: _settings.fajrAlert,
+      dhuhrAlert: _settings.dhuhrAlert,
+      asrAlert: _settings.asrAlert,
+      maghribAlert: _settings.maghribAlert,
+      ishaAlert: _settings.ishaAlert,
+      selectedAdhan: adhan.isEmpty ? null : adhan,
     );
     final services = AppScope.of(context);
-    await services.db.setUpdateState(_settingsKey, jsonEncode(settings.toJson()));
+    await services.db.setUpdateState(
+      _settingsKey,
+      jsonEncode(user.toJson()),
+    );
     if (!mounted) return;
-    setState(() => _settings = settings);
+    setState(() {
+      _settings = EffectivePrayerSettings.resolve(
+        content: _contentSettings,
+        user: user,
+      );
+    });
     _recompute();
     showAppSnack(context, t('prayer.saved'));
+  }
+
+  String? _alertTypeFor(String name) {
+    for (final entry in _schedule) {
+      if (entry.name == name) return entry.alertType;
+    }
+    return _settings.alertFor(name);
+  }
+
+  String _alertLabel(String alertType) {
+    final t = context.tr;
+    return switch (alertType) {
+      'adhan' => t('prayer.alert_adhan'),
+      'beep' => t('prayer.alert_beep'),
+      'silent' => t('prayer.alert_silent'),
+      _ => alertType,
+    };
+  }
+
+  void _setAlert(String prayer, String value) {
+    setState(() {
+      _settings = switch (prayer) {
+        'fajr' => _settings.copyWith(fajrAlert: value),
+        'dhuhr' => _settings.copyWith(dhuhrAlert: value),
+        'asr' => _settings.copyWith(asrAlert: value),
+        'maghrib' => _settings.copyWith(maghribAlert: value),
+        'isha' => _settings.copyWith(ishaAlert: value),
+        _ => _settings,
+      };
+    });
   }
 
   /// The next prayer from now: (name, minutes until, isTomorrow).
@@ -292,6 +326,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
                     _PrayerRow(
                       label: _prayerLabel(name),
                       clock: _times!.clock(name),
+                      alertLabel: _alertTypeFor(name) == null
+                          ? null
+                          : _alertLabel(_alertTypeFor(name)!),
                       highlighted: next != null &&
                           !next.tomorrow &&
                           next.name == name,
@@ -330,6 +367,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   ),
                   decoration: InputDecoration(labelText: t('prayer.longitude')),
                 ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _cityController,
+                  decoration: InputDecoration(labelText: t('prayer.city_name')),
+                ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<PrayerMethod>(
                   initialValue: _settings.method,
@@ -345,12 +387,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   onChanged: (value) {
                     if (value == null) return;
                     setState(() {
-                      _settings = _PrayerSettings(
-                        latitude: _settings.latitude,
-                        longitude: _settings.longitude,
-                        method: value,
-                        asr: _settings.asr,
-                      );
+                      _settings = _settings.copyWith(method: value);
                     });
                   },
                 ),
@@ -372,14 +409,51 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   onChanged: (value) {
                     if (value == null) return;
                     setState(() {
-                      _settings = _PrayerSettings(
-                        latitude: _settings.latitude,
-                        longitude: _settings.longitude,
-                        method: _settings.method,
-                        asr: value,
-                      );
+                      _settings = _settings.copyWith(asrJuristic: value);
                     });
                   },
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  t('prayer.alerts'),
+                  style: theme.textTheme.titleSmall,
+                ),
+                for (final name in const [
+                  'fajr',
+                  'dhuhr',
+                  'asr',
+                  'maghrib',
+                  'isha',
+                ]) ...[
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue: _settings.alertFor(name),
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: _prayerLabel(name),
+                    ),
+                    items: [
+                      for (final option in {
+                        ..._alertOptions,
+                        _settings.alertFor(name)!,
+                      })
+                        DropdownMenuItem(
+                          value: option,
+                          child: Text(_alertLabel(option)),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      _setAlert(name, value);
+                    },
+                  ),
+                ],
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _adhanController,
+                  decoration: InputDecoration(
+                    labelText: t('prayer.selected_adhan'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
@@ -401,11 +475,15 @@ class _PrayerRow extends StatelessWidget {
     required this.label,
     required this.clock,
     required this.highlighted,
+    this.alertLabel,
   });
 
   final String label;
   final String clock;
   final bool highlighted;
+
+  /// Localized alert type for this prayer (adhan prayers only).
+  final String? alertLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -432,6 +510,15 @@ class _PrayerRow extends StatelessWidget {
             const SizedBox(width: 8),
           ],
           Expanded(child: Text(label, style: style)),
+          if (alertLabel != null) ...[
+            Text(
+              alertLabel!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
           Text(clock, style: style),
         ],
       ),

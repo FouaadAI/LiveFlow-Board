@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/services/app_services.dart';
 import '../briefing/briefing_screen.dart';
 import '../common/widgets.dart';
 import '../diary/diary_screen.dart';
@@ -37,8 +38,23 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Module ids whose guest-allowlist name differs (the Python
+  /// GUEST_MODULES list calls the prayer module 'prayer_times').
+  static const Map<String, String> _guestAliases = {'prayer': 'prayer_times'};
+
+  bool _guestAllows(AppServices services, String moduleId) =>
+      services.guestSession
+          .canAccess(_guestAliases[moduleId] ?? moduleId);
+
   Future<void> _openModule(String moduleId, WidgetBuilder builder) async {
     final services = AppScope.of(context);
+    // Guest-mode enforcement point for module navigation: while the
+    // guest session lock is active, non-allowlist modules cannot be
+    // opened from here at all (their tiles are also hidden below).
+    if (!_guestAllows(services, moduleId)) {
+      showAppSnack(context, context.tr('guest.locked_module'));
+      return;
+    }
     await services.onModuleChanged(moduleId);
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: builder));
@@ -47,6 +63,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openVoice() {
     final services = AppScope.of(context);
+    // The voice assistant is not part of the guest allowlist.
+    if (services.guestSession.isActive) {
+      showAppSnack(context, context.tr('guest.locked_module'));
+      return;
+    }
     services.onModuleChanged('voice');
     showModalBottomSheet<void>(
       context: context,
@@ -66,6 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final hasContentPack = services.content.hasRecipes ||
         services.content.hasSacred ||
         services.content.hasKids;
+    final guestActive = services.guestSession.isActive;
 
     return RefreshIndicator(
       onRefresh: _refreshDevice,
@@ -136,10 +158,12 @@ class _HomeScreenState extends State<HomeScreen> {
           SectionCard(
             title: t('home.active_model'),
             icon: Icons.auto_awesome,
-            trailing: TextButton(
-              onPressed: () => widget.onOpenTab(1),
-              child: Text(t('nav.models')),
-            ),
+            trailing: guestActive
+                ? null
+                : TextButton(
+                    onPressed: () => widget.onOpenTab(1),
+                    child: Text(t('nav.models')),
+                  ),
             child: Row(
               children: [
                 Expanded(
@@ -153,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          if (!hasContentPack)
+          if (!hasContentPack && !guestActive)
             SectionCard(
               title: t('home.pack_missing'),
               icon: Icons.inventory_2_outlined,
@@ -166,7 +190,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-          SectionCard(
+          if (!guestActive)
+            SectionCard(
             title: t('home.voice_assistant'),
             icon: Icons.mic,
             child: Column(
@@ -206,11 +231,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: t('mushaf.title'),
                 onTap: () => _openModule('mushaf', (_) => const MushafScreen()),
               ),
+              if (!guestActive)
               _ModuleTile(
                 icon: Icons.child_care,
                 label: t('kids.title'),
                 onTap: () => _openModule('kids', (_) => const KidsScreen()),
               ),
+              if (!guestActive)
               _ModuleTile(
                 icon: Icons.edit_note,
                 label: t('scribe.title'),
@@ -221,21 +248,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: t('emergency.title'),
                 onTap: () => _openModule('emergency', (_) => const EmergencyScreen()),
               ),
+              if (!guestActive)
               _ModuleTile(
                 icon: Icons.wb_sunny_outlined,
                 label: t('briefing.today'),
                 onTap: () => _openModule('briefing', (_) => const BriefingScreen()),
               ),
+              if (!guestActive)
               _ModuleTile(
                 icon: Icons.auto_stories,
                 label: t('diary.title'),
                 onTap: () => _openModule('diary', (_) => const DiaryScreen()),
               ),
+              if (!guestActive)
               _ModuleTile(
                 icon: Icons.style,
                 label: t('flashcards.title'),
                 onTap: () => _openModule('flashcards', (_) => const FlashcardsScreen()),
               ),
+              if (!guestActive)
               _ModuleTile(
                 icon: Icons.health_and_safety,
                 label: t('health.title'),

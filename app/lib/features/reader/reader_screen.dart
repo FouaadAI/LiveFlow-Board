@@ -22,12 +22,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
   final TextEditingController _textController = TextEditingController();
 
   List<ReaderBook> _books = const [];
+  List<ReaderClip> _clips = const [];
   bool _loading = true;
   bool _busy = false;
 
   int? _openBookId;
   ReaderPosition? _position;
   bool _atBoundary = false;
+
+  int? _openClipId;
+  ReaderClip? _currentClip;
+  List<ClipSentence> _clipSentences = const [];
 
   ReaderService _service(BuildContext context) =>
       ReaderService(AppScope.of(context).db);
@@ -49,11 +54,39 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Future<void> _load() async {
     final service = _service(context);
     final books = await service.library();
+    final clips = await service.listClips();
     if (!mounted) return;
     setState(() {
       _books = books;
+      _clips = clips;
       _loading = false;
     });
+  }
+
+  /// Speaks [text] through the AppScope TTS backend: any current speech
+  /// is stopped first, and TTS errors are swallowed (reading must never
+  /// crash because speech is unavailable).
+  Future<void> _speak(String text, {String? lang}) async {
+    if (text.trim().isEmpty) return;
+    final services = AppScope.of(context);
+    try {
+      await services.tts.stop();
+      await services.tts.speak(text, lang: lang ?? services.settings.lang);
+    } catch (_) {
+      // Swallowed like the other screens' TTS error paths.
+    }
+  }
+
+  Future<void> _readAloudBook() async {
+    final sentence = _position?.sentenceRow;
+    if (sentence == null) return;
+    final service = _service(context);
+    try {
+      final result = await service.readAloud(sentence.id);
+      await _speak(result.text, lang: result.langCode);
+    } catch (_) {
+      // Sentence vanished or TTS unavailable; nothing to announce.
+    }
   }
 
   Future<void> _addBook() async {
@@ -124,6 +157,114 @@ class _ReaderScreenState extends State<ReaderScreen> {
     });
   }
 
+  Future<void> _openClip(ReaderClip clip) async {
+    final service = _service(context);
+    // Fetch the total first, then the full on-the-fly split for the list.
+    final probe = await service.clipSentences(clip.id, start: 0, limit: 1);
+    final total = probe.isEmpty ? 0 : probe.first.total;
+    final sentences = total == 0
+        ? const <ClipSentence>[]
+        : await service.clipSentences(clip.id, start: 0, limit: total);
+    if (!mounted) return;
+    setState(() {
+      _openClipId = clip.id;
+      _currentClip = clip;
+      _clipSentences = sentences;
+      _atBoundary = false;
+    });
+  }
+
+  Future<void> _navigateClip({required bool forward}) async {
+    final clipId = _openClipId;
+    if (clipId == null) return;
+    final service = _service(context);
+    final result = forward
+        ? await service.advanceClip(clipId)
+        : await service.retreatClip(clipId);
+    if (!mounted) return;
+    if (result.atBoundary) {
+      setState(() => _atBoundary = true);
+      showAppSnack(
+        context,
+        context.tr(forward ? 'reader.at_end' : 'reader.at_start'),
+      );
+      return;
+    }
+    final clip = await service.getClip(clipId);
+    if (!mounted) return;
+    setState(() {
+      _currentClip = clip ?? _currentClip;
+      _atBoundary = false;
+    });
+  }
+
+  Future<void> _jumpToClipSentence(int position) async {
+    final clipId = _openClipId;
+    if (clipId == null) return;
+    final service = _service(context);
+    await service.jumpToClipSentence(clipId, position);
+    final clip = await service.getClip(clipId);
+    if (!mounted) return;
+    setState(() {
+      _currentClip = clip ?? _currentClip;
+      _atBoundary = false;
+    });
+  }
+
+  Future<void> _readAloudClip() async {
+    final clipId = _openClipId;
+    if (clipId == null) return;
+    final service = _service(context);
+    try {
+      final result = await service.readAloudClip(clipId);
+      await _speak(result.text, lang: result.langCode);
+    } catch (_) {
+      // Clip vanished or TTS unavailable; nothing to announce.
+    }
+  }
+
+  Future<void> _deleteClip(ReaderClip clip) async {
+    final t = context.tr;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t('reader.delete_clip')),
+        content: Text(t('reader.delete_clip_confirm')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(t('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(t('common.delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final service = _service(context);
+    await service.deleteClip(clip.id);
+    if (!mounted) return;
+    setState(() {
+      _openClipId = null;
+      _currentClip = null;
+      _clipSentences = const [];
+    });
+    showAppSnack(context, t('reader.clip_deleted'));
+    await _load();
+  }
+
+  void _closeClip() {
+    setState(() {
+      _openClipId = null;
+      _currentClip = null;
+      _clipSentences = const [];
+      _atBoundary = false;
+    });
+    _load();
+  }
+
   Future<void> _closeBook() async {
     final bookId = _openBookId;
     if (bookId == null) return;
@@ -143,6 +284,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final theme = Theme.of(context);
     final t = context.tr;
     if (_openBookId != null) return _buildReadingView(context);
+    if (_openClipId != null) return _buildClipReadingView(context);
     return Scaffold(
       appBar: AppBar(title: Text(t('reader.title'))),
       body: ListView(
@@ -229,6 +371,53 @@ class _ReaderScreenState extends State<ReaderScreen> {
                         ],
                       ),
           ),
+          SectionCard(
+            title: t('reader.clips'),
+            icon: Icons.content_cut_outlined,
+            child: _loading
+                ? const LinearProgressIndicator(minHeight: 2)
+                : _clips.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.content_cut_outlined,
+                              size: 40,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              t('reader.clips_empty'),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Column(
+                        children: [
+                          for (final clip in _clips)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.content_cut_outlined),
+                              title: Text(clip.title ?? ''),
+                              subtitle: Text(
+                                '${clip.sourceLabel ?? ''} · '
+                                '${clip.createdAt} · '
+                                '${t('reader.sentence_of', args: {
+                                      'current': '${ReaderService.splitSentences(clip.fullText).isEmpty ? 0 : clip.currentSentence + 1}',
+                                      'total': '${ReaderService.splitSentences(clip.fullText).length}',
+                                    })}',
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => _openClip(clip),
+                            ),
+                        ],
+                      ),
+          ),
         ],
       ),
     );
@@ -281,6 +470,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   sentence?.text ?? t('reader.no_sentences'),
                   style: theme.textTheme.titleLarge?.copyWith(height: 1.6),
                 ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: sentence == null ? null : _readAloudBook,
+                  icon: const Icon(Icons.volume_up_outlined),
+                  label: Text(t('reader.read_aloud')),
+                ),
                 const SizedBox(height: 20),
                 Row(
                   children: [
@@ -315,6 +510,122 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   onPressed: _closeBook,
                   icon: const Icon(Icons.close),
                   label: Text(t('reader.close_book')),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClipReadingView(BuildContext context) {
+    final t = context.tr;
+    final theme = Theme.of(context);
+    final clip = _currentClip;
+    final total = _clipSentences.length;
+    final position = clip?.currentSentence ?? 0;
+    final current =
+        (position >= 0 && position < total) ? _clipSentences[position] : null;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(clip?.title ?? t('reader.clips')),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: t('reader.close_book'),
+          onPressed: _closeClip,
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          SectionCard(
+            icon: Icons.content_cut,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  t('reader.sentence_of', args: {
+                    'current': '${total == 0 ? 0 : position + 1}',
+                    'total': '$total',
+                  }),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (total > 0)
+                  LinearProgressIndicator(
+                    value: (position + 1) / total,
+                  ),
+                const SizedBox(height: 16),
+                Text(
+                  current?.text ?? t('reader.no_sentences'),
+                  style: theme.textTheme.titleLarge?.copyWith(height: 1.6),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: current == null ? null : _readAloudClip,
+                  icon: const Icon(Icons.volume_up_outlined),
+                  label: Text(t('reader.read_aloud')),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _navigateClip(forward: false),
+                        icon: const Icon(Icons.arrow_back),
+                        label: Text(t('reader.prev')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => _navigateClip(forward: true),
+                        icon: const Icon(Icons.arrow_forward),
+                        label: Text(t('reader.next')),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_atBoundary) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    t('reader.position_saved'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                ExpansionTile(
+                  title: Text(t('reader.sentences')),
+                  children: [
+                    for (final sentence in _clipSentences)
+                      ListTile(
+                        dense: true,
+                        selected: sentence.position == position,
+                        title: Text(sentence.text),
+                        subtitle: Text(
+                          t('reader.sentence_of', args: {
+                            'current': '${sentence.position + 1}',
+                            'total': '$total',
+                          }),
+                        ),
+                        onTap: () => _jumpToClipSentence(sentence.position),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: clip == null ? null : () => _deleteClip(clip),
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(t('reader.delete_clip')),
+                  style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                  ),
                 ),
               ],
             ),
