@@ -1,6 +1,7 @@
 # Sprachinhalte — Fortschritt (40 Sprachen × 4 Bereiche)
 
-Stand: 2026-12-28 (Stufe 0 + Verpackung der Sprach-Packs). Quellen: Inventur
+Stand: 2026-12-28 (Stufe 0 + Veröffentlichung der Sprach-Packs:
+Familien-Releases live, Einträge im echten Manifest). Quellen: Inventur
 `liveflow-inhalts-sprachparitaet-inventur.md` (gemessene Bestände) und
 Stufe-0-Bau `tools/langpacks/` (Staging `~/workspace/liveflow-lang-staging/`).
 
@@ -9,6 +10,10 @@ Legende: **Basis** = in den mitgelieferten Content-DBs vorhanden ·
 Manifest/Release · **Pack verpackt** = Pack-Archiv (tar.gz) gebaut und
 verifiziert, Manifest-Eintrag vorbereitet
 (`tools/langpacks/pack_entries.json`), Release-Upload steht noch aus ·
+**Veröffentlicht** = Pack-Archiv liegt im Familien-Release
+(`lang-quran-v1` / `lang-adhkar-v1` / `lang-kids-v1`) und der Eintrag
+steht im echten Manifest (`manifest_version` 2026.12.28.4) — in der
+App sichtbar und installierbar ·
 **offen** = Inhalt existiert (noch) nicht, kein stiller Englisch-Ersatz
 in der App (Routing: Sprach-DB → Basis mit Sprachfilter → ehrlicher
 Leerzustand).
@@ -33,46 +38,46 @@ Leerzustand).
 
 | Sprache | Rezepte | Quran-Übersetzung | Adhkar | Kids-Vokabeln |
 |---|---|---|---|---|
-| en | Basis: 71.820 | Basis: 6.236 (100 %) | **Pack verpackt:** 260/267 (97,4 %) | Basis: 73/73 |
+| en | Basis: 71.820 | Basis: 6.236 (100 %) | **Veröffentlicht:** 260/267 (97,4 %) | Basis: 73/73 |
 | en-GB | — (0) | — (über en-Basis bedient) | — (über en-Pack bedient) | Basis: 73/73 |
 | de | — (0) | Basis: 6.236 (100 %) | offen (Quelle: nur ar/en) | Basis: 73/73 |
 | ar | — (0) | Originaltext (Basis) | Original (Basis, arabisch) | Basis: 73/73 |
-| bg | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| bn | — (0) | **Pack verpackt:** 6.236 | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| cs | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| da | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| el | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| es | — (0) | Basis: 6.236 (100 %) | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| fa | — (0) | **Pack verpackt:** 6.236 | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| fi | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| fr | — (0) | Basis: 6.236 (100 %) | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| he | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| hi | — (0) | **Pack verpackt:** 6.236 | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| hr | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| hu | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| id | — (0) | **Pack verpackt:** 6.236 | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| it | Basis: 5.935 | **Pack verpackt:** 6.236 | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| ja | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| ko | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| ms | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| nl | — (0) | **Pack verpackt:** 6.236 | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| no | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| pl | — (0) | **offen — keine offene Edition** (alquran.cloud fällt still auf die arabische Uthmani-Edition zurück; Beweis im Stufe-0-Bericht) | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| pt | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| ro | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| ru | — (0) | Basis: 6.236 (100 %) | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| sk | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| sr | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| sv | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| sw | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| ta | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| te | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| th | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
+| bg | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| bn | — (0) | **Veröffentlicht:** 6.236 | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| cs | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| da | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| el | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| es | — (0) | Basis: 6.236 (100 %) | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| fa | — (0) | **Veröffentlicht:** 6.236 | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| fi | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| fr | — (0) | Basis: 6.236 (100 %) | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| he | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| hi | — (0) | **Veröffentlicht:** 6.236 | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| hr | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| hu | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| id | — (0) | **Veröffentlicht:** 6.236 | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| it | Basis: 5.935 | **Veröffentlicht:** 6.236 | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| ja | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| ko | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| ms | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| nl | — (0) | **Veröffentlicht:** 6.236 | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| no | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| pl | — (0) | **offen — keine offene Edition** (alquran.cloud fällt still auf die arabische Uthmani-Edition zurück; Beweis im Stufe-0-Bericht) | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| pt | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| ro | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| ru | — (0) | Basis: 6.236 (100 %) | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| sk | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| sr | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| sv | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| sw | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| ta | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| te | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| th | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
 | tr | Basis: 9.215 | Basis: 6.236 (100 %) | offen (Quelle: nur ar/en) | Basis: 73/73 |
-| uk | — (0) | **offen — keine offene Edition** (alquran.cloud fällt still auf die arabische Uthmani-Edition zurück; Beweis im Stufe-0-Bericht) | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| ur | — (0) | **Pack verpackt:** 6.236 | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| vi | — (0) | offen | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
-| zh | — (0) | **Pack verpackt:** 6.236 | offen (Quelle: nur ar/en) | **Pack verpackt:** 73/73 |
+| uk | — (0) | **offen — keine offene Edition** (alquran.cloud fällt still auf die arabische Uthmani-Edition zurück; Beweis im Stufe-0-Bericht) | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| ur | — (0) | **Veröffentlicht:** 6.236 | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| vi | — (0) | offen | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
+| zh | — (0) | **Veröffentlicht:** 6.236 | offen (Quelle: nur ar/en) | **Veröffentlicht:** 73/73 |
 
 ## Ehrliche Reste (Stufe 0)
 
@@ -93,22 +98,16 @@ Leerzustand).
 - **Kids-Alphabet:** weiterhin nur 5/40 Sprachen (ar, de, en, es, fr)
   in der Basis-DB — nicht Teil der Stufe-0-Vervollständigung
   (dort nur Vokabeln 60/61 → 73).
-- **Verpackte Packs:** Alle 44 gebauten Sprach-DBs sind als tar.gz-
-  Archive gebaut und verifiziert (Staging `packs/`, Member-Hash =
-  DB-Hash, integrity_check ok, Zeilenzählungen wie im Bau-Bericht).
-  Die Manifest-Einträge sind fertig vorbereitet
-  (`tools/langpacks/pack_entries.json`, 44 Einträge) und gegen den
-  echten Dart-Parser validiert; ein Installations-Smoke-Test mit den
-  echten Archiven (quran.fa, kids.bg) ist grün. **Noch nicht
-  veröffentlicht:** Auf dieser VM existiert keine funktionierende
-  Upload-Route für Release-Assets (der GitHub-Connector bietet keine
-  Release-Erstellung/Asset-Uploads, `gh` ist nicht authentifiziert) —
-  die drei Familien-Releases `lang-quran-v1`, `lang-adhkar-v1`,
-  `lang-kids-v1` und die 44 Assets müssen per GitHub-Web-UI angelegt
-  bzw. hochgeladen werden (exakte Liste: Bericht
-  `liveflow-sprachpacks-veroeffentlichung.md` im Goal-Ordner +
-  `tools/langpacks/README.md`). Erst danach werden die Einträge mit
-  `tools/langpacks/apply_pack_entries.py` ins echte Manifest
-  übernommen und als Commit gepusht — vorher zeigt die App keine
-  Packs an, deren Downloads ins Leere laufen würden.
+- **Veröffentlichte Packs:** Alle 44 gebauten Sprach-DBs sind als
+  tar.gz-Archive in den Familien-Releases `lang-quran-v1` (8 Assets),
+  `lang-adhkar-v1` (1) und `lang-kids-v1` (35) veröffentlicht
+  (Upload per GitHub-Web-UI, Größen auf den Release-Seiten geprüft)
+  und mit `tools/langpacks/apply_pack_entries.py` ins echte Manifest
+  übernommen (`manifest_version` 2026.12.28.4, databases-Kanal 1.1.0,
+  52 Packs gesamt). Verifikation: echter Dart-Parser über alle
+  52 Einträge fehlerfrei; Installations-Smoke-Test gegen die
+  veröffentlichte Quelle (quran.fa von der Live-URL geladen,
+  SHA-256/Größe = Manifest, über den echten PackInstaller
+  installiert, ContentRepository routet 2:255 auf den Pack-Text —
+  Ansarian, `actualLang=fa`, kein Fallback).
 - **Surah-Namen** weiterhin nur ar + en/en_simple in der Basis-DB.

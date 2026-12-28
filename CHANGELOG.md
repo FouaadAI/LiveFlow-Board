@@ -6,6 +6,30 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Stufe-0-Sprach-Packs veröffentlicht (Manifest-Eintragung) – 2026-12-28:
+
+- **44 Sprach-Packs jetzt im echten Manifest:** Die Familien-Releases
+  `lang-quran-v1` (8 Quran-Übersetzungs-Packs), `lang-adhkar-v1`
+  (Adhkar en) und `lang-kids-v1` (35 Kids-Vokabel-Packs) sind live;
+  die vorbereiteten Einträge wurden mit
+  `tools/langpacks/apply_pack_entries.py` ins Pack-Manifest
+  übernommen — `manifest_version` 2026.12.28.4, databases-Kanal
+  1.1.0, 52 Packs gesamt (44 davon Sprach-Packs mit `lang` +
+  `content_area`, `requires: [db.content]`). Die Packs sind damit in
+  der App sichtbar und installierbar.
+- **Verifikation:** Alle 52 Manifest-Einträge parsen mit dem echten
+  Dart-Parser fehlerfrei (IDs, Schema, Release-URLs und Zielpfade
+  `databases/lang/<id>.db` je Sprach-Pack assertiert).
+  Installations-Smoke-Test gegen die veröffentlichte Quelle:
+  `quran.fa` von der Live-Release-URL geladen (SHA-256 und Größe
+  stimmen mit dem Manifest überein), über den echten `PackInstaller`
+  installiert, und `ContentRepository` routet die Übersetzung von
+  2:255 auf den Pack-Text (Ansarian, `actualLang=fa`, kein
+  Fallback) — der Pack gewinnt gegen die Basis-Datenbank.
+  `flutter analyze` ohne Befund, volle Test-Suite grün.
+- Fortschritts-Tabelle (`docs/language_content_progress.md`): alle
+  44 Packs von „Pack verpackt" auf „veröffentlicht" gesetzt.
+
 Sprach-Pack-Architektur + Stufe 0 (Sprachinhalte) – 2026-12-28:
 
 - **Pack-Architektur für Sprachinhalte:** Das Manifest kennt jetzt
