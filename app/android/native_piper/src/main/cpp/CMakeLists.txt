@@ -38,6 +38,29 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -D_FILE_OFFSET_BITS=64 -DN_PATH_HOME=4096")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_FILE_OFFSET_BITS=64 -DN_PATH_HOME=4096")
 add_subdirectory("${ESPEAK_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/espeak-ng" EXCLUDE_FROM_ALL)
 
+# espeak-ng exports its C compatibility shims (src/include/compat — e.g. a
+# wctype.h that #defines tolower/toupper and the isw* classifiers to ucd_*
+# macros) through the PUBLIC interface of its espeak-include target, so
+# the compat directory lands on the include path of every consumer of
+# espeak-ng, including this module's C++ sources. Under libc++ (Android)
+# a std header chain pulls <wctype.h> into piper.cpp, the shim's macros
+# poison std::tolower and the build fails (Android Build #18 to 3cbfe41);
+# the host build only stayed green because libstdc++ never includes
+# <wctype.h> in these translation units. The shims exist for espeak-ng's
+# own C sources, which deliberately classify via ucd instead of the libc
+# locale. Keep them private to the espeak-ng target itself and let
+# consumers see only the public headers (src/include). No filename exists
+# in both directories, so espeak-ng's own header resolution is unchanged.
+get_target_property(_lf_espeak_include_dirs espeak-include INTERFACE_INCLUDE_DIRECTORIES)
+list(FILTER _lf_espeak_include_dirs EXCLUDE REGEX "include/compat$")
+set_target_properties(espeak-include PROPERTIES
+    INTERFACE_INCLUDE_DIRECTORIES "${_lf_espeak_include_dirs}")
+get_target_property(_lf_espeak_include_dirs espeak-include INTERFACE_INCLUDE_DIRECTORIES)
+if(_lf_espeak_include_dirs MATCHES "compat")
+    message(FATAL_ERROR "espeak-include still exports the compat shim directory")
+endif()
+target_include_directories(espeak-ng BEFORE PRIVATE "${ESPEAK_DIR}/src/include/compat")
+
 # ---- onnxruntime (prebuilt, pinned 1.22.0 = libpiper's pinned version) ----
 if(ANDROID)
     # Staged from the official Maven AAR com.microsoft.onnxruntime:

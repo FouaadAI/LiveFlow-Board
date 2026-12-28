@@ -6,6 +6,33 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+CI-Fix Piper-Engine (zu Change-Set 4b) – 2026-12-28:
+
+- **Android-Build #18 repariert:** Der NDK-Build von `:native_piper`
+  brach beim Kompilieren von `piper.cpp` ab. Ursache: espeak-ng
+  exportiert sein C-Compat-Verzeichnis (`src/include/compat` — u. a.
+  ein `wctype.h`, das `tolower`/`toupper` und die `isw*`-Klassifizierer
+  per Makro auf `ucd_*`-Funktionen umbiegt) über die
+  PUBLIC-Schnittstelle seines `espeak-include`-Targets an jeden
+  Konsumenten. Unter libc++ (Android) zieht eine
+  Standard-Header-Kette `<wctype.h>` in die C++-Übersetzungseinheit,
+  und die Makros vergiften `std::tolower`; der Host-Build blieb nur
+  grün, weil libstdc++ in diesen Übersetzungseinheiten kein
+  `<wctype.h>` einzieht. Fix auf Modulebene in der `CMakeLists.txt`
+  von `:native_piper`: Das Compat-Verzeichnis wird aus der
+  exportierten Schnittstelle genommen (mit hartem Configure-Guard,
+  falls es je wieder auftaucht) und stattdessen nur dem
+  `espeak-ng`-Target selbst privat gegeben — seine eigenen C-Quellen
+  behalten exakt dieselbe Header-Auflösung (ucd-Klassifizierung wie
+  von upstream vorgesehen), Konsumenten sehen nur noch die
+  öffentlichen Header. Keine espeak-ng-Quelle angefasst. Lokal
+  nachgewiesen: Probe-Übersetzungseinheit mit/ohne Compat-Verzeichnis
+  (Fehler an/aus, Makro aus `compat/wctype.h` als Auslöser), frischer
+  Host-Build des Moduls grün inkl. echter deutscher Synthese über den
+  ausgelieferten Shim und die Modul-Assets, Include-Flags beider
+  Seiten geprüft (Konsument ohne, espeak-ng mit Compat-Verzeichnis),
+  Dart-Suite 570/570 und Analyze sauber.
+
 Piper-Engine-Modul (Audit Change-Set 4b) – 2026-12-28:
 
 - **Die Piper-Engine ist jetzt wirklich an Bord:** Neues natives Modul
