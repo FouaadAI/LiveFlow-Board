@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/services/emergency_info.dart';
+import '../../core/services/panic_stop.dart';
 import '../common/widgets.dart';
 
 class EmergencyScreen extends StatefulWidget {
@@ -71,6 +73,45 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     });
     if (!mounted) return;
     showAppSnack(context, t('emergency.saved'));
+  }
+
+  /// "Stop everything" (Python modules/panic_stop.py): stops TTS, STT,
+  /// Mushaf playback and the raw audio backend through their existing
+  /// stop() APIs, via the idempotent PanicStop registry. Also clears the
+  /// local alarm state.
+  Future<void> _panicStop() async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    final panic = PanicStop()
+      ..registerTts(() => services.tts.stop())
+      ..register('stt', () => services.stt.stop())
+      ..registerMediaPlayer(() async {
+        await services.mushafPlayer.stop();
+        await services.audioBackend.stop();
+      });
+    final report = await panic.stopAll();
+    if (!mounted) return;
+    setState(() {
+      _alarmActive = false;
+      _speaking = false;
+    });
+    showAppSnack(
+      context,
+      report.failed.isEmpty
+          ? t('emergency.panic_stopped')
+          : '${t('emergency.panic_partial')}: ${report.failed.join(', ')}',
+    );
+  }
+
+  /// Speaks one of the short emergency info lines (offline, TTS only).
+  Future<void> _speakInfo(String text) async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    try {
+      await services.tts.speak(text, lang: services.settings.lang);
+    } catch (_) {
+      if (mounted) showAppSnack(context, t('voice.unavailable'));
+    }
   }
 
   Future<void> _trigger() async {
@@ -215,6 +256,63 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                         label: Text(t('emergency.reset')),
                       ),
                     ],
+                    const SizedBox(height: 16),
+                    // Lockscreen-style summary (Python
+                    // EmergencyCard._lockscreen_summary) + spoken
+                    // emergency info lines + the panic stop entry.
+                    SectionCard(
+                      title: t('emergency.quick_info'),
+                      icon: Icons.info_outline,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            lockscreenSummary(
+                              bloodGroup: _bloodGroup.text,
+                              allergies: splitAllergyText(_allergies.text),
+                              allergyLabel: t('emergency.allergies'),
+                              emptyFallback: t('common.no_data'),
+                            ),
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () => _speakInfo(
+                                  lockscreenSummary(
+                                    bloodGroup: _bloodGroup.text,
+                                    allergies: splitAllergyText(_allergies.text),
+                                    allergyLabel: t('emergency.allergies'),
+                                    emptyFallback: t('common.no_data'),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.volume_up_outlined),
+                                label: Text(t('emergency.speak_card')),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _speakInfo(t('emergency.offline_note')),
+                                icon: const Icon(Icons.campaign_outlined),
+                                label: Text(t('emergency.speak_help')),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: _panicStop,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: theme.colorScheme.error,
+                              foregroundColor: theme.colorScheme.onError,
+                            ),
+                            icon: const Icon(Icons.stop_circle),
+                            label: Text(t('emergency.panic_stop')),
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       t('emergency.offline_note'),

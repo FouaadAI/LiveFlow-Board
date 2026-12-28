@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/services/scribe_tools.dart';
 import '../common/widgets.dart';
 
 class ScribeScreen extends StatefulWidget {
@@ -55,6 +56,32 @@ class _ScribeScreenState extends State<ScribeScreen> {
     if (!mounted) return;
     showAppSnack(context, t('scribe.saved'));
     await _load();
+  }
+
+  /// "Polish" action: deterministic offline polish ported from Python
+  /// `naive_polish` (see scribe_tools.dart). Pure text transform — the
+  /// note is only persisted when the user saves afterwards.
+  void _polish() {
+    final t = context.tr;
+    final polished = naivePolish(_controller.text);
+    if (polished == _controller.text) {
+      showAppSnack(context, t('scribe.polish_unchanged'));
+      return;
+    }
+    _controller.text = polished;
+    _controller.selection =
+        TextSelection.collapsed(offset: _controller.text.length);
+    showAppSnack(context, t('scribe.polished'));
+  }
+
+  /// Tapping a saved note loads it back into the editor — this is the
+  /// draft-restore path: notes persist in the app DB's `scribe_notes`
+  /// table (listScribeNotes/addScribeNote), so board drafts survive
+  /// restarts without the Python scribe_board.db drafts table.
+  void _loadIntoEditor(Map<String, Object?> note) {
+    _controller.text = (note['content'] as String?) ?? '';
+    _controller.selection =
+        TextSelection.collapsed(offset: _controller.text.length);
   }
 
   Future<void> _delete(Map<String, Object?> note) async {
@@ -135,6 +162,11 @@ class _ScribeScreenState extends State<ScribeScreen> {
                           _listening ? t('voice.listening') : t('scribe.mode_prompt'),
                         ),
                       ),
+                      OutlinedButton.icon(
+                        onPressed: _polish,
+                        icon: const Icon(Icons.auto_fix_high_outlined),
+                        label: Text(t('scribe.polish')),
+                      ),
                     ],
                   ),
                 ],
@@ -152,6 +184,7 @@ class _ScribeScreenState extends State<ScribeScreen> {
                             for (final note in _notes)
                               ListTile(
                                 contentPadding: EdgeInsets.zero,
+                                onTap: () => _loadIntoEditor(note),
                                 leading: const Icon(Icons.notes),
                                 title: Text((note['title'] as String?) ?? ''),
                                 subtitle: Text(

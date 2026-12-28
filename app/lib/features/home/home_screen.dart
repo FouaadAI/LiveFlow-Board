@@ -4,9 +4,14 @@ import '../../app.dart';
 import '../../core/i18n/i18n.dart';
 import '../briefing/briefing_screen.dart';
 import '../common/widgets.dart';
+import '../diary/diary_screen.dart';
 import '../emergency/emergency_screen.dart';
+import '../flashcards/flashcards_screen.dart';
+import '../health/health_screen.dart';
 import '../kids/kids_screen.dart';
 import '../mushaf/mushaf_screen.dart';
+import '../prayer/prayer_screen.dart';
+import '../reader/reader_screen.dart';
 import '../recipes/recipes_screen.dart';
 import '../scribe/scribe_screen.dart';
 import '../voice/voice_sheet.dart';
@@ -220,6 +225,31 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.wb_sunny_outlined,
                 label: t('briefing.today'),
                 onTap: () => _openModule('briefing', (_) => const BriefingScreen()),
+              ),
+              _ModuleTile(
+                icon: Icons.auto_stories,
+                label: t('diary.title'),
+                onTap: () => _openModule('diary', (_) => const DiaryScreen()),
+              ),
+              _ModuleTile(
+                icon: Icons.style,
+                label: t('flashcards.title'),
+                onTap: () => _openModule('flashcards', (_) => const FlashcardsScreen()),
+              ),
+              _ModuleTile(
+                icon: Icons.health_and_safety,
+                label: t('health.title'),
+                onTap: () => _openModule('health', (_) => const HealthScreen()),
+              ),
+              _ModuleTile(
+                icon: Icons.schedule,
+                label: t('prayer.title'),
+                onTap: () => _openModule('prayer', (_) => const PrayerScreen()),
+              ),
+              _ModuleTile(
+                icon: Icons.import_contacts,
+                label: t('reader.title'),
+                onTap: () => _openModule('reader', (_) => const ReaderScreen()),
               ),
             ],
           ),

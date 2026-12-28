@@ -181,8 +181,8 @@ void main() {
     final nav = find.byType(NavigationBar);
     expect(find.descendant(of: nav, matching: find.text('الرئيسية')), findsOneWidget);
     expect(find.descendant(of: nav, matching: find.text('النماذج')), findsOneWidget);
-    // Untranslated keys fall back to English.
-    expect(find.text(services.i18n.resolve('home.greeting', 'en')), findsOneWidget);
+    // The greeting is translated to Arabic as well (full 40-language table).
+    expect(find.text(services.i18n.resolve('home.greeting', 'ar')), findsOneWidget);
 
     // Language + RTL metadata is shown in Settings.
     await tester.tap(find.byIcon(Icons.settings_outlined));

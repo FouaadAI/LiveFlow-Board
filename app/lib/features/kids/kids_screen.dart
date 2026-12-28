@@ -3,7 +3,24 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../core/db/content_repository.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/services/app_services.dart';
+import '../../core/services/kids_progress.dart';
 import '../common/widgets.dart';
+
+/// Adapter: kids progress lives in the app DB's `update_state` KV store
+/// (see kids_progress.dart for why there is no kids_progress table).
+class _DbKidsProgressKv implements KidsProgressKv {
+  _DbKidsProgressKv(this._read, this._write);
+
+  final Future<String?> Function(String key) _read;
+  final Future<void> Function(String key, String value) _write;
+
+  @override
+  Future<String?> read(String key) => _read(key);
+
+  @override
+  Future<void> write(String key, String value) => _write(key, value);
+}
 
 class KidsScreen extends StatefulWidget {
   const KidsScreen({super.key});
@@ -24,6 +41,50 @@ class _KidsScreenState extends State<KidsScreen> {
   bool _loading = true;
   final Set<int> _revealed = {};
 
+  /// Single local child profile (Python's kid_profile_id); the app has no
+  /// multi-profile concept yet, so progress is stored under profile 1.
+  static const int _kidProfileId = 1;
+
+  KidsProgressDocument _progress = {};
+  KidsProgressService? _progressService;
+
+  KidsProgressService _progressSvc(AppServices services) {
+    return _progressService ??= KidsProgressService(
+      _DbKidsProgressKv(services.db.getUpdateState, services.db.setUpdateState),
+    );
+  }
+
+  int _starsFor(String activityType, String itemKey) {
+    final entry =
+        _progress['$_kidProfileId']?[kidsProgressItemId(activityType, itemKey)];
+    return entry?.stars ?? 0;
+  }
+
+  int get _totalStars => kidsTotalStars(_progress, _kidProfileId);
+
+  Future<void> _loadProgress(AppServices services) async {
+    _progress = await _progressSvc(services).load();
+    if (mounted) setState(() {});
+  }
+
+  /// Records a practice result (stars = MAX, attempts + 1 — see
+  /// kids_progress.dart) and reloads the in-memory document.
+  Future<KidsProgressResult> _record(
+    AppServices services, {
+    required String activityType,
+    required String itemKey,
+    required int stars,
+  }) async {
+    final result = await _progressSvc(services).recordProgress(
+      kidProfileId: _kidProfileId,
+      activityType: activityType,
+      itemKey: itemKey,
+      starsEarned: stars,
+    );
+    if (result.ok) await _loadProgress(services);
+    return result;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -32,6 +93,7 @@ class _KidsScreenState extends State<KidsScreen> {
 
   Future<void> _init() async {
     final services = AppScope.of(context);
+    await _loadProgress(services);
     final available = <String>[];
     for (final lang in _candidateLangs) {
       final words = await services.content.searchKidsWords(lang, limit: 1);
@@ -91,6 +153,46 @@ class _KidsScreenState extends State<KidsScreen> {
       _words = words;
       _revealed.clear();
     });
+  }
+
+  /// Alphabet practice: speak the letter and record the attempt
+  /// (activity `alphabet_trace`, 1 star — Python record_progress).
+  Future<void> _practiceLetter(AlphabetLetter letter) async {
+    final services = AppScope.of(context);
+    unawaitedRecordLetter(services, letter);
+    try {
+      await services.tts.speak(letter.letter, lang: _lang);
+    } catch (_) {}
+  }
+
+  void unawaitedRecordLetter(AppServices services, AlphabetLetter letter) {
+    _record(
+      services,
+      activityType: 'alphabet_trace',
+      itemKey: letter.letter,
+      stars: 1,
+    );
+  }
+
+  /// Word practice: the child hears the word (TTS), then awards itself
+  /// 1–3 stars; stars keep the MAX and attempts grow (kids_progress.dart).
+  Future<void> _practiceWord(KidsWord word, int stars) async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    await _record(
+      services,
+      activityType: 'vocab_repeat',
+      itemKey: word.conceptKey,
+      stars: stars,
+    );
+    await _speak(word);
+    if (mounted) {
+      showAppSnack(
+        context,
+        '${t('kids.practice')}: ${'★' * _starsFor('vocab_repeat', word.conceptKey)}'
+        '${'☆' * (3 - _starsFor('vocab_repeat', word.conceptKey))}',
+      );
+    }
   }
 
   Future<void> _speak(KidsWord word) async {
@@ -164,9 +266,7 @@ class _KidsScreenState extends State<KidsScreen> {
                                     padding: const EdgeInsetsDirectional.only(end: 8),
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(14),
-                                      onTap: () => services.tts
-                                          .speak(letter.letter, lang: _lang)
-                                          .catchError((_) {}),
+                                      onTap: () => _practiceLetter(letter),
                                       child: Container(
                                         width: 56,
                                         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -217,9 +317,21 @@ class _KidsScreenState extends State<KidsScreen> {
                             ],
                           ),
                         ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          '${t('kids.practice_total')}: $_totalStars ★',
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
                       SectionCard(
                         title: t('kids.vocabulary'),
                         icon: Icons.style_outlined,
+                        trailing: StatusPill(
+                          label: '★ $_totalStars',
+                          color: Colors.amber,
+                          icon: Icons.star,
+                        ),
                         child: _words.isEmpty
                             ? Text(t('common.no_data'), style: theme.textTheme.bodyMedium)
                             : Column(
@@ -238,13 +350,6 @@ class _KidsScreenState extends State<KidsScreen> {
                                         ].join(' '),
                                         style: theme.textTheme.titleMedium,
                                       ),
-                                      subtitle: _revealed.contains(word.id)
-                                          ? Text(
-                                              word.syllabified != null
-                                                  ? '${word.syllabified} · ${word.ttsText ?? word.word}'
-                                                  : (word.ttsText ?? word.word),
-                                            )
-                                          : null,
                                       trailing: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
@@ -261,6 +366,46 @@ class _KidsScreenState extends State<KidsScreen> {
                                             tooltip: t('mushaf.play'),
                                             icon: const Icon(Icons.volume_up_outlined),
                                             onPressed: () => _speak(word),
+                                          ),
+                                        ],
+                                      ),
+                                      // Practice row: self-awarded stars
+                                      // (1–3) recorded via record_progress
+                                      // semantics; filled stars show the
+                                      // stored MAX for this word.
+                                      subtitle: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          if (_revealed.contains(word.id))
+                                            Text(
+                                              word.syllabified != null
+                                                  ? '${word.syllabified} · ${word.ttsText ?? word.word}'
+                                                  : (word.ttsText ?? word.word),
+                                            ),
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                t('kids.practice'),
+                                                style: theme.textTheme.labelSmall,
+                                              ),
+                                              for (var star = 1; star <= 3; star++)
+                                                IconButton(
+                                                  tooltip: '${t('kids.stars')}: $star',
+                                                  visualDensity: VisualDensity.compact,
+                                                  icon: Icon(
+                                                    star <=
+                                                            _starsFor('vocab_repeat',
+                                                                word.conceptKey)
+                                                        ? Icons.star
+                                                        : Icons.star_border,
+                                                    color: Colors.amber,
+                                                    size: 20,
+                                                  ),
+                                                  onPressed: () =>
+                                                      _practiceWord(word, star),
+                                                ),
+                                            ],
                                           ),
                                         ],
                                       ),

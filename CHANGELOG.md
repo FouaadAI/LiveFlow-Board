@@ -6,6 +6,47 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Funktions-Vollausbau – 2026-12-28 (alle vorgeplanten Funktionen in der Flutter-App):
+
+- **Tagebuch & Vektorsuche:** `DiaryService` + Screen über `diary_entries`/
+  `diary_embeddings`; das Embedding ist der exakte Dart-Port des Python-
+  Verfahrens (deterministische gehashte Char-N-Gramme, dim=128, SHA-256,
+  L2-normiert, Blob byte-kompatibel zu `struct.pack("128f")`,
+  Modellname `liveflow-ngram-v1`) — vollständig offline, Cosine-Suche mit
+  lazy erzeugten Vektoren.
+- **Lernkarten SM-2:** `FlashcardService` + Lern-Session; SM-2-Übergänge
+  1:1 aus dem Python-Kern (Ease-Formel, Intervall-Kette 1 → 6 → ×Ease,
+  round-half-to-even, Cap 730 Tage).
+- **Health Coach:** `HealthService` + Screen über `health_routines`/
+  `health_logs` (Routinen-Sessions, Tages-Check-ins, Verlauf,
+  Wochen-Summary, Pomodoro-/Atem-Pläne); Seed-Routinen aus der Python-
+  Senior-Erweiterung (idempotent per Slug).
+- **Gebetszeiten:** `PrayerService` als exakter Port der Python-Astronomie
+  (Methoden MWL/ISNA/Egypt/Karachi, Asr-Faktor Standard/Hanafi,
+  High-Latitude-Fallback) mit Golden-Tests gegen die Python-Referenz;
+  Screen mit Tagesliste, Countdown und Standort-/Methoden-Einstellungen.
+- **E-Book-Reader:** `ReaderService` + Screen über `books_library`/
+  `book_sentences`/`reading_clips` (Import per Satz-Split wie Python,
+  Positions-Persistenz, Clips).
+- **Küche vervollständigt:** Portions-Skalierung (Python-`scale`, Faktor
+  0,5–4,0, Half-Even-Rundung) und Schritt-für-Schritt-Kochmodus mit
+  Countdown-Timern.
+- **Kids-Praxismodus:** Sterne-Fortschritt (0–3, MAX-Regel wie Python)
+  mit TTS-Feedback; Persistenz über das vorhandene `update_state`-KV,
+  weil `kids_learn.db` in der App read-only ist (Tabellen-Vorschlag im
+  Vollausbau-Bericht).
+- **Scribe & Notfall:** `naive_polish`/`detect_writing_trigger` portiert
+  (Polieren-Aktion im Editor, Notiz-Restore in den Editor); Notfall:
+  Sperrbildschirm-Kurzinfo, Gast-Modul-Allowlist und „Alles stoppen"
+  (PanicStop-Port über TTS/STT/Audio-APIs).
+- **i18n komplett:** 792 Keys × 40 Sprachen vollständig belegt (vorher
+  618 Keys, 33 Sprachen leer); Paritätstest (Sprachen × Keys +
+  Platzhalter-Parität + RTL-Menge ar/he/fa/ur) läuft in der Testsuite mit.
+- **Home:** Neue Modul-Kacheln für Tagebuch, Lernkarten, Gesundheit,
+  Gebetszeiten und Reader.
+- Verifikation: `flutter analyze` ohne Befunde, `flutter test` vollständig
+  grün (288 Tests vor i18n-Abschluss; Endstand siehe Vollausbau-Bericht).
+
 Runde 2 – 2026-12-27 (Blocker-Runde nach Phase-1-Audit):
 
 - **Build-Blocker behoben:** `app/lib/core/models/model_registry.dart`,

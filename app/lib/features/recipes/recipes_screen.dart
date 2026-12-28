@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/db/content_repository.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/services/app_services.dart';
+import '../../core/services/recipe_scaling.dart';
 import '../common/widgets.dart';
 
 class RecipesScreen extends StatefulWidget {
@@ -43,7 +47,6 @@ class _RecipesScreenState extends State<RecipesScreen> {
 
   void _openDetail(RecipeSummary summary) {
     final services = AppScope.of(context);
-    final t = context.tr;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -52,93 +55,13 @@ class _RecipesScreenState extends State<RecipesScreen> {
         expand: false,
         initialChildSize: 0.8,
         maxChildSize: 0.95,
-        builder: (context, scrollController) => FutureBuilder<RecipeDetail?>(
-          future: services.content.getRecipe(summary.id),
-          builder: (context, snapshot) {
-            final detail = snapshot.data;
-            if (detail == null) {
-              return Center(
-                child: snapshot.connectionState == ConnectionState.waiting
-                    ? const CircularProgressIndicator()
-                    : Text(t('recipes.empty')),
-              );
-            }
-            final s = detail.summary;
-            return ListView(
-              controller: scrollController,
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-              children: [
-                Text(s.title, style: Theme.of(context).textTheme.headlineSmall),
-                if (s.summary != null && s.summary!.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(s.summary!),
-                ],
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (s.cuisine != null) Chip(label: Text(s.cuisine!)),
-                    if (s.category != null) Chip(label: Text(s.category!)),
-                    if (s.prepMinutes != null)
-                      Chip(label: Text('${t('recipes.minutes')}: ${s.prepMinutes}')),
-                    if (s.cookMinutes != null)
-                      Chip(label: Text('${t('recipes.minutes')}: ${s.cookMinutes}')),
-                    if (s.servings != null)
-                      Chip(label: Text('${t('recipes.servings')}: ${s.servings}')),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(t('recipes.ingredients'), style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 6),
-                for (final ingredient in detail.ingredients)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Text('• ${_formatIngredient(ingredient)}'),
-                  ),
-                const SizedBox(height: 16),
-                Text(t('recipes.steps'), style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 6),
-                for (var i = 0; i < detail.steps.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Text('${i + 1}. ${_formatStep(detail.steps[i])}'),
-                  ),
-                if (detail.sourceName != null) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    '${t('models.source')}: ${detail.sourceName}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ],
-            );
-          },
+        builder: (context, scrollController) => _RecipeDetailSheet(
+          services: services,
+          summary: summary,
+          scrollController: scrollController,
         ),
       ),
     );
-  }
-
-  String _formatIngredient(dynamic ingredient) {
-    if (ingredient is String) return ingredient;
-    if (ingredient is Map) {
-      final parts = <String>[];
-      for (final key in ['amount', 'unit', 'name', 'item', 'ingredient']) {
-        final value = ingredient[key];
-        if (value != null && '$value'.trim().isNotEmpty) parts.add('$value'.trim());
-      }
-      if (parts.isNotEmpty) return parts.join(' ');
-    }
-    return '$ingredient';
-  }
-
-  String _formatStep(dynamic step) {
-    if (step is String) return step;
-    if (step is Map) {
-      final text = step['text'] ?? step['instruction'] ?? step['step'];
-      if (text != null) return '$text';
-    }
-    return '$step';
   }
 
   @override
@@ -216,6 +139,425 @@ class _RecipesScreenState extends State<RecipesScreen> {
                           },
                         ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Recipe detail with a servings stepper (ingredient amounts scale live,
+/// via recipe_scaling.dart — the Python `RecipesEngine.scale` port) and
+/// an entry point into the step-by-step cook mode.
+class _RecipeDetailSheet extends StatefulWidget {
+  const _RecipeDetailSheet({
+    required this.services,
+    required this.summary,
+    required this.scrollController,
+  });
+
+  final AppServices services;
+  final RecipeSummary summary;
+  final ScrollController scrollController;
+
+  @override
+  State<_RecipeDetailSheet> createState() => _RecipeDetailSheetState();
+}
+
+class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
+  RecipeDetail? _detail;
+  bool _loaded = false;
+
+  /// Current scaling factor; bounded by recipeScaleMin..recipeScaleMax.
+  double _factor = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.services.content.getRecipe(widget.summary.id).then((detail) {
+      if (!mounted) return;
+      setState(() {
+        _detail = detail;
+        _loaded = true;
+      });
+    });
+  }
+
+  int? get _baseServings => _detail?.summary.servings;
+
+  /// Target servings implied by the current factor (null without a base).
+  double? get _targetServings {
+    final base = _baseServings;
+    if (base == null) return null;
+    return scaleServings(base, _factor);
+  }
+
+  void _setFactor(double factor) {
+    setState(() {
+      _factor = factor.clamp(recipeScaleMin, recipeScaleMax).toDouble();
+    });
+  }
+
+  void _stepServings(int delta) {
+    final base = _baseServings;
+    final target = _targetServings;
+    if (base == null || target == null) return;
+    final next = (target + delta).clamp(1, 999).toDouble();
+    _setFactor(next / base);
+  }
+
+  void _openCookMode(RecipeDetail detail) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _CookModeSheet(
+        services: widget.services,
+        title: detail.summary.title,
+        steps: parseCookingSteps(detail.steps),
+      ),
+    );
+  }
+
+  String _formatIngredient(dynamic ingredient) {
+    if (ingredient is String) return ingredient;
+    if (ingredient is Map) {
+      final amount = ingredient['amount'];
+      final parts = <String>[
+        if (amount != null && formatAmount(amount).isNotEmpty) formatAmount(amount),
+        if (ingredient['unit'] != null && '${ingredient['unit']}'.trim().isNotEmpty)
+          '${ingredient['unit']}'.trim(),
+        if (ingredient['name'] != null && '${ingredient['name']}'.trim().isNotEmpty)
+          '${ingredient['name']}'.trim(),
+      ];
+      if (parts.isNotEmpty) return parts.join(' ');
+      // Fallback for packs with different key names.
+      final fallback = <String>[];
+      for (final key in ['amount', 'unit', 'name', 'item', 'ingredient']) {
+        final value = ingredient[key];
+        if (value != null && '$value'.trim().isNotEmpty) {
+          fallback.add(key == 'amount' ? formatAmount(value) : '$value'.trim());
+        }
+      }
+      if (fallback.isNotEmpty) return fallback.join(' ');
+    }
+    return '$ingredient';
+  }
+
+  String _formatStep(dynamic step) {
+    if (step is String) return step;
+    if (step is Map) {
+      final text = step['text'] ?? step['instruction'] ?? step['step'];
+      if (text != null) return '$text';
+    }
+    return '$step';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tr;
+    final detail = _detail;
+    if (detail == null) {
+      return Center(
+        child: _loaded
+            ? Text(t('recipes.empty'))
+            : const CircularProgressIndicator(),
+      );
+    }
+    final s = detail.summary;
+    final scaledIngredients = scaleIngredients(detail.ingredients, _factor);
+    final targetServings = _targetServings;
+    return ListView(
+      controller: widget.scrollController,
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+      children: [
+        Text(s.title, style: Theme.of(context).textTheme.headlineSmall),
+        if (s.summary != null && s.summary!.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(s.summary!),
+        ],
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (s.cuisine != null) Chip(label: Text(s.cuisine!)),
+            if (s.category != null) Chip(label: Text(s.category!)),
+            if (s.prepMinutes != null)
+              Chip(label: Text('${t('recipes.minutes')}: ${s.prepMinutes}')),
+            if (s.cookMinutes != null)
+              Chip(label: Text('${t('recipes.minutes')}: ${s.cookMinutes}')),
+            if (s.servings != null)
+              Chip(label: Text('${t('recipes.servings')}: ${s.servings}')),
+          ],
+        ),
+        const SizedBox(height: 16),
+        // Servings / factor stepper: amounts below scale live.
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                targetServings != null
+                    ? '${t('recipes.servings')}: ${formatAmount(targetServings)} '
+                        '(${_factor.toStringAsFixed(2)}x)'
+                    : '${t('recipes.scale_factor')}: ${_factor.toStringAsFixed(2)}x',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            IconButton(
+              tooltip: t('recipes.scale_less'),
+              onPressed: _factor > recipeScaleMin
+                  ? () => _baseServings != null
+                      ? _stepServings(-1)
+                      : _setFactor(_factor - 0.5)
+                  : null,
+              icon: const Icon(Icons.remove_circle_outline),
+            ),
+            IconButton(
+              tooltip: t('recipes.scale_more'),
+              onPressed: _factor < recipeScaleMax
+                  ? () => _baseServings != null
+                      ? _stepServings(1)
+                      : _setFactor(_factor + 0.5)
+                  : null,
+              icon: const Icon(Icons.add_circle_outline),
+            ),
+            TextButton(
+              onPressed: _factor == 1.0 ? null : () => _setFactor(1.0),
+              child: Text(t('recipes.scale_reset')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(t('recipes.ingredients'), style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 6),
+        for (final ingredient in scaledIngredients)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Text('• ${_formatIngredient(ingredient)}'),
+          ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Text(t('recipes.steps'), style: Theme.of(context).textTheme.titleMedium),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: detail.steps.isEmpty ? null : () => _openCookMode(detail),
+              icon: const Icon(Icons.play_circle_outline),
+              label: Text(t('recipes.cook_mode')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        for (var i = 0; i < detail.steps.length; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Text('${i + 1}. ${_formatStep(detail.steps[i])}'),
+          ),
+        if (detail.sourceName != null) ...[
+          const SizedBox(height: 16),
+          Text(
+            '${t('models.source')}: ${detail.sourceName}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Step-by-step cook mode: one step at a time, previous/next navigation,
+/// and a pausable countdown for steps that carry `timer_sec`
+/// (Python `RecipesEngine.cooking_steps` metadata). The periodic timer is
+/// always cancelled in [dispose].
+class _CookModeSheet extends StatefulWidget {
+  const _CookModeSheet({
+    required this.services,
+    required this.title,
+    required this.steps,
+  });
+
+  final AppServices services;
+  final String title;
+  final List<CookingStep> steps;
+
+  @override
+  State<_CookModeSheet> createState() => _CookModeSheetState();
+}
+
+class _CookModeSheetState extends State<_CookModeSheet> {
+  int _index = 0;
+  StepCountdown? _countdown;
+  Timer? _timer;
+
+  CookingStep? get _step =>
+      widget.steps.isEmpty ? null : widget.steps[_index];
+
+  @override
+  void initState() {
+    super.initState();
+    _armTimerForCurrentStep();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+    super.dispose();
+  }
+
+  void _armTimerForCurrentStep() {
+    _timer?.cancel();
+    _timer = null;
+    final seconds = _step?.timerSec;
+    _countdown = seconds == null ? null : StepCountdown(seconds);
+  }
+
+  void _toggleTimer() {
+    final countdown = _countdown;
+    if (countdown == null) return;
+    setState(() {
+      if (countdown.isRunning) {
+        countdown.pause();
+        _timer?.cancel();
+        _timer = null;
+      } else {
+        countdown.start();
+        _timer?.cancel();
+        _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+          if (!mounted) return;
+          setState(() {
+            if (countdown.tick()) {
+              _timer?.cancel();
+              _timer = null;
+            }
+          });
+        });
+      }
+    });
+  }
+
+  void _resetTimer() {
+    _timer?.cancel();
+    _timer = null;
+    setState(() => _countdown?.reset());
+  }
+
+  void _goTo(int index) {
+    if (index < 0 || index >= widget.steps.length) return;
+    setState(() {
+      _index = index;
+      _armTimerForCurrentStep();
+    });
+  }
+
+  Future<void> _speakStep() async {
+    final step = _step;
+    if (step == null) return;
+    final t = context.tr;
+    try {
+      await widget.services.tts.speak(
+        '${t('recipes.step_of', args: {'current': '${_index + 1}', 'total': '${widget.steps.length}'})}: ${step.text}',
+        lang: widget.services.settings.lang,
+      );
+    } catch (_) {
+      if (mounted) showAppSnack(context, t('voice.unavailable'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tr;
+    final theme = Theme.of(context);
+    final step = _step;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(widget.title, style: theme.textTheme.titleLarge),
+          const SizedBox(height: 6),
+          Text(
+            t('recipes.step_of', args: {
+              'current': '${widget.steps.isEmpty ? 0 : _index + 1}',
+              'total': '${widget.steps.length}',
+            }),
+            style: theme.textTheme.labelLarge,
+          ),
+          const SizedBox(height: 16),
+          if (step == null)
+            Text(t('recipes.empty'))
+          else ...[
+            Text(step.text, style: theme.textTheme.titleMedium),
+            if (_countdown != null) ...[
+              const SizedBox(height: 20),
+              Text(
+                formatCountdown(_countdown!.remainingSeconds),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: _countdown!.isFinished
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _countdown!.isFinished ? null : _toggleTimer,
+                    icon: Icon(_countdown!.isRunning ? Icons.pause : Icons.play_arrow),
+                    label: Text(
+                      _countdown!.isRunning
+                          ? t('recipes.timer_pause')
+                          : t('recipes.timer_start'),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _resetTimer,
+                    icon: const Icon(Icons.restart_alt),
+                    label: Text(t('recipes.timer_reset')),
+                  ),
+                ],
+              ),
+              if (_countdown!.isFinished)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    t('recipes.timer_done'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(color: theme.colorScheme.error),
+                  ),
+                ),
+            ],
+          ],
+          const SizedBox(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _index > 0 ? () => _goTo(_index - 1) : null,
+                icon: const Icon(Icons.arrow_back),
+                label: Text(t('recipes.step_prev')),
+              ),
+              IconButton(
+                tooltip: t('mushaf.play'),
+                onPressed: step == null ? null : _speakStep,
+                icon: const Icon(Icons.volume_up_outlined),
+              ),
+              FilledButton.icon(
+                onPressed: _index < widget.steps.length - 1
+                    ? () => _goTo(_index + 1)
+                    : null,
+                icon: const Icon(Icons.arrow_forward),
+                label: Text(t('recipes.step_next')),
+              ),
+            ],
           ),
         ],
       ),
