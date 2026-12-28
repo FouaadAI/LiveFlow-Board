@@ -25,6 +25,7 @@ import '../runtime/chat_engine.dart';
 import '../runtime/intent_executor.dart';
 import '../runtime/model_lifecycle_manager.dart';
 import '../runtime/native_ai_bridge.dart';
+import '../runtime/piper_tts.dart';
 import '../runtime/resource_arbiter.dart';
 import '../runtime/voice_pipeline.dart';
 import '../runtime/whisper_stt.dart';
@@ -239,8 +240,45 @@ class AppServices {
     final updates = updateService ?? UpdateService();
     final arbiter = ResourceArbiter();
     final lifecycle = ModelLifecycleManager(arbiter);
-    final ttsBackend = tts ?? FlutterTtsBackend();
-    // One shared backend speaks for the whole app: push the persisted
+    // One native bridge shared by the speech composites below (same
+    // method channel; the resource classes keep their own state).
+    final aiBridge = NativeAiBridge();
+    // One shared text-to-speech service for the whole app: the local
+    // Piper voice from the installed voice pack when it can serve, the
+    // device voice as the honest fallback. Tests inject their own
+    // backend and skip the composite entirely.
+    final TtsBackend ttsBackend;
+    if (tts != null) {
+      ttsBackend = tts;
+    } else {
+      final piperBackend = PiperTtsBackend(
+        voiceLocator: PiperVoiceLocator(dataRoot),
+        synthesizerFactory: (voicePath) => NativeTtsResource(
+          id: 'voice.piper',
+          voicePath: voicePath,
+          bridge: aiBridge,
+        ),
+        player: PlatformAudioPlaybackBackend(
+          channel: const MethodChannel('com.fouaadai.liveflow/tts_audio'),
+        ),
+        langProvider: () => settingsController.value.lang,
+        activate: (resource) => lifecycle.activate(resource),
+        synthDir: () async {
+          final dir = Directory(p.join(dataRoot, '.staging', 'tts'));
+          await dir.create(recursive: true);
+          return dir;
+        },
+        nativeProbe: () async {
+          final status = await aiBridge.runtimeStatus();
+          return status['piper'] == true;
+        },
+      );
+      ttsBackend = CompositeTtsBackend(
+        primary: piperBackend,
+        fallback: FlutterTtsBackend(),
+      );
+    }
+    // The shared backend speaks for the whole app: push the persisted
     // global speech-rate factor into it so every TTS path (Kids, Reader,
     // Diary, Senior, Emergency, Mushaf, voice answers) uses the same,
     // deliberately slower tempo.
@@ -253,7 +291,6 @@ class AppServices {
     if (stt != null) {
       sttBackend = stt;
     } else {
-      final aiBridge = NativeAiBridge();
       final whisperBackend = WhisperSttBackend(
         modelLocator: WhisperModelLocator(dataRoot),
         transcriberFactory: (modelPath) => NativeSttResource(

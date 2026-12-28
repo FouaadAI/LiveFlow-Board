@@ -52,9 +52,11 @@ class NativeChatError extends NativeChatEvent {
 /// (`com.fouaadai.liveflow/ai`).
 ///
 /// The Kotlin side (`NativeAi.kt`) loads `libliveflow_ai.so` (JNI wrapper
-/// around llama.cpp and whisper.cpp; Piper is not bundled yet). When the
-/// library is missing or fails to load, the channel answers with the honest
-/// error code `NATIVE_UNAVAILABLE`; the app never fakes a native call.
+/// around llama.cpp and whisper.cpp; the Piper entry points resolve an
+/// optional `libliveflow_piper.so` through the same facade). When a
+/// library is missing or fails to load, the channel answers with the
+/// honest error code `NATIVE_UNAVAILABLE`; the app never fakes a native
+/// call.
 class NativeAiBridge {
   NativeAiBridge({MethodChannel? channel, EventChannel? chatEventChannel})
       : _channel = channel ?? const MethodChannel('com.fouaadai.liveflow/ai'),
@@ -179,8 +181,18 @@ class NativeAiBridge {
   Future<void> loadTts({required String voicePath}) =>
       _invoke<void>('loadTts', {'voicePath': voicePath});
 
-  Future<String> synthesize({required String text, required String outputPath}) async {
-    final result = await _invoke<String>('synthesize', {'text': text, 'outputPath': outputPath});
+  /// Synthesizes [text] with the loaded Piper voice into a WAV file at
+  /// [outputPath] and returns the path. [lengthScale] is Piper's
+  /// duration scale (see `TtsSpeechRate.piperLengthScaleFor`): values
+  /// above 1 speak slower. When omitted the native side uses 1.0.
+  Future<String> synthesize({
+    required String text,
+    required String outputPath,
+    double? lengthScale,
+  }) async {
+    final args = <String, dynamic>{'text': text, 'outputPath': outputPath};
+    if (lengthScale != null) args['lengthScale'] = lengthScale;
+    final result = await _invoke<String>('synthesize', args);
     return result ?? outputPath;
   }
 
@@ -392,7 +404,22 @@ class NativeSttResource implements SttTranscriber {
       _bridge.transcribe(audioPath, language: language);
 }
 
-class NativeTtsResource implements RuntimeResource {
+/// A loadable text-to-speech engine: a [RuntimeResource] that renders
+/// text with one installed voice into WAV files.
+abstract class TtsSynthesizer implements RuntimeResource {
+  String get voicePath;
+
+  /// Renders [text] into a WAV file at [outputPath] and returns the
+  /// path. [lengthScale] is the engine's duration scale (Piper:
+  /// `1 / speed factor`); null keeps the engine default of 1.0.
+  Future<String> synthesize({
+    required String text,
+    required String outputPath,
+    double? lengthScale,
+  });
+}
+
+class NativeTtsResource implements TtsSynthesizer {
   NativeTtsResource({
     required this.id,
     required this.voicePath,
@@ -401,6 +428,8 @@ class NativeTtsResource implements RuntimeResource {
 
   @override
   final String id;
+
+  @override
   final String voicePath;
   final NativeAiBridge _bridge;
   bool _loaded = false;
@@ -427,6 +456,15 @@ class NativeTtsResource implements RuntimeResource {
     }
   }
 
-  Future<String> synthesize({required String text, required String outputPath}) =>
-      _bridge.synthesize(text: text, outputPath: outputPath);
+  @override
+  Future<String> synthesize({
+    required String text,
+    required String outputPath,
+    double? lengthScale,
+  }) =>
+      _bridge.synthesize(
+        text: text,
+        outputPath: outputPath,
+        lengthScale: lengthScale,
+      );
 }

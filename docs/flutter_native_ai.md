@@ -85,8 +85,15 @@ The app is fully functional without the engine libraries:
   `UnsatisfiedLinkError` (or any load failure) every native entry point
   reports `NATIVE_UNAVAILABLE`.
 - Speech-to-text then falls back to the platform/plugin path, TTS to
-  `flutter_tts` (see `NativeAi.kt` header comment). Piper TTS is **not**
-  bundled.
+  `flutter_tts` (see `NativeAi.kt` header comment). The Piper path is
+  fully wired — Dart composite backend with pack voice selection,
+  Kotlin channel handlers and the JNI facade entry points
+  (`lf_piper_load` / `lf_piper_synthesize` / `lf_piper_unload` /
+  `lf_piper_loaded` in an optional `libliveflow_piper.so`) — but the
+  Piper **engine library itself is not bundled yet**: the facade then
+  reports `piper: false` in the runtime status, the Dart probe vetoes
+  synthesis and the device voice serves. No layer claims Piper while
+  the engine is absent.
 - The Dart side treats the native engine as an optional accelerator:
   model management, downloads, content and all offline features work
   without it; only on-device LLM chat and Whisper transcription require

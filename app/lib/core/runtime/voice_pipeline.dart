@@ -50,6 +50,24 @@ abstract class TtsBackend {
   void setRateFactor(double factor) {}
 }
 
+/// Which engine produced an utterance: the local Piper voice from the
+/// installed voice pack or the device (OS) speech engine. Surfaced so
+/// the UI can state honestly which voice spoke — the offline voice is
+/// never claimed when the device engine did the work.
+enum TtsEngine { piper, device }
+
+/// Optional surface of a [TtsBackend] that reports which engine spoke
+/// (see [TtsEngine]). The settings screen labels the spoken voice next
+/// to the speech-rate control with it; backends that do not report
+/// simply show nothing.
+abstract class TtsEngineReporter {
+  /// The engine that produced the most recent utterance, when known.
+  TtsEngine? get lastSpokenEngine;
+
+  /// Emits the engine of every finished utterance.
+  Stream<TtsEngine> get spokenEngines;
+}
+
 /// Why a speech-to-text listen produced no usable text. Kept distinct so
 /// the UI can tell the user the real reason instead of one dead-end
 /// message for every failure.

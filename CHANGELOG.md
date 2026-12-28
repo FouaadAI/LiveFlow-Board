@@ -6,6 +6,53 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Piper-Sprachausgabe (Audit Change-Set 4, Befund 20) – 2026-12-28:
+
+- **Piper ist jetzt durchgehend verdrahtet:** Neuer
+  `CompositeTtsBackend` als der eine gemeinsame Sprachdienst der App —
+  Piper zuerst, OS-TTS (`flutter_tts`) als ehrlicher Fallback. Alle
+  Vorlese-Pfade (Kids, Reader, Diary, Senior, Emergency, Recipes,
+  Mushaf, Voice-Antworten) laufen darüber; der PanicStop stoppt auch
+  Piper (eigener Player-Kanal, Segment-Stopp zwischen den Sätzen).
+  Bisher wurde `NativeTtsResource` nirgends genutzt und das
+  installierte 2,33-GB-Stimmen-Pack erzeugte keinen einzigen Laut.
+- **Stimmen aus dem Pack, Sprache = App-Sprache:** Der
+  `PiperVoiceLocator` wählt die Stimme aus dem installierten Pack nach
+  einer dokumentierten Zuordnung (exakter Sprach-Tag vor Basis-Sprache,
+  z. B. `en-GB` mit eigener Stimme vor `en`). 38 der 40 App-Sprachen
+  haben eine Pack-Stimme; Kroatisch und Malaiisch haben keine — dort
+  spricht ehrlich die Geräte-Stimme (im Python-Entwurf bereits als
+  bekannte Lücke vermerkt). Eine Stimme ohne ihre `.onnx.json`-Konfig
+  zählt nicht als installiert.
+- **Tempo:** Der zentrale Sprechgeschwindigkeits-Faktor wirkt auf
+  Piper über `length_scale = 1/Faktor` — derselbe Regler, dieselbe
+  Wirkung wie bei der Geräte-Stimme.
+- **Segmentierung:** Lange Texte werden mit dem satzweisen Splitter
+  des Readers (Python-Parität: Abkürzungs- und Dezimal-Schutz)
+  zerlegt, satzweise synthetisiert und in Reihenfolge abgespielt;
+  Segment-Dateien werden danach gelöscht.
+- **Native Kette geschlossen:** Bridge-Vertrag `TtsSynthesizer` mit
+  `lengthScale`-Übergabe, echte Kotlin-Handler für
+  `loadTts`/`synthesize`/`unloadTts` (Synthese auf einem
+  Hintergrund-Thread), eigener Wiedergabe-Kanal
+  `com.fouaadai.liveflow/tts_audio` mit zweitem MediaPlayer (keine
+  vermischten Completion-Events mit dem Mushaf-Player) und
+  JNI-Facade, die eine optionale `libliveflow_piper.so`
+  (`lf_piper_*`-Symbole) lädt und `piper` im Runtime-Status nur dann
+  meldet, wenn die Engine-Bibliothek wirklich an Bord ist.
+- **Ehrliche Grenze:** Die Engine-Bibliothek selbst (ONNX-Runtime +
+  espeak-ng-Phonemisierung) ist in diesem Build noch nicht gebündelt —
+  das Pack enthält nur die Stimmen-Modelle. Bis ein natives
+  Piper-Modul landet, meldet die Probe ehrlich „nicht verfügbar", die
+  Geräte-Stimme spricht, und nirgends wird Piper behauptet. Die
+  komplette Verdrahtung ist per Fake-Native-TTS Ende-zu-Ende getestet
+  (Stimmenwahl inkl. Arabisch, Tempo-Umrechnung, Segmentierung,
+  Stopp, Fallback, Engine-Kennzeichnung).
+- **Sichtbarkeit:** Die Einstellungen zeigen unter dem
+  Tempo-Regler, welche Stimme zuletzt gesprochen hat
+  („Mit der Piper-Offline-Stimme gesprochen" / „Mit der
+  Geräte-Stimme gesprochen", neue Texte in allen 40 Sprachen).
+
 Whisper-Spracherkennung (Audit Change-Set 3, Befund 19) – 2026-12-28:
 
 - **Whisper ist jetzt echt verdrahtet:** Das installierte Whisper-Pack

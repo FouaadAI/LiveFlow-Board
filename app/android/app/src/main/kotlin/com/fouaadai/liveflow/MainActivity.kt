@@ -27,6 +27,7 @@ class MainActivity : FlutterActivity() {
         private const val AI_CHANNEL = "com.fouaadai.liveflow/ai"
         private const val AI_CHAT_EVENTS_CHANNEL = "com.fouaadai.liveflow/ai_chat_events"
         private const val AUDIO_CHANNEL = "com.fouaadai.liveflow/audio"
+        private const val TTS_AUDIO_CHANNEL = "com.fouaadai.liveflow/tts_audio"
         private const val RECORDER_CHANNEL = "com.fouaadai.liveflow/recorder"
         private const val SECURE_STORAGE_CHANNEL = "com.fouaadai.liveflow/secure_storage"
         private const val BACKGROUND_DOWNLOAD_CHANNEL = "com.fouaadai.liveflow/background_download"
@@ -34,6 +35,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private var audioPlayer: AudioPlayerController? = null
+    private var ttsAudioPlayer: AudioPlayerController? = null
     private var audioRecorder: AudioRecorderController? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var secureTokenStore: SecureTokenStore? = null
@@ -43,6 +45,10 @@ class MainActivity : FlutterActivity() {
     // back to the main thread before they reach the EventChannel sink.
     private val chatExecutor = Executors.newSingleThreadExecutor()
     private val chatRunning = AtomicBoolean(false)
+
+    // Piper synthesis runs on its own background thread so the UI thread
+    // stays free; results are posted back to the main thread.
+    private val ttsExecutor = Executors.newSingleThreadExecutor()
     private var chatEventSink: EventChannel.EventSink? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -67,6 +73,7 @@ class MainActivity : FlutterActivity() {
         configureAiChannel(MethodChannel(messenger, AI_CHANNEL))
         configureAiChatEvents(EventChannel(messenger, AI_CHAT_EVENTS_CHANNEL))
         configureAudioChannel(MethodChannel(messenger, AUDIO_CHANNEL))
+        configureTtsAudioChannel(MethodChannel(messenger, TTS_AUDIO_CHANNEL))
         configureRecorderChannel(MethodChannel(messenger, RECORDER_CHANNEL))
         configureSecureStorageChannel(MethodChannel(messenger, SECURE_STORAGE_CHANNEL))
         configureBackgroundDownloadChannel(MethodChannel(messenger, BACKGROUND_DOWNLOAD_CHANNEL))
@@ -83,8 +90,11 @@ class MainActivity : FlutterActivity() {
                             "reason" to if (NativeAi.available) "" else "NATIVE_UNAVAILABLE",
                             "llama" to status.llama,
                             "whisper" to status.whisper,
-                            // Piper has no Android native build; flutter_tts is the fallback.
-                            "piper" to false,
+                            // True only when the facade actually loaded
+                            // a Piper engine library; while none is
+                            // bundled the Dart side falls back to
+                            // flutter_tts and never claims Piper.
+                            "piper" to status.piper,
                         ),
                     )
                 }
@@ -198,11 +208,45 @@ class MainActivity : FlutterActivity() {
                     NativeAi.unloadStt()
                     result.success(null)
                 }
-                "loadTts", "synthesize", "unloadTts" -> result.error(
-                    "NATIVE_UNAVAILABLE",
-                    "Piper TTS runtime is not bundled in this build; flutter_tts is used as fallback",
-                    call.method,
-                )
+                "loadTts" -> {
+                    val voicePath = call.argument<String>("voicePath")
+                    if (voicePath.isNullOrEmpty()) {
+                        result.error("TTS_LOAD_FAILED", "voicePath is required", null)
+                        return@setMethodCallHandler
+                    }
+                    val error = NativeAi.loadTts(voicePath)
+                    if (error == null) {
+                        result.success(null)
+                    } else {
+                        val code = if (error == "NATIVE_UNAVAILABLE") error else "TTS_LOAD_FAILED"
+                        result.error(code, error, null)
+                    }
+                }
+                "synthesize" -> {
+                    val text = call.argument<String>("text") ?: ""
+                    val outputPath = call.argument<String>("outputPath") ?: ""
+                    val lengthScale = call.argument<Double>("lengthScale")?.toFloat() ?: 1.0f
+                    if (outputPath.isEmpty()) {
+                        result.error("TTS_FAILED", "outputPath is required", null)
+                        return@setMethodCallHandler
+                    }
+                    // Synthesis is CPU-heavy: run it on the TTS executor
+                    // and post the result back to the main thread.
+                    ttsExecutor.execute {
+                        try {
+                            val path = NativeAi.synthesize(text, outputPath, lengthScale)
+                            mainHandler.post { result.success(path) }
+                        } catch (error: NativeAiException) {
+                            mainHandler.post { result.error(error.code, error.message, null) }
+                        } catch (error: Throwable) {
+                            mainHandler.post { result.error("TTS_FAILED", error.message, null) }
+                        }
+                    }
+                }
+                "unloadTts" -> {
+                    NativeAi.unloadTts()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -237,6 +281,54 @@ class MainActivity : FlutterActivity() {
     private fun configureAudioChannel(channel: MethodChannel) {
         val controller = AudioPlayerController(channel)
         audioPlayer = controller
+        channel.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "play" -> {
+                        val path = call.argument<String>("path")
+                        if (path.isNullOrEmpty()) {
+                            result.error("AUDIO_PLAYBACK_FAILED", "path is required", null)
+                        } else {
+                            controller.play(path)
+                            result.success(null)
+                        }
+                    }
+                    "pause" -> {
+                        controller.pause()
+                        result.success(null)
+                    }
+                    "resume" -> {
+                        controller.resume()
+                        result.success(null)
+                    }
+                    "stop" -> {
+                        controller.stop()
+                        result.success(null)
+                    }
+                    "seek" -> {
+                        controller.seek(call.argument<Int>("positionMs") ?: 0)
+                        result.success(null)
+                    }
+                    "positionMs" -> result.success(controller.positionMs())
+                    "durationMs" -> result.success(controller.durationMs())
+                    else -> result.notImplemented()
+                }
+            } catch (error: Exception) {
+                result.error("AUDIO_PLAYBACK_FAILED", error.message ?: "playback failed", null)
+            }
+        }
+    }
+
+    /**
+     * Playback channel for synthesized Piper speech. It gets its own
+     * [AudioPlayerController] (own MediaPlayer) so TTS playback and the
+     * Mushaf player never steal each other's completion events; the
+     * method surface mirrors the Mushaf audio channel exactly because
+     * the Dart side drives both through the same playback backend.
+     */
+    private fun configureTtsAudioChannel(channel: MethodChannel) {
+        val controller = AudioPlayerController(channel)
+        ttsAudioPlayer = controller
         channel.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
@@ -393,6 +485,8 @@ class MainActivity : FlutterActivity() {
         audioRecorder = null
         audioPlayer?.release()
         audioPlayer = null
+        ttsAudioPlayer?.release()
+        ttsAudioPlayer = null
         super.onDestroy()
     }
 

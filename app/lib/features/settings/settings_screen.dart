@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
-import '../../core/runtime/voice_pipeline.dart' show TtsSpeechRate;
+import '../../core/runtime/voice_pipeline.dart'
+    show TtsEngine, TtsEngineReporter, TtsSpeechRate;
 import '../common/widgets.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -216,6 +217,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   await services.syncVoiceSettings();
                 },
               ),
+              // Which voice actually spoke last (offline Piper voice
+              // from the pack vs. device voice) — shown only when the
+              // shared TTS service reports it and something was spoken.
+              if (services.tts is TtsEngineReporter)
+                StreamBuilder<TtsEngine>(
+                  stream:
+                      (services.tts as TtsEngineReporter).spokenEngines,
+                  initialData:
+                      (services.tts as TtsEngineReporter).lastSpokenEngine,
+                  builder: (context, snapshot) {
+                    final engine = snapshot.data;
+                    if (engine == null) return const SizedBox.shrink();
+                    return Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        t(engine == TtsEngine.piper
+                            ? 'settings.tts_engine_piper'
+                            : 'settings.tts_engine_device'),
+                        style:
+                            Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                      ),
+                    );
+                  },
+                ),
             ],
           ),
         ),

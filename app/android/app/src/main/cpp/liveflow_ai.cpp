@@ -19,9 +19,13 @@ using loaded_fn = int (*)(void);
 using stt_load_fn = int (*)(const char *, char *, int);
 using stt_transcribe_fn = int (*)(const char *, const char *, char *, int, char *, int);
 
+using tts_load_fn = int (*)(const char *, char *, int);
+using tts_synthesize_fn = int (*)(const char *, const char *, float, char *, int);
+
 std::mutex g_mutex;
 void * g_llama_handle = nullptr;
 void * g_whisper_handle = nullptr;
+void * g_piper_handle = nullptr;
 load_fn g_llama_load = nullptr;
 chat_fn g_llama_chat = nullptr;
 chat_stream_fn g_llama_chat_stream = nullptr;
@@ -32,6 +36,10 @@ stt_load_fn g_whisper_load = nullptr;
 stt_transcribe_fn g_whisper_transcribe = nullptr;
 unload_fn g_whisper_unload = nullptr;
 loaded_fn g_whisper_loaded = nullptr;
+tts_load_fn g_piper_load = nullptr;
+tts_synthesize_fn g_piper_synthesize = nullptr;
+unload_fn g_piper_unload = nullptr;
+loaded_fn g_piper_loaded = nullptr;
 std::string g_last_error;
 
 void ensure_loaded() {
@@ -63,6 +71,19 @@ void ensure_loaded() {
             if (g_whisper_load == nullptr || g_whisper_transcribe == nullptr || g_whisper_unload == nullptr || g_whisper_loaded == nullptr) {
                 dlclose(g_whisper_handle);
                 g_whisper_handle = nullptr;
+            }
+        }
+    }
+    if (g_piper_handle == nullptr) {
+        g_piper_handle = dlopen("libliveflow_piper.so", RTLD_NOW | RTLD_LOCAL);
+        if (g_piper_handle != nullptr) {
+            g_piper_load = reinterpret_cast<tts_load_fn>(dlsym(g_piper_handle, "lf_piper_load"));
+            g_piper_synthesize = reinterpret_cast<tts_synthesize_fn>(dlsym(g_piper_handle, "lf_piper_synthesize"));
+            g_piper_unload = reinterpret_cast<unload_fn>(dlsym(g_piper_handle, "lf_piper_unload"));
+            g_piper_loaded = reinterpret_cast<loaded_fn>(dlsym(g_piper_handle, "lf_piper_loaded"));
+            if (g_piper_load == nullptr || g_piper_synthesize == nullptr || g_piper_unload == nullptr || g_piper_loaded == nullptr) {
+                dlclose(g_piper_handle);
+                g_piper_handle = nullptr;
             }
         }
     }
@@ -157,9 +178,11 @@ JNIEXPORT jstring JNICALL Java_com_fouaadai_liveflow_NativeAi_nativeRuntimeStatu
     ensure_loaded();
     const bool llama = g_llama_handle != nullptr;
     const bool whisper = g_whisper_handle != nullptr;
+    const bool piper = g_piper_handle != nullptr;
     char buffer[160];
-    std::snprintf(buffer, sizeof(buffer), "{\"llama\":%s,\"whisper\":%s,\"piper\":false}",
-                  llama ? "true" : "false", whisper ? "true" : "false");
+    std::snprintf(buffer, sizeof(buffer), "{\"llama\":%s,\"whisper\":%s,\"piper\":%s}",
+                  llama ? "true" : "false", whisper ? "true" : "false",
+                  piper ? "true" : "false");
     return string_to_jstring(env, buffer);
 }
 
@@ -318,6 +341,50 @@ JNIEXPORT jstring JNICALL Java_com_fouaadai_liveflow_NativeAi_nativeTranscribe(J
 JNIEXPORT void JNICALL Java_com_fouaadai_liveflow_NativeAi_nativeUnloadStt(JNIEnv *, jobject) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (g_whisper_unload != nullptr) g_whisper_unload();
+}
+
+JNIEXPORT jstring JNICALL Java_com_fouaadai_liveflow_NativeAi_nativeLoadTts(JNIEnv * env, jobject, jstring voice_path) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    ensure_loaded();
+    if (g_piper_load == nullptr) {
+        g_last_error = "PIPER_LIBRARY_UNAVAILABLE";
+        return string_to_jstring(env, g_last_error);
+    }
+    const std::string path = jstring_to_string(env, voice_path);
+    char err[256];
+    err[0] = '\0';
+    const int rc = g_piper_load(path.c_str(), err, sizeof(err));
+    if (rc != 0) {
+        g_last_error = err[0] != '\0' ? err : "VOICE_LOAD_FAILED";
+        return string_to_jstring(env, g_last_error);
+    }
+    g_last_error.clear();
+    return nullptr;
+}
+
+JNIEXPORT jstring JNICALL Java_com_fouaadai_liveflow_NativeAi_nativeSynthesize(JNIEnv * env, jobject, jstring text, jstring output_path, jfloat length_scale) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    ensure_loaded();
+    if (g_piper_synthesize == nullptr) {
+        g_last_error = "PIPER_LIBRARY_UNAVAILABLE";
+        return nullptr;
+    }
+    const std::string input = jstring_to_string(env, text);
+    const std::string out_path = jstring_to_string(env, output_path);
+    char err[256];
+    err[0] = '\0';
+    const int rc = g_piper_synthesize(input.c_str(), out_path.c_str(), static_cast<float>(length_scale), err, sizeof(err));
+    if (rc != 0) {
+        g_last_error = err[0] != '\0' ? err : "SYNTHESIZE_FAILED";
+        return nullptr;
+    }
+    g_last_error.clear();
+    return string_to_jstring(env, out_path);
+}
+
+JNIEXPORT void JNICALL Java_com_fouaadai_liveflow_NativeAi_nativeUnloadTts(JNIEnv *, jobject) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_piper_unload != nullptr) g_piper_unload();
 }
 
 } // extern "C"

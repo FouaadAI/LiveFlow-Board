@@ -5,10 +5,12 @@ import org.json.JSONObject
 /**
  * JNI facade for the native AI runtime.
  *
- * `libliveflow_ai.so` (this module) dlopens `libliveflow_llama.so` and
- * `libliveflow_whisper.so` built by the `:native_llama` and `:native_whisper`
- * modules. Piper TTS is not bundled; callers get an honest
- * `NATIVE_UNAVAILABLE` error and fall back to `flutter_tts`.
+ * `libliveflow_ai.so` (this module) dlopens `libliveflow_llama.so`,
+ * `libliveflow_whisper.so` and `libliveflow_piper.so` built by the
+ * `:native_llama` and `:native_whisper` modules (a Piper engine module
+ * follows the same pattern). While no Piper engine library is bundled,
+ * the TTS entry points report an honest `NATIVE_UNAVAILABLE` error and
+ * callers fall back to `flutter_tts`.
  */
 object NativeAi {
     private val loaded: Boolean = try {
@@ -30,6 +32,9 @@ object NativeAi {
     private external fun nativeLoadStt(modelPath: String): String?
     private external fun nativeTranscribe(audioPath: String, language: String): String?
     private external fun nativeUnloadStt()
+    private external fun nativeLoadTts(voicePath: String): String?
+    private external fun nativeSynthesize(text: String, outputPath: String, lengthScale: Float): String?
+    private external fun nativeUnloadTts()
 
     data class Status(val llama: Boolean, val whisper: Boolean, val piper: Boolean)
 
@@ -158,6 +163,40 @@ object NativeAi {
         if (!loaded) return
         try {
             nativeUnloadStt()
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Returns null on success, otherwise an error code/message. */
+    fun loadTts(voicePath: String): String? {
+        if (!loaded) return "NATIVE_UNAVAILABLE"
+        return try {
+            nativeLoadTts(voicePath)
+        } catch (error: Throwable) {
+            "TTS_LOAD_FAILED: ${error.message}"
+        }
+    }
+
+    /**
+     * Synthesizes [text] with the loaded Piper voice into a WAV file at
+     * [outputPath] and returns the path. [lengthScale] is Piper's
+     * duration scale (above 1 = slower). Must be called on a background
+     * thread — synthesis is CPU-heavy.
+     */
+    fun synthesize(text: String, outputPath: String, lengthScale: Float): String {
+        if (!loaded) throw NativeAiException("NATIVE_UNAVAILABLE", "Native AI runtime is not bundled in this build")
+        val result = try {
+            nativeSynthesize(text, outputPath, lengthScale)
+        } catch (error: Throwable) {
+            throw NativeAiException("TTS_FAILED", error.message ?: "synthesis failed")
+        }
+        return result ?: throw NativeAiException("TTS_FAILED", lastError())
+    }
+
+    fun unloadTts() {
+        if (!loaded) return
+        try {
+            nativeUnloadTts()
         } catch (_: Throwable) {
         }
     }

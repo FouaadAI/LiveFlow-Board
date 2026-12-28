@@ -6,9 +6,11 @@ import android.os.Looper
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Single-instance MediaPlayer wrapper for the Mushaf audio player. Local MP3
- * files only; the Dart side resolves paths and verifies SHA-256 hashes before
- * calling [play].
+ * MediaPlayer wrapper for local file playback, used by the Mushaf
+ * audio player and by the TTS playback channel (one instance per
+ * channel, so their completion events never mix). Local files only;
+ * the Dart side resolves paths and verifies SHA-256 hashes before
+ * calling [play] where the content requires it.
  */
 class AudioPlayerController(private val channel: MethodChannel) {
     private var player: MediaPlayer? = null
