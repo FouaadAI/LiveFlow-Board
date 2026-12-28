@@ -15,6 +15,7 @@ import '../prayer/prayer_screen.dart';
 import '../reader/reader_screen.dart';
 import '../recipes/recipes_screen.dart';
 import '../scribe/scribe_screen.dart';
+import '../voice/app_intent_navigator.dart';
 import '../voice/voice_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -28,6 +29,40 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _refreshing = false;
+
+  /// Whether the voice sheet is currently open (the intent navigator
+  /// closes it before acting on a voice navigation command).
+  bool _voiceSheetOpen = false;
+
+  AppServices? _navigatorServices;
+  AppIntentNavigator? _intentNavigator;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_intentNavigator != null) return;
+    final services = AppScope.of(context);
+    final navigator = AppIntentNavigator(
+      services: services,
+      contextProvider: () => mounted ? context : null,
+      openModuleRoute: _openModule,
+      openTab: (index) => widget.onOpenTab(index),
+      isVoiceSheetOpen: () => _voiceSheetOpen,
+    );
+    _navigatorServices = services;
+    _intentNavigator = navigator;
+    services.intentNavigator = navigator;
+  }
+
+  @override
+  void dispose() {
+    final services = _navigatorServices;
+    if (services != null &&
+        identical(services.intentNavigator, _intentNavigator)) {
+      services.intentNavigator = null;
+    }
+    super.dispose();
+  }
 
   Future<void> _refreshDevice() async {
     setState(() => _refreshing = true);
@@ -69,12 +104,16 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     services.onModuleChanged('voice');
+    _voiceSheetOpen = true;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => const VoiceSheet(),
-    ).whenComplete(() => services.onModuleChanged('home'));
+    ).whenComplete(() {
+      _voiceSheetOpen = false;
+      services.onModuleChanged('home');
+    });
   }
 
   @override

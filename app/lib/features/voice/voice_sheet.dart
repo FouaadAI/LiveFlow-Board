@@ -159,7 +159,9 @@ class _VoiceSheetState extends State<VoiceSheet> {
                     if (result.routerOnly) ...[
                       const SizedBox(height: 6),
                       Text(
-                        t('voice.router_only'),
+                        result.executed
+                            ? t('voice.executed')
+                            : t('voice.router_only'),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -191,9 +193,25 @@ class _VoiceSheetState extends State<VoiceSheet> {
     if (key == 'voice.not_recognized') return t('voice.not_recognized');
     if (key == 'voice.unavailable') return t('voice.unavailable');
     if (key == 'voice.no_model') return t('voice.no_model');
-    if (key == 'voice.router_only') {
-      return result.responseText ?? t('voice.router_only');
-    }
+    // Executor outcomes arrive with their localized text already
+    // resolved by the pipeline; the fallback is the raw key.
     return result.responseText ?? key;
   }
+}
+
+/// One-shot voice input for screens that host a step session (health
+/// routine, recipe cook mode): listens once, runs the utterance through
+/// the same router + executor pipeline as the voice sheet, speaks the
+/// outcome and mirrors it as a snackbar (the visual channel). This is
+/// what makes "next step" work hands-free while a session is open.
+Future<void> runVoiceInput(BuildContext context) async {
+  final services = AppScope.of(context);
+  await services.syncVoiceSettings();
+  final result = await services.voicePipeline.handleVoice(speak: true);
+  if (!context.mounted) return;
+  final text = result.responseText ??
+      (result.responseKey != null
+          ? context.tr(result.responseKey!, args: result.responseArgs)
+          : '');
+  if (text.isNotEmpty) showAppSnack(context, text);
 }

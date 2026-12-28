@@ -4,7 +4,9 @@ import '../../app.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/services/health_service.dart';
 import '../../core/services/senior_mode.dart';
+import '../../core/services/step_session.dart';
 import '../common/widgets.dart';
+import '../voice/voice_sheet.dart';
 
 /// Default unit per check-in log type (Python log types). Water is tracked
 /// in litres, matching the Python weekly summary ("Liter Wasser").
@@ -533,7 +535,44 @@ class _HealthSessionScreenState extends State<HealthSessionScreen> {
   int _current = 0;
   bool _busy = false;
 
+  StepSessionControls? _stepControls;
+  StepSessionHandle? _stepHandle;
+
   bool get _finished => _current >= widget.session.steps.length;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_stepHandle != null) return;
+    // Voice step control: "next step" completes the current step exactly
+    // like the on-screen button. There is deliberately no previous and
+    // no pause: a completed step is already logged (progress cannot be
+    // un-written) and a routine has no timer to pause — the executor
+    // reports those two honestly as unsupported for this session.
+    final handle = StepSessionHandle(kind: 'health', onNext: _voiceNextStep);
+    _stepHandle = handle;
+    _stepControls = AppScope.of(context).stepSessions..register(handle);
+  }
+
+  @override
+  void dispose() {
+    final handle = _stepHandle;
+    if (handle != null) _stepControls?.unregister(handle);
+    super.dispose();
+  }
+
+  Future<StepPosition?> _voiceNextStep() async {
+    final total = widget.session.steps.length;
+    if (_finished) {
+      return StepPosition(current: total, total: total, finished: true);
+    }
+    await _completeStep(true);
+    return StepPosition(
+      current: _finished ? total : _current + 1,
+      total: total,
+      finished: _finished,
+    );
+  }
 
   Future<void> _completeStep(bool ok) async {
     if (_busy || _finished) return;
@@ -557,7 +596,16 @@ class _HealthSessionScreenState extends State<HealthSessionScreen> {
     final lang = AppScope.of(context).settings.lang;
 
     return Scaffold(
-      appBar: AppBar(title: Text(session.title)),
+      appBar: AppBar(
+        title: Text(session.title),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.mic),
+            tooltip: t('voice.title'),
+            onPressed: () => runVoiceInput(context),
+          ),
+        ],
+      ),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         child: Column(

@@ -343,7 +343,12 @@ void main() {
     expect(find.text('duration_sec=300'), findsOneWidget);
     expect(find.text(t('voice.router_only')), findsOneWidget);
     expect(find.text(t('voice.cloud_opt_in')), findsNothing);
-    expect(tts.spoken, ['timer_set (duration_sec=300)']);
+    // The timer intent has no scheduler behind it yet (change-set 5):
+    // the answer is the honest "not available" line in the UI language —
+    // NOT the old facade that spoke the classification back
+    // ("timer_set (duration_sec=300)") as if the timer had been set.
+    expect(find.text(t('voice.not_available')), findsOneWidget);
+    expect(tts.spoken, [t('voice.not_available')]);
 
     // Unknown utterance without local model: honest message, no cloud hint.
     await tester.enterText(find.byType(TextField), 'Wie ist das Wetter morgen?');

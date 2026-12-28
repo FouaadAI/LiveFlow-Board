@@ -4,6 +4,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import 'fast_router.dart';
+import 'intent_executor.dart';
 import 'model_lifecycle_manager.dart';
 import 'native_ai_bridge.dart';
 
@@ -300,6 +301,7 @@ class VoiceResult {
     this.responseArgs = const {},
     this.usedLlm = false,
     this.routerOnly = false,
+    this.executed = false,
     this.cloudFallbackHint = false,
     this.spoken = false,
   });
@@ -312,16 +314,31 @@ class VoiceResult {
   final Map<String, String> responseArgs;
   final bool usedLlm;
   final bool routerOnly;
+
+  /// True only when the intent executor really carried the intent out
+  /// (a write happened, playback started, a screen opened, ...). False
+  /// for "not available yet" and for failed executions.
+  final bool executed;
   final bool cloudFallbackHint;
   final bool spoken;
 }
 
-/// Voice pipeline: OS-STT -> FastRouter -> (optional local LLM) -> OS-TTS.
+/// Resolves an i18n key + args into display text for executor outcomes
+/// (the app binds this to its i18n table in `AppServices.bootstrap`).
+typedef VoiceTextResolver = String Function(
+  String key,
+  String lang,
+  Map<String, String> args,
+);
+
+/// Voice pipeline: OS-STT -> FastRouter -> IntentExecutor -> OS-TTS.
 ///
-/// The FastRouter handles all fixed intents locally without an LLM. Only
-/// unknown utterances escalate to the active local LLM. Cloud fallback is
-/// never called automatically; it is only surfaced as a hint when the user
-/// explicitly opted in.
+/// The FastRouter classifies all fixed intents locally without an LLM;
+/// the [IntentExecutor] then carries them out against the real app
+/// services (or answers honestly that a feature is not available yet).
+/// Only unknown utterances escalate to the active local LLM. Cloud
+/// fallback is never called automatically; it is only surfaced as a hint
+/// when the user explicitly opted in.
 class VoicePipeline {
   VoicePipeline({
     required this.router,
@@ -341,14 +358,63 @@ class VoicePipeline {
   bool cloudFallbackOptIn;
   String lang;
 
+  /// Executes the router's fixed intents. Wired in
+  /// `AppServices.bootstrap`; when null (bare test pipelines), known
+  /// intents answer honestly "not available" — the classification is
+  /// never echoed back as if it were an execution.
+  IntentExecutor? executor;
+
+  /// Localizes executor outcome keys for display and speech.
+  VoiceTextResolver? resolver;
+
+  String _resolve(String key, Map<String, String> args) {
+    final resolve = resolver;
+    if (resolve == null) return key;
+    try {
+      return resolve(key, lang, args);
+    } catch (_) {
+      return key;
+    }
+  }
+
   Future<VoiceResult> handleText(String text, {bool speak = true}) async {
     final decision = router.route(text);
     if (!decision.isUnknown) {
-      final summary = _describe(decision);
+      final exec = executor;
+      if (exec != null) {
+        final outcome = await exec.execute(
+          decision,
+          utterance: text,
+          lang: lang,
+        );
+        final resolved = _resolve(outcome.responseKey, outcome.responseArgs);
+        var spoken = false;
+        if (speak && !outcome.suppressSpeech) {
+          try {
+            await tts.speak(resolved, lang: lang);
+            spoken = true;
+          } catch (_) {}
+        }
+        return VoiceResult(
+          intent: decision.intent,
+          confidence: decision.confidence,
+          params: decision.params,
+          responseKey: outcome.responseKey,
+          responseText: resolved,
+          responseArgs: outcome.responseArgs,
+          usedLlm: false,
+          routerOnly: true,
+          executed: outcome.executed,
+          spoken: spoken,
+        );
+      }
+      // No executor wired: never echo the classification as if it were
+      // an answer — report the intent as not available instead.
+      final resolved = _resolve('voice.not_available', const {});
       var spoken = false;
       if (speak) {
         try {
-          await tts.speak(summary, lang: lang);
+          await tts.speak(resolved, lang: lang);
           spoken = true;
         } catch (_) {}
       }
@@ -356,8 +422,8 @@ class VoicePipeline {
         intent: decision.intent,
         confidence: decision.confidence,
         params: decision.params,
-        responseKey: 'voice.router_only',
-        responseText: summary,
+        responseKey: 'voice.not_available',
+        responseText: resolved,
         usedLlm: false,
         routerOnly: true,
         spoken: spoken,
@@ -428,14 +494,5 @@ class VoicePipeline {
       );
     }
     return handleText(outcome.text!, speak: speak);
-  }
-
-  String _describe(RouteDecision decision) {
-    if (decision.params.isEmpty) return decision.intent;
-    final parts = decision.params.entries
-        .where((e) => e.value != null)
-        .map((e) => '${e.key}=${e.value}')
-        .join(', ');
-    return parts.isEmpty ? decision.intent : '${decision.intent} ($parts)';
   }
 }

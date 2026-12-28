@@ -20,6 +20,7 @@ import '../lifecycle/lifecycle_coordinator.dart';
 import '../models/model_compatibility.dart';
 import '../models/model_registry.dart';
 import '../runtime/fast_router.dart';
+import '../runtime/intent_executor.dart';
 import '../runtime/model_lifecycle_manager.dart';
 import '../runtime/native_ai_bridge.dart';
 import '../runtime/resource_arbiter.dart';
@@ -28,6 +29,9 @@ import '../settings/app_settings.dart';
 import '../settings/token_store.dart';
 import '../update/update_engine.dart';
 import 'guest_session.dart';
+import 'intent_actions.dart';
+import 'panic_stop.dart';
+import 'step_session.dart';
 
 class StorageUsage {
   const StorageUsage({
@@ -96,6 +100,7 @@ class AppServices {
     required this.audioBackend,
     required this.mushafPlayer,
     required this.guestSession,
+    required this.stepSessions,
     required PackManifest bundledManifest,
     PackManifest? remoteManifest,
     required this.sessionId,
@@ -133,6 +138,19 @@ class AppServices {
   /// Guest-mode app-shell session lock (persisted, PIN-gated exit).
   /// Restored in [bootstrap] so a restart during guest mode stays locked.
   final GuestSessionController guestSession;
+
+  /// Registry of the currently open step-wise session (health routine /
+  /// recipe cook mode) for the voice executor's step intents.
+  final StepSessionControls stepSessions;
+
+  /// UI-registered navigator for the voice executor. The home screen
+  /// registers its adapter while it is alive and clears it on dispose;
+  /// null means voice navigation answers honestly "not available".
+  IntentNavigator? intentNavigator;
+
+  /// The voice intent executor (wired to [voicePipeline] in [bootstrap]).
+  late final IntentExecutor intentExecutor;
+
   final PackManifest _bundledManifest;
   PackManifest? _remoteManifest;
   final String sessionId;
@@ -286,12 +304,26 @@ class AppServices {
       audioBackend: playbackBackend,
       mushafPlayer: player,
       guestSession: guestSession,
+      stepSessions: StepSessionControls(),
       bundledManifest: bundledManifest,
       remoteManifest: remoteManifest,
       sessionId: sessionId,
     );
     services.lifecycleCoordinator.addStopWorker(() => ttsBackend.stop());
     services.lifecycleCoordinator.addStopWorker(() => sttBackend.stop());
+
+    // Voice intent execution: the router's answers become real actions.
+    // The navigator is registered later by the home screen (UI port);
+    // until then navigation intents answer honestly.
+    final executor = IntentExecutor(
+      actions: AppIntentActions(services),
+      stepSessions: services.stepSessions,
+      navigatorProvider: () => services.intentNavigator,
+    );
+    services.intentExecutor = executor;
+    voicePipeline.executor = executor;
+    voicePipeline.resolver = (key, lang, args) =>
+        services.i18n.resolve(key, lang, args: args);
 
     if (restoreActiveModel) {
       await services._restoreActiveModel();
@@ -636,6 +668,22 @@ class AppServices {
       await mushafPlayer.stop();
     }
     await lifecycle.onModuleChanged(moduleId);
+  }
+
+  /// "Stop everything" sweep: TTS, STT and media playback (Mushaf player
+  /// + raw audio backend) through the idempotent [PanicStop] registry —
+  /// the same registrations the emergency screen uses. A fresh registry
+  /// per call (exactly like the emergency screen), so a repeated panic
+  /// command sweeps again instead of reporting a stale "already done".
+  Future<PanicStopReport> panicStopAll() async {
+    final panic = PanicStop()
+      ..registerTts(() => tts.stop())
+      ..register('stt', () => stt.stop())
+      ..registerMediaPlayer(() async {
+        await mushafPlayer.stop();
+        await audioBackend.stop();
+      });
+    return panic.stopAll();
   }
 
   Future<void> syncVoiceSettings() async {

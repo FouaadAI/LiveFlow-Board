@@ -78,7 +78,7 @@ void main() {
     );
   }
 
-  test('fixed intents are answered locally by FastRouter without any LLM', () async {
+  test('fixed intents without an executor answer honestly not-available instead of echoing the classification', () async {
     final tts = FakeTtsBackend();
     final llm = _FakeLlm();
     final pipeline = buildPipeline(tts: tts, llm: llm, lang: 'de');
@@ -88,10 +88,14 @@ void main() {
     expect(result.params['duration_sec'], 300);
     expect(result.routerOnly, isTrue);
     expect(result.usedLlm, isFalse);
+    expect(result.executed, isFalse);
     expect(result.spoken, isTrue);
-    expect(result.responseKey, 'voice.router_only');
-    expect(result.responseText, contains('timer_set'));
-    expect(result.responseText, contains('duration_sec=300'));
+    // The old facade spoke the classification back ("timer_set
+    // (duration_sec=300)") as if the timer had been set. Without an
+    // executor the only honest answer is "not available".
+    expect(result.responseKey, 'voice.not_available');
+    expect(result.responseText, isNot(contains('timer_set')));
+    expect(result.responseText, isNot(contains('duration_sec')));
     expect(result.cloudFallbackHint, isFalse);
     expect(tts.spoken, [result.responseText]);
     expect(llm.chatCount, 0);
@@ -213,6 +217,8 @@ void main() {
     expect(stt.listenCount, 1);
     expect(r3.intent, 'timer_set');
     expect(r3.routerOnly, isTrue);
+    expect(r3.executed, isFalse);
+    expect(r3.responseKey, 'voice.not_available');
     expect(tts.spoken, hasLength(1));
   });
 

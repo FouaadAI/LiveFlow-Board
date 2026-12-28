@@ -6,6 +6,50 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Voice-Executor (Audit Change-Set 1, Befund 1) – 2026-12-28:
+
+- **FastRouter-Intents werden jetzt ausgeführt:** Hinter der VoicePipeline
+  sitzt eine Executor-Schicht (`IntentExecutor`, Registry/Dispatch). 25 der
+  38 Intents tun wirklich etwas: Listen-, Kalender- und Tagebuch-Einträge
+  werden geschrieben, die Rezeptsuche zählt den gesamten Bestand und öffnet
+  die Treffer, Sure/Aya öffnen im Mushaf, Afasy-Wiedergabe/-Fortsetzen/
+  -Wiederholen/Status laufen über den echten Player, Gebetszeiten werden
+  echt berechnet, die Senior-Routine startet, Flashcards-Stand und
+  Systemstatus werden echt beantwortet, Vorlesen startet, Schriftgröße und
+  Theme wechseln, Zurück/Home navigieren, der Panik-Stopp (TTS/STT/Media)
+  läuft, und Schritt-Befehle steuern offene Sessions (Gesundheit: weiter;
+  Kochmodus: weiter/zurück/Pause — inkl. Mikrofon-Button in beiden
+  Session-Screens).
+- **Ehrlichkeit statt Echo-Fassade:** Die Pipeline spricht die
+  Klassifikation nicht mehr zurück („timer_set (duration_sec=300)").
+  13 Intents, deren Funktion noch fehlt, antworten klar „noch nicht
+  verfügbar" (neuer Schlüssel `voice.not_available`, 40 Sprachen):
+  Timer/Sleep-Timer (Scheduler folgt in Change-Set 5), Adhkar (Screen in
+  Change-Set 6), Healthy-* (Feature fehlt), Lautstärke (kein
+  Volume-Service in der App), Display aus (keine Helligkeitssteuerung),
+  Afasy-Übersetzung (kein Umschalter vorhanden). Kein Intent tut mehr so,
+  als wäre er ausgeführt worden; `VoiceResult.executed` trennt echt
+  Ausgeführtes von ehrlich Abgelehntem, das VoiceSheet zeigt bei Erfolg
+  „Lokal ausgeführt" (`voice.executed`).
+- **Architektur zum Andocken:** `IntentActions`-Port (Produktion:
+  `AppIntentActions` über `AppServices` — dieselben Feature-Services wie
+  die Screens) und `IntentNavigator`-Port (Adapter wird von der
+  HomeScreen registriert; Gast-Sperre und Modul-Lebenszyklus bleiben
+  identisch zum Antippen). Spätere Change-Sets (Scheduler, Piper/Whisper)
+  hängen sich an die Registry, ohne die Pipeline zu ändern.
+  `AppServices.panicStopAll()` teilt die Stopper-Registrierungen mit dem
+  Notfall-Screen; `addTask` schreibt optional die Menge (`quantity`), damit
+  „2 kg Mehl" mit Menge in der Liste landet.
+- **i18n:** 51 neue `voice.*`-Schlüssel × 40 Sprachen (Parity-Test grün);
+  `voice.hint` nennt jetzt funktionierende Beispielbefehle (Liste statt
+  Timer).
+- **Tests:** 49 neue Executor-/Integrations-Tests (je ausgeführtem Intent
+  mindestens einer gegen Fake-Services, Coverage-Test über alle 38
+  Intents, Ehrlichkeits-Tests, End-to-End gegen echtes Bootstrap + echte
+  DB); die Fassaden-Assertions in `voice_pipeline_test.dart` und
+  `widget_test.dart` sind auf das ehrliche Verhalten umgestellt.
+  Suite 462/462, Analyze 0.
+
 Optimierungs-Runde (Gerätetest-Feedback) – 2026-12-28:
 
 - **TTS-Tempo global verlangsamt:** Die Sprachausgabe lief überall mit

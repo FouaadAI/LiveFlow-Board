@@ -722,11 +722,16 @@ class AppDatabase {
         limit: limit,
       );
 
-  Future<int> addTask({required String title, String listType = 'todo'}) {
+  Future<int> addTask({
+    required String title,
+    String listType = 'todo',
+    String? quantity,
+  }) {
     final now = DateTime.now().toUtc().toIso8601String();
     return db.insert('lists_items', {
       'list_type': listType,
       'title': title,
+      'quantity': ?quantity,
       'is_done': 0,
       'priority': 0,
       'lang_code': 'en',

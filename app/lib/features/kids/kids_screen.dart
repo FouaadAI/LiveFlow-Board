@@ -12,7 +12,12 @@ import '../common/widgets.dart';
 import 'kids_canvas_screen.dart';
 
 class KidsScreen extends StatefulWidget {
-  const KidsScreen({super.key});
+  const KidsScreen({super.key, this.initialLang});
+
+  /// Preferred learning language (voice intent `kids_open`): honored
+  /// when the kids content exists in it, otherwise the usual resolution
+  /// (settings language → first available) applies.
+  final String? initialLang;
 
   @override
   State<KidsScreen> createState() => _KidsScreenState();
@@ -108,7 +113,7 @@ class _KidsScreenState extends State<KidsScreen> {
       if (words.isNotEmpty) available.add(lang);
     }
     if (!mounted) return;
-    final preferred = services.settings.lang;
+    final preferred = widget.initialLang ?? services.settings.lang;
     final base = preferred.split('-').first;
     final lang = available.contains(preferred)
         ? preferred

@@ -7,10 +7,16 @@ import '../../core/db/content_repository.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/services/app_services.dart';
 import '../../core/services/recipe_scaling.dart';
+import '../../core/services/step_session.dart';
 import '../common/widgets.dart';
+import '../voice/voice_sheet.dart';
 
 class RecipesScreen extends StatefulWidget {
-  const RecipesScreen({super.key});
+  const RecipesScreen({super.key, this.initialQuery});
+
+  /// Pre-filled search (voice intent `recipes_search`): when set, the
+  /// screen opens with the search already run.
+  final String? initialQuery;
 
   @override
   State<RecipesScreen> createState() => _RecipesScreenState();
@@ -29,7 +35,15 @@ class _RecipesScreenState extends State<RecipesScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _search(''));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final initial = widget.initialQuery;
+      if (initial != null && initial.trim().isNotEmpty) {
+        _queryController.text = initial;
+        unawaited(_search(initial));
+      } else {
+        unawaited(_search(''));
+      }
+    });
   }
 
   @override
@@ -432,20 +446,60 @@ class _CookModeSheetState extends State<_CookModeSheet> {
   StepCountdown? _countdown;
   Timer? _timer;
 
+  /// Voice step control for this sheet (registered while it is open):
+  /// next/previous move between steps, pause toggles the step timer.
+  late final StepSessionHandle _stepHandle = StepSessionHandle(
+    kind: 'cooking',
+    onNext: _voiceNext,
+    onPrevious: _voicePrevious,
+    onTogglePause: _voiceTogglePause,
+  );
+
   CookingStep? get _step =>
       widget.steps.isEmpty ? null : widget.steps[_index];
 
   @override
   void initState() {
     super.initState();
+    widget.services.stepSessions.register(_stepHandle);
     _armTimerForCurrentStep();
   }
 
   @override
   void dispose() {
+    widget.services.stepSessions.unregister(_stepHandle);
     _timer?.cancel();
     _timer = null;
     super.dispose();
+  }
+
+  StepPosition _position() => StepPosition(
+        current: widget.steps.isEmpty ? 0 : _index + 1,
+        total: widget.steps.length,
+        finished: false,
+      );
+
+  Future<StepPosition?> _voiceNext() async {
+    if (_index + 1 < widget.steps.length) _goTo(_index + 1);
+    return _position();
+  }
+
+  Future<StepPosition?> _voicePrevious() async {
+    if (_index > 0) _goTo(_index - 1);
+    return _position();
+  }
+
+  Future<StepPosition?> _voiceTogglePause() async {
+    final countdown = _countdown;
+    if (countdown == null || countdown.isFinished) return null;
+    final wasRunning = countdown.isRunning;
+    _toggleTimer();
+    return StepPosition(
+      current: _index + 1,
+      total: widget.steps.length,
+      finished: false,
+      paused: wasRunning,
+    );
   }
 
   void _armTimerForCurrentStep() {
@@ -518,7 +572,18 @@ class _CookModeSheetState extends State<_CookModeSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(widget.title, style: theme.textTheme.titleLarge),
+          Row(
+            children: [
+              Expanded(
+                child: Text(widget.title, style: theme.textTheme.titleLarge),
+              ),
+              IconButton(
+                icon: const Icon(Icons.mic),
+                tooltip: t('voice.title'),
+                onPressed: () => runVoiceInput(context),
+              ),
+            ],
+          ),
           const SizedBox(height: 6),
           Text(
             t('recipes.step_of', args: {
