@@ -35,6 +35,9 @@ android {
     ndkVersion = "28.2.13676358"
 
     compileOptions {
+        // Required by flutter_local_notifications for scheduled
+        // notifications (its Android side uses java.time APIs).
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -91,6 +94,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation(project(":native_llama"))
     implementation(project(":native_whisper"))
     implementation(project(":native_piper"))

@@ -32,11 +32,16 @@ import '../runtime/whisper_stt.dart';
 import '../settings/app_settings.dart';
 import '../settings/token_store.dart';
 import '../update/update_engine.dart';
+import 'alert_planner.dart';
 import 'chat_history.dart';
 import 'guest_session.dart';
 import 'intent_actions.dart';
+import 'notification_scheduler.dart';
 import 'panic_stop.dart';
+import 'prayer_service.dart';
+import 'senior_mode.dart';
 import 'step_session.dart';
+import 'timer_service.dart';
 
 class StorageUsage {
   const StorageUsage({
@@ -118,6 +123,9 @@ class AppServices {
     required this.mushafPlayer,
     required this.guestSession,
     required this.stepSessions,
+    required this.notifications,
+    required this.scheduler,
+    required this.timers,
     required PackManifest bundledManifest,
     PackManifest? remoteManifest,
     required this.sessionId,
@@ -159,6 +167,21 @@ class AppServices {
   /// Registry of the currently open step-wise session (health routine /
   /// recipe cook mode) for the voice executor's step intents.
   final StepSessionControls stepSessions;
+
+  /// Notification delivery backend (OS-level, scheduler change-set).
+  final NotificationBackend notifications;
+
+  /// The planner state for all scheduled alerts (prayer, medication,
+  /// calendar, timers): persisted, with honest capability flags.
+  final ReminderScheduler scheduler;
+
+  /// Voice countdown + sleep timer state (display mirror + effects).
+  final TimerService timers;
+
+  /// Last error seen while deriving alert plans, if any. Planning is
+  /// best-effort infrastructure: a failure degrades to "no alerts
+  /// planned" (visible in the prayer screen), never to a broken app.
+  Object? lastScheduleRefreshError;
 
   /// UI-registered navigator for the voice executor. The home screen
   /// registers its adapter while it is alive and clears it on dispose;
@@ -213,6 +236,7 @@ class AppServices {
     BackgroundDownloads? backgroundDownloads,
     AudioPlaybackBackend? audioBackend,
     bool positionPolling = true,
+    NotificationBackend? notificationBackend,
   }) async {
     Directory(dataRoot).createSync(recursive: true);
     final assets = bundle ?? rootBundle;
@@ -385,6 +409,38 @@ class AppServices {
       positionPolling: positionPolling,
     );
 
+    // Scheduler infrastructure (prayer alerts, medication/calendar
+    // reminders, voice timers). The backend is injectable so tests run
+    // without a platform; the production backend is the local
+    // notifications plugin — AlarmManager delivery, fully on-device.
+    final notifications = notificationBackend ??
+        PluginNotificationBackend(
+          alertsChannelName: i18n.resolve(
+            'scheduler.channel_alerts',
+            settingsController.value.lang,
+          ),
+          silentChannelName: i18n.resolve(
+            'scheduler.channel_silent',
+            settingsController.value.lang,
+          ),
+        );
+    final scheduler = ReminderScheduler(
+      backend: notifications,
+      read: db.getUpdateState,
+      write: db.setUpdateState,
+    );
+    final timers = TimerService(
+      scheduler: scheduler,
+      readState: db.getUpdateState,
+      writeState: db.setUpdateState,
+      onSleepExpired: () async {
+        // The sleep timer's one job: stop whatever is playing
+        // (recitation and read-aloud), nothing else.
+        await player.stop();
+        await ttsBackend.stop();
+      },
+    );
+
     final sessionId = 'session-${DateTime.now().toUtc().millisecondsSinceEpoch}';
     final coordinator = LifecycleCoordinator(
       db: db,
@@ -422,6 +478,9 @@ class AppServices {
       mushafPlayer: player,
       guestSession: guestSession,
       stepSessions: StepSessionControls(),
+      notifications: notifications,
+      scheduler: scheduler,
+      timers: timers,
       bundledManifest: bundledManifest,
       remoteManifest: remoteManifest,
       sessionId: sessionId,
@@ -441,6 +500,21 @@ class AppServices {
     voicePipeline.executor = executor;
     voicePipeline.resolver = (key, lang, args) =>
         services.i18n.resolve(key, lang, args: args);
+
+    // Scheduler start-up: restore the persisted plan, re-adopt timer
+    // state and derive fresh plans from the current data. Every step
+    // degrades honestly (degraded scheduler state) instead of failing
+    // the bootstrap — an app that starts without alerts beats an app
+    // that does not start.
+    await scheduler.initialize();
+    if (scheduler.isInitialized) {
+      try {
+        await timers.restore();
+      } catch (_) {
+        // Timer display state is a mirror; the alert plan is intact.
+      }
+      await services.refreshScheduledAlerts();
+    }
 
     if (restoreActiveModel) {
       await services._restoreActiveModel();
@@ -853,6 +927,90 @@ class AppServices {
         await audioBackend.stop();
       });
     return panic.stopAll();
+  }
+
+  /// The effective prayer settings with the one precedence used
+  /// everywhere (prayer screen, voice `prayer_times`, alert planning):
+  /// user settings (update-state KV) > content-DB `prayer_settings`
+  /// snapshot > app defaults.
+  Future<EffectivePrayerSettings> resolvePrayerSettings() async {
+    PrayerSettingsSnapshot? contentRow;
+    try {
+      contentRow = await content.getPrayerSettings();
+    } catch (_) {
+      contentRow = null;
+    }
+    UserPrayerSettings? user;
+    final stored = await db.getUpdateState('prayer.settings');
+    if (stored != null && stored.isNotEmpty) {
+      user = UserPrayerSettings.tryParse(stored);
+    }
+    return EffectivePrayerSettings.resolve(content: contentRow, user: user);
+  }
+
+  /// Re-derives every derived alert plan (prayer, medication, calendar)
+  /// from the current data and hands it to the [scheduler]. Called at
+  /// bootstrap and after every mutation that changes the inputs
+  /// (prayer settings saved, medication added/confirmed, calendar
+  /// event added). Best-effort: failures are recorded in
+  /// [lastScheduleRefreshError] and leave the previous plan untouched
+  /// in the scheduler's records where the derivation itself failed.
+  Future<void> refreshScheduledAlerts() async {
+    if (!scheduler.isInitialized) return;
+    try {
+      final lang = settings.lang;
+      final now = DateTime.now();
+      final effective = await resolvePrayerSettings();
+      await scheduler.replaceDerived(
+        'prayer',
+        PrayerAlertPlanner.plan(
+          service: const PrayerService(),
+          settings: effective,
+          now: now,
+          tzOffsetHours: now.timeZoneOffset.inMinutes / 60.0,
+          titleFor: (name) => i18n.resolve('prayer.$name', lang),
+          bodyFor: (name, times) => times.clockForLang(name, lang),
+        ),
+      );
+
+      final senior = SeniorModeService(
+        read: db.getUpdateState,
+        write: db.setUpdateState,
+      );
+      await senior.load();
+      await scheduler.replaceDerived(
+        'medication',
+        MedicationAlertPlanner.plan(
+          medications: senior.medications,
+          now: now,
+          title: i18n.resolve('scheduler.med_title', lang),
+          bodyFor: (name) =>
+              i18n.resolve('scheduler.med_body', lang, args: {'name': name}),
+        ),
+      );
+
+      final events = await db.listUpcomingEvents(limit: 50);
+      await scheduler.replaceDerived(
+        'calendar',
+        CalendarAlertPlanner.plan(
+          events: events,
+          now: now,
+          title: i18n.resolve('scheduler.event_reminder', lang),
+          bodyFor: (title, startAt) => i18n.resolve(
+            'scheduler.event_body',
+            lang,
+            args: {
+              'title': title,
+              'time':
+                  '${startAt.hour.toString().padLeft(2, '0')}:${startAt.minute.toString().padLeft(2, '0')}',
+            },
+          ),
+        ),
+      );
+      lastScheduleRefreshError = null;
+    } catch (error) {
+      lastScheduleRefreshError = error;
+    }
   }
 
   Future<void> syncVoiceSettings() async {

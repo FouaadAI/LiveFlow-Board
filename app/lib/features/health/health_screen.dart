@@ -136,6 +136,9 @@ class _HealthScreenState extends State<HealthScreen> {
     _medNameController.clear();
     if (!mounted) return;
     showAppSnack(context, context.tr('senior.med_added'));
+    // The new medication belongs to the reminder plan immediately,
+    // not only after the next app start.
+    await AppScope.of(context).refreshScheduledAlerts();
     await _load();
   }
 
@@ -156,6 +159,10 @@ class _HealthScreenState extends State<HealthScreen> {
       due.name,
       today: SeniorModeService.dayKey(DateTime.now()),
     );
+    if (!mounted) return;
+    // A confirmed medication must not remind again today: the replan
+    // drops today's alert for it.
+    await AppScope.of(context).refreshScheduledAlerts();
     if (mounted) await _load();
   }
 

@@ -9,12 +9,48 @@ import 'package:liveflow/core/device/device_probe.dart';
 import 'package:liveflow/core/download/pack_manifest.dart';
 import 'package:liveflow/core/runtime/voice_pipeline.dart';
 import 'package:liveflow/core/services/app_services.dart';
+import 'package:liveflow/core/services/notification_scheduler.dart';
 import 'package:liveflow/core/update/update_engine.dart';
 import 'package:liveflow/features/common/widgets.dart';
+import 'package:liveflow/features/voice/voice_sheet.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'test_helpers.dart';
+
+/// In-memory notification backend (scheduler change-set): the real
+/// plugin backend cannot initialize in the test environment (no
+/// platform implementation is registered), so — like the TTS/STT
+/// fakes — widget tests inject this and exercise the real scheduler
+/// and timers above it.
+class _FakeNotificationBackend implements NotificationBackend {
+  final Map<String, ScheduledAlert> scheduled = {};
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<bool> notificationsGranted() async => true;
+
+  @override
+  Future<bool> requestNotifications() async => true;
+
+  @override
+  Future<bool> exactAlarmsAllowed() async => true;
+
+  @override
+  Future<void> requestExactAlarms() async {}
+
+  @override
+  Future<void> schedule(ScheduledAlert alert, {required bool exact}) async {
+    scheduled[alert.key] = alert;
+  }
+
+  @override
+  Future<void> cancel(String key) async {
+    scheduled.remove(key);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -95,6 +131,7 @@ void main() {
           ),
           tts: tts ?? FakeTtsBackend(),
           stt: stt ?? FakeSttBackend(),
+          notificationBackend: _FakeNotificationBackend(),
         )))!;
     if (beforePump != null) {
       await tester.runAsync(() async => beforePump(services));
@@ -355,7 +392,18 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Timer 5 Minuten');
     await tester.tap(find.byIcon(Icons.send));
-    await pumpFrames(tester);
+    // Since change-set 5 the timer intent has a real scheduler behind
+    // it: the countdown is really started and the answer is the
+    // localized confirmation — NOT the old facade that spoke the
+    // classification back ("timer_set (duration_sec=300)"), and no
+    // longer change-set 1's honest "not available". Starting it writes
+    // through the real scheduler/KV chain, so wait condition-based
+    // (CS1 pattern) instead of a fixed frame budget.
+    final timerLine = t('voice.timer_set', {'duration': '5m'});
+    await settleUntil(
+      tester,
+      () => find.text(timerLine).evaluate().isNotEmpty,
+    );
 
     expect(find.text(t('voice.response')), findsOneWidget);
     expect(find.text('timer_set'), findsOneWidget);
@@ -363,14 +411,25 @@ void main() {
     // timer patterns in FastRouter, giving 0.9 (parity with Python).
     expect(find.text('0.90'), findsOneWidget);
     expect(find.text('duration_sec=300'), findsOneWidget);
-    expect(find.text(t('voice.router_only')), findsOneWidget);
+    expect(find.text(t('voice.router_only')), findsNothing);
     expect(find.text(t('voice.cloud_opt_in')), findsNothing);
-    // The timer intent has no scheduler behind it yet (change-set 5):
-    // the answer is the honest "not available" line in the UI language —
-    // NOT the old facade that spoke the classification back
-    // ("timer_set (duration_sec=300)") as if the timer had been set.
-    expect(find.text(t('voice.not_available')), findsOneWidget);
-    expect(tts.spoken, [t('voice.not_available')]);
+    expect(find.text(timerLine), findsOneWidget);
+    expect(find.text(t('voice.executed')), findsOneWidget);
+    expect(tts.spoken, [timerLine]);
+    // The running countdown is visible in the sheet and stoppable
+    // (scoped to the sheet: the home screen behind it shows the same
+    // chip — that is the feature working in both places).
+    final sheetChip = find.descendant(
+      of: find.byType(VoiceSheet),
+      matching: find.text(t('timer.countdown')),
+    );
+    expect(sheetChip, findsOneWidget);
+    await tester.tap(find.descendant(
+      of: find.byType(VoiceSheet),
+      matching: find.byIcon(Icons.stop_circle_outlined),
+    ));
+    await pumpFrames(tester);
+    expect(sheetChip, findsNothing);
 
     // Unknown utterance without local model: honest message, no cloud hint.
     await tester.enterText(find.byType(TextField), 'Wie ist das Wetter morgen?');

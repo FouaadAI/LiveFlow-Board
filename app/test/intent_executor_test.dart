@@ -16,9 +16,11 @@ import 'package:liveflow/core/runtime/resource_arbiter.dart';
 import 'package:liveflow/core/runtime/voice_pipeline.dart';
 import 'package:liveflow/core/services/app_services.dart';
 import 'package:liveflow/core/services/health_service.dart';
+import 'package:liveflow/core/services/notification_scheduler.dart';
 import 'package:liveflow/core/services/panic_stop.dart';
 import 'package:liveflow/core/services/prayer_service.dart';
 import 'package:liveflow/core/services/step_session.dart';
+import 'package:liveflow/core/services/timer_service.dart';
 import 'package:liveflow/core/settings/app_settings.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -286,10 +288,54 @@ class _FakeActions implements IntentActions {
   Future<void> speak(String text, {String? lang}) async =>
       spokenTexts.add((text: text, lang: lang));
 
+  // Timer state (scheduler change-set).
+  final List<Duration> startedTimers = [];
+  final List<Duration> startedSleepTimers = [];
+
+  @override
+  Future<void> startTimer(Duration duration) async =>
+      startedTimers.add(duration);
+
+  @override
+  Future<void> startSleepTimer(Duration duration) async =>
+      startedSleepTimers.add(duration);
+
   @override
   Future<PanicStopReport> panicStopAll() async {
     panicCalls++;
     return panicReport;
+  }
+}
+
+/// In-memory notification backend for the real-stack test: grants
+/// everything, allows exact alarms, records what would be delivered.
+class _FakeNotificationBackend implements NotificationBackend {
+  final Map<String, ScheduledAlert> scheduled = {};
+  bool exactAllowedValue = true;
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<bool> notificationsGranted() async => true;
+
+  @override
+  Future<bool> requestNotifications() async => true;
+
+  @override
+  Future<bool> exactAlarmsAllowed() async => exactAllowedValue;
+
+  @override
+  Future<void> requestExactAlarms() async {}
+
+  @override
+  Future<void> schedule(ScheduledAlert alert, {required bool exact}) async {
+    scheduled[alert.key] = alert;
+  }
+
+  @override
+  Future<void> cancel(String key) async {
+    scheduled.remove(key);
   }
 }
 
@@ -469,8 +515,8 @@ void main() {
           reason: 'an intent must not be both handled and unavailable');
       expect(handled.union(unavailable), routerIntents,
           reason: 'no intent may fall through the registry');
-      expect(handled, hasLength(25));
-      expect(unavailable, hasLength(13));
+      expect(handled, hasLength(27));
+      expect(unavailable, hasLength(11));
     });
 
     test('an intent without any registry entry answers honestly', () async {
@@ -499,7 +545,7 @@ void main() {
   });
 
   group('honesty: not-available intents never pretend', () {
-    test('all 13 unavailable intents answer voice.not_available with their reason', () async {
+    test('all 11 unavailable intents answer voice.not_available with their reason', () async {
       for (final entry in IntentExecutor.unavailableReasons.entries) {
         final outcome = await executor.execute(
           _decision(entry.key),
@@ -517,6 +563,56 @@ void main() {
       expect(actions.diaryEntries, isEmpty);
       expect(actions.panicCalls, 0);
       expect(nav.modules, isEmpty);
+    });
+  });
+
+  group('timers (scheduler change-set)', () {
+    test('timer_set starts a real countdown with the router duration', () async {
+      final outcome = await executor.execute(
+        _decision('timer_set', {'duration_sec': 300}),
+        utterance: 'Timer 5 Minuten',
+        lang: 'de',
+      );
+      expect(outcome.executed, isTrue);
+      expect(outcome.responseKey, 'voice.timer_set');
+      expect(outcome.responseArgs['duration'], '5m');
+      expect(outcome.data['seconds'], 300);
+      expect(actions.startedTimers, [const Duration(seconds: 300)]);
+    });
+
+    test('timer_set without a duration asks back instead of guessing', () async {
+      final outcome = await executor.execute(
+        _decision('timer_set'),
+        utterance: 'Timer',
+        lang: 'de',
+      );
+      expect(outcome.status, ExecutionStatus.failed);
+      expect(outcome.responseKey, 'voice.timer_no_duration');
+      expect(outcome.executed, isFalse);
+      expect(actions.startedTimers, isEmpty);
+    });
+
+    test('sleep_timer starts the sleep timer with the router minutes', () async {
+      final outcome = await executor.execute(
+        _decision('sleep_timer', {'minutes': 20}),
+        utterance: 'Sleep timer 20 minutes',
+        lang: 'en',
+      );
+      expect(outcome.executed, isTrue);
+      expect(outcome.responseKey, 'voice.sleep_timer_set');
+      expect(outcome.responseArgs['minutes'], '20');
+      expect(actions.startedSleepTimers, [const Duration(minutes: 20)]);
+    });
+
+    test('sleep_timer without minutes fails honestly', () async {
+      final outcome = await executor.execute(
+        _decision('sleep_timer'),
+        utterance: 'Sleep timer',
+        lang: 'en',
+      );
+      expect(outcome.status, ExecutionStatus.failed);
+      expect(outcome.responseKey, 'voice.sleep_timer_no_duration');
+      expect(actions.startedSleepTimers, isEmpty);
     });
   });
 
@@ -1238,16 +1334,19 @@ void main() {
       expect(tts.spoken, ['Added milk to the list.']);
     });
 
-    test('a timer command speaks the honest not-available line, not the classification', () async {
+    test('a timer command really starts the countdown and speaks the confirmation', () async {
       final tts = FakeTtsBackend();
       final pipeline = buildPipeline(tts);
       final result = await pipeline.handleText('Timer 5 Minuten');
       expect(result.intent, 'timer_set');
-      expect(result.executed, isFalse);
-      expect(result.responseKey, 'voice.not_available');
+      expect(result.executed, isTrue);
+      expect(result.responseKey, 'voice.timer_set');
+      expect(actions.startedTimers, [const Duration(seconds: 300)]);
       expect(tts.spoken, hasLength(1));
-      expect(tts.spoken.single, i18n.resolve('voice.not_available', 'en'));
-      expect(tts.spoken.single, isNot(contains('timer_set')));
+      expect(
+        tts.spoken.single,
+        i18n.resolve('voice.timer_set', 'en', args: {'duration': '5m'}),
+      );
       expect(tts.spoken.single, isNot(contains('duration_sec')));
     });
 
@@ -1271,6 +1370,7 @@ void main() {
     test('voice commands execute against the real services and database', () async {
       final dir = await Directory.systemTemp.createTemp('liveflow_exec_real_');
       final tts = FakeTtsBackend();
+      final notificationBackend = _FakeNotificationBackend();
       final services = await AppServices.bootstrap(
         dataRoot: p.join(dir.path, 'data'),
         dbFactory: databaseFactoryFfi,
@@ -1278,6 +1378,7 @@ void main() {
         tts: tts,
         stt: FakeSttBackend(),
         restoreActiveModel: false,
+        notificationBackend: notificationBackend,
       );
       try {
         await services.settingsController.setLanguage('de');
@@ -1295,15 +1396,37 @@ void main() {
         expect(mehl['quantity'], '2 kg');
         expect(mehl['list_type'], 'shopping');
 
-        // The timer stays honestly unavailable through the real stack.
+        // The timer really runs through the real stack: the executor
+        // schedules the countdown alert with the (fake) OS backend and
+        // the timer mirror shows it as active.
         final timerResult =
             await services.voicePipeline.handleText('Timer 5 Minuten');
         expect(timerResult.intent, 'timer_set');
-        expect(timerResult.executed, isFalse);
+        expect(timerResult.executed, isTrue);
         expect(
           tts.spoken.last,
-          services.i18n.resolve('voice.not_available', 'de'),
+          services.i18n.resolve('voice.timer_set', 'de', args: {'duration': '5m'}),
         );
+        expect(
+          notificationBackend.scheduled.keys,
+          contains(TimerService.countdownKey),
+        );
+        expect(services.timers.countdownActive, isTrue);
+        await services.timers.cancelCountdown();
+        expect(
+          notificationBackend.scheduled.keys,
+          isNot(contains(TimerService.countdownKey)),
+        );
+
+        // The sleep timer also executes through the real stack.
+        final sleepOutcome = await services.intentExecutor.execute(
+          _decision('sleep_timer', {'minutes': 30}),
+          utterance: 'Sleep-Timer 30 Minuten',
+          lang: 'de',
+        );
+        expect(sleepOutcome.executed, isTrue);
+        expect(services.timers.sleepActive, isTrue);
+        await services.timers.cancelSleepTimer();
 
         // Theme cycling and the panic sweep run through the REAL
         // executor wired in bootstrap (AppIntentActions over AppServices).

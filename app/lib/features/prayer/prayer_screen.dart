@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../core/db/content_repository.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/services/adhan_catalog.dart';
+import '../../core/services/app_services.dart';
 import '../../core/services/prayer_service.dart';
 import '../common/widgets.dart';
 
@@ -37,7 +39,15 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final TextEditingController _latController = TextEditingController();
   final TextEditingController _lonController = TextEditingController();
   final TextEditingController _cityController = TextEditingController();
-  final TextEditingController _adhanController = TextEditingController();
+
+  /// Scheduler state as last read from `AppServices.scheduler`: which
+  /// prayer alerts are really planned (keys `prayer.<name>.<day>`), how
+  /// many, and the honest capability flags behind them.
+  Set<String> _scheduledPrayerKeys = const {};
+  int _prayerAlertCount = 0;
+  bool _schedulerReady = false;
+  bool _notificationsGranted = false;
+  bool _exactAllowed = false;
 
   /// Effective settings, resolved with precedence
   /// user JSON > content-DB `prayer_settings` > app defaults
@@ -67,7 +77,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _latController.dispose();
     _lonController.dispose();
     _cityController.dispose();
-    _adhanController.dispose();
     super.dispose();
   }
 
@@ -100,10 +109,36 @@ class _PrayerScreenState extends State<PrayerScreen> {
       _latController.text = settings.latitude.toString();
       _lonController.text = settings.longitude.toString();
       _cityController.text = settings.cityName ?? '';
-      _adhanController.text = settings.selectedAdhan;
     });
     _recompute();
+    // Opening the screen heals the alert plan (rolling two-day window)
+    // and refreshes the displayed scheduler state.
+    await services.refreshScheduledAlerts();
+    if (!mounted) return;
+    _refreshAlertStatus(services);
   }
+
+  /// Reads the scheduler's recorded state into the display fields.
+  void _refreshAlertStatus(AppServices services) {
+    final scheduler = services.scheduler;
+    final planned = scheduler.pendingOfKind('prayer');
+    setState(() {
+      _schedulerReady = scheduler.isInitialized;
+      _notificationsGranted = scheduler.notificationsGranted;
+      _exactAllowed = scheduler.exactAllowed;
+      _prayerAlertCount = planned.length;
+      _scheduledPrayerKeys = {for (final alert in planned) alert.key};
+    });
+  }
+
+  String get _todayKey {
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${now.year.toString().padLeft(4, '0')}-${two(now.month)}-${two(now.day)}';
+  }
+
+  bool _isScheduledToday(String prayer) =>
+      _scheduledPrayerKeys.contains('prayer.$prayer.$_todayKey');
 
   void _recompute() {
     final now = DateTime.now();
@@ -164,7 +199,6 @@ class _PrayerScreenState extends State<PrayerScreen> {
       return;
     }
     final city = _cityController.text.trim();
-    final adhan = _adhanController.text.trim();
     // Persist every edited field as a user override; resolution keeps it
     // above the content-DB defaults on the next load.
     final user = UserPrayerSettings(
@@ -178,7 +212,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
       asrAlert: _settings.asrAlert,
       maghribAlert: _settings.maghribAlert,
       ishaAlert: _settings.ishaAlert,
-      selectedAdhan: adhan.isEmpty ? null : adhan,
+      selectedAdhan: _settings.selectedAdhan,
     );
     final services = AppScope.of(context);
     await services.db.setUpdateState(
@@ -193,6 +227,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
       );
     });
     _recompute();
+    // The settings are the alert plan's input: re-derive immediately so
+    // what the screen shows as scheduled is what the OS will deliver.
+    await services.refreshScheduledAlerts();
+    if (!mounted) return;
+    _refreshAlertStatus(services);
     showAppSnack(context, t('prayer.saved'));
   }
 
@@ -211,6 +250,66 @@ class _PrayerScreenState extends State<PrayerScreen> {
       'silent' => t('prayer.alert_silent'),
       _ => alertType,
     };
+  }
+
+  /// The honest scheduler state: what is really planned on this
+  /// device, and — when a capability is missing — why alerts may not
+  /// arrive (or not exactly), with the button that fixes it. Nothing
+  /// here claims an alert the OS has not accepted.
+  Widget _alertStatusBody(BuildContext context) {
+    final t = context.tr;
+    final theme = Theme.of(context);
+    final services = AppScope.of(context);
+    final hintStyle = theme.textTheme.bodyMedium;
+    if (!_schedulerReady) {
+      return Text(t('prayer.alerts_unavailable'), style: hintStyle);
+    }
+    if (!_notificationsGranted) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t('prayer.alerts_notifications_off'), style: hintStyle),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await services.scheduler.requestNotifications();
+              if (!mounted) return;
+              _refreshAlertStatus(services);
+            },
+            icon: const Icon(Icons.notifications_outlined),
+            label: Text(t('prayer.allow_notifications')),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t('prayer.alerts_scheduled', args: {'count': '$_prayerAlertCount'}),
+          style: hintStyle,
+        ),
+        if (!_exactAllowed) ...[
+          const SizedBox(height: 8),
+          Text(
+            t('prayer.alerts_exact_off'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await services.scheduler.requestExactAlarms();
+              if (!mounted) return;
+              _refreshAlertStatus(services);
+            },
+            icon: const Icon(Icons.alarm_on_outlined),
+            label: Text(t('prayer.allow_exact')),
+          ),
+        ],
+      ],
+    );
   }
 
   void _setAlert(String prayer, String value) {
@@ -329,12 +428,18 @@ class _PrayerScreenState extends State<PrayerScreen> {
                       alertLabel: _alertTypeFor(name) == null
                           ? null
                           : _alertLabel(_alertTypeFor(name)!),
+                      scheduled: _isScheduledToday(name),
                       highlighted: next != null &&
                           !next.tomorrow &&
                           next.name == name,
                     ),
                 ],
               ),
+            ),
+            SectionCard(
+              title: t('prayer.alerts_status'),
+              icon: Icons.alarm_outlined,
+              child: _alertStatusBody(context),
             ),
           ],
           SectionCard(
@@ -449,10 +554,37 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   ),
                 ],
                 const SizedBox(height: 8),
-                TextField(
-                  controller: _adhanController,
+                DropdownButtonFormField<String>(
+                  initialValue: _settings.selectedAdhan,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: t('prayer.selected_adhan'),
+                  ),
+                  items: [
+                    for (final option in AdhanCatalog.options(
+                      currentId: _settings.selectedAdhan,
+                    ))
+                      DropdownMenuItem(
+                        value: option.id,
+                        child: Text(
+                          AdhanCatalog.labelKeyFor(option.id) != null
+                              ? t(AdhanCatalog.labelKeyFor(option.id)!)
+                              : option.id,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _settings = _settings.copyWith(selectedAdhan: value);
+                    });
+                  },
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  t('prayer.adhan_tone_note'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -476,6 +608,7 @@ class _PrayerRow extends StatelessWidget {
     required this.clock,
     required this.highlighted,
     this.alertLabel,
+    this.scheduled = false,
   });
 
   final String label;
@@ -484,6 +617,10 @@ class _PrayerRow extends StatelessWidget {
 
   /// Localized alert type for this prayer (adhan prayers only).
   final String? alertLabel;
+
+  /// Whether an alert for this prayer is really planned for today
+  /// (recorded by the scheduler), shown as a small bell.
+  final bool scheduled;
 
   @override
   Widget build(BuildContext context) {
@@ -510,6 +647,14 @@ class _PrayerRow extends StatelessWidget {
             const SizedBox(width: 8),
           ],
           Expanded(child: Text(label, style: style)),
+          if (scheduled) ...[
+            Icon(
+              Icons.alarm_on,
+              size: 15,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+          ],
           if (alertLabel != null) ...[
             Text(
               alertLabel!,

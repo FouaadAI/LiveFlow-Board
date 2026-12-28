@@ -11,7 +11,6 @@ import 'dart:async';
 
 import '../audio/mushaf_audio_controller.dart';
 import '../audio/quran_audio_service.dart' show QuranAudioSurahStatus;
-import '../db/content_repository.dart' show PrayerSettingsSnapshot;
 import '../device/device_probe.dart';
 import '../runtime/intent_executor.dart';
 import 'app_services.dart';
@@ -148,20 +147,9 @@ class AppIntentActions implements IntentActions {
 
   @override
   Future<PrayerTimes> prayerTimesToday() async {
-    // Mirrors PrayerScreen's resolution exactly: user settings (update
-    // state KV) > bundled prayer_settings > built-in defaults.
-    PrayerSettingsSnapshot? contentRow;
-    try {
-      contentRow = await services.content.getPrayerSettings();
-    } catch (_) {
-      contentRow = null;
-    }
-    UserPrayerSettings? user;
-    final stored = await services.db.getUpdateState('prayer.settings');
-    if (stored != null && stored.isNotEmpty) {
-      user = UserPrayerSettings.tryParse(stored);
-    }
-    final settings = EffectivePrayerSettings.resolve(content: contentRow, user: user);
+    // The one shared resolution (user settings > content-DB snapshot >
+    // defaults), identical to the prayer screen and the alert planner.
+    final settings = await services.resolvePrayerSettings();
     final now = DateTime.now();
     return const PrayerService().prayerTimes(
       date: DateTime(now.year, now.month, now.day),
@@ -172,6 +160,20 @@ class AppIntentActions implements IntentActions {
       tzOffsetHours: now.timeZoneOffset.inMinutes / 60.0,
     );
   }
+
+  @override
+  Future<void> startTimer(Duration duration) {
+    final lang = services.settings.lang;
+    return services.timers.startCountdown(
+      duration,
+      title: services.i18n.resolve('scheduler.timer_title', lang),
+      body: services.i18n.resolve('scheduler.timer_body', lang),
+    );
+  }
+
+  @override
+  Future<void> startSleepTimer(Duration duration) =>
+      services.timers.startSleepTimer(duration);
 
   @override
   Future<DeviceSpecs> deviceSpecs() async {

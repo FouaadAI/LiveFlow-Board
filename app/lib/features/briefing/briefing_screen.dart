@@ -11,6 +11,163 @@ class BriefingScreen extends StatefulWidget {
   State<BriefingScreen> createState() => _BriefingScreenState();
 }
 
+/// The result of the event editor: a title, the picked start and the
+/// optional reminder offset in minutes (null = no reminder).
+class _EventDraft {
+  const _EventDraft({
+    required this.title,
+    required this.startAt,
+    required this.reminderMinutes,
+  });
+
+  final String title;
+  final DateTime startAt;
+  final int? reminderMinutes;
+}
+
+/// Appointment editor with real date/time pickers and a reminder
+/// choice (scheduler change-set). The pickers are the platform ones;
+/// the dialog state holds the picked values so saving never falls
+/// back to a hidden default time.
+class _EventEditorDialog extends StatefulWidget {
+  const _EventEditorDialog({required this.initialTitle});
+
+  final String initialTitle;
+
+  @override
+  State<_EventEditorDialog> createState() => _EventEditorDialogState();
+}
+
+class _EventEditorDialogState extends State<_EventEditorDialog> {
+  late final TextEditingController _titleController;
+  late DateTime _date;
+  late TimeOfDay _time;
+  int? _reminderMinutes;
+
+  /// Reminder choices: value in minutes, 0 = at the event's start.
+  static const List<int> _reminderOptions = [0, 15, 60, 1440];
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.initialTitle);
+    final start = DateTime.now().add(const Duration(hours: 1));
+    _date = DateTime(start.year, start.month, start.day);
+    _time = TimeOfDay(hour: start.hour, minute: start.minute);
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
+  String _reminderLabel(BuildContext context, int? value) {
+    final t = context.tr;
+    return switch (value) {
+      null => t('briefing.reminder_none'),
+      0 => t('briefing.reminder_at_time'),
+      15 => t('briefing.reminder_15m'),
+      60 => t('briefing.reminder_1h'),
+      1440 => t('briefing.reminder_1d'),
+      _ => '$value',
+    };
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime.now().subtract(const Duration(days: 365)),
+      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+    );
+    if (picked != null && mounted) setState(() => _date = picked);
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(context: context, initialTime: _time);
+    if (picked != null && mounted) setState(() => _time = picked);
+  }
+
+  void _save() {
+    final title = _titleController.text.trim();
+    if (title.isEmpty) return;
+    Navigator.of(context).pop(_EventDraft(
+      title: title,
+      startAt: DateTime(
+        _date.year,
+        _date.month,
+        _date.day,
+        _time.hour,
+        _time.minute,
+      ),
+      reminderMinutes: _reminderMinutes,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tr;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return AlertDialog(
+      title: Text(t('briefing.add_event')),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _titleController,
+              autofocus: widget.initialTitle.isEmpty,
+              decoration: InputDecoration(hintText: t('briefing.event_hint')),
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.calendar_month_outlined),
+              title: Text(t('common.date')),
+              subtitle: Text(
+                '${two(_date.day)}.${two(_date.month)}.${_date.year}',
+              ),
+              onTap: _pickDate,
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule_outlined),
+              title: Text(t('common.time')),
+              subtitle: Text('${two(_time.hour)}:${two(_time.minute)}'),
+              onTap: _pickTime,
+            ),
+            DropdownButtonFormField<int?>(
+              initialValue: _reminderMinutes,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: t('briefing.reminder')),
+              items: [
+                for (final value in <int?>[null, ..._reminderOptions])
+                  DropdownMenuItem(
+                    value: value,
+                    child: Text(_reminderLabel(context, value)),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _reminderMinutes = value),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t('common.cancel')),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: Text(t('common.save')),
+        ),
+      ],
+    );
+  }
+}
+
 class _BriefingScreenState extends State<BriefingScreen> {
   final TextEditingController _taskController = TextEditingController();
   final TextEditingController _eventController = TextEditingController();
@@ -52,16 +209,35 @@ class _BriefingScreenState extends State<BriefingScreen> {
     await _load();
   }
 
+  /// Opens the event editor (date/time pickers + optional reminder)
+  /// instead of the old silent "now + 1 hour" quick-add: an appointment
+  /// the user typed deserves the time the user meant.
   Future<void> _addEvent() async {
-    final title = _eventController.text.trim();
-    if (title.isEmpty) return;
     final services = AppScope.of(context);
+    final draft = await showDialog<_EventDraft>(
+      context: context,
+      builder: (_) => _EventEditorDialog(
+        initialTitle: _eventController.text.trim(),
+      ),
+    );
+    if (draft == null || !mounted) return;
     await services.db.addCalendarEvent(
-      title: title,
-      startAt: DateTime.now().add(const Duration(hours: 1)),
+      title: draft.title,
+      startAt: draft.startAt,
+      reminderMinutes: draft.reminderMinutes,
     );
     _eventController.clear();
+    await services.refreshScheduledAlerts();
     await _load();
+  }
+
+  static String _formatEventTime(String? rawUtc) {
+    final parsed = rawUtc == null ? null : DateTime.tryParse(rawUtc);
+    if (parsed == null) return rawUtc ?? '';
+    final local = parsed.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(local.day)}.${two(local.month)}.${local.year} · '
+        '${two(local.hour)}:${two(local.minute)}';
   }
 
   Future<void> _toggleTask(int id, bool done) async {
@@ -178,7 +354,9 @@ class _BriefingScreenState extends State<BriefingScreen> {
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.event),
                         title: Text((event['title'] as String?) ?? ''),
-                        subtitle: Text((event['start_at'] as String?) ?? ''),
+                        subtitle: Text(
+                          _formatEventTime(event['start_at'] as String?),
+                        ),
                       ),
                 ],
               ),

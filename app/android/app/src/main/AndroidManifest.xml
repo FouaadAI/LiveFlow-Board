@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Exact alarms for prayer alerts / timers (scheduler change-set).
+         This is a special app-access permission the user grants (or not)
+         in system settings; without it the app schedules inexactly and
+         says so in the UI — it never silently pretends exactness. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
     <application
         android:label="LiveFlow"

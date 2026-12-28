@@ -8,9 +8,6 @@
 /// if something had happened.
 ///
 /// Docking points for later change-sets:
-///  * Scheduler & alerts (timers, sleep timer, prayer alarms): implement
-///    the two handlers, delete `timer_set`/`sleep_timer` from
-///    [IntentExecutor.unavailableReasons], done — no pipeline changes.
 ///  * Adhkar screen: same pattern for `adhkar_open`.
 ///  * Volume service: same pattern for the five `volume_*` intents.
 ///  * Piper/Whisper change nothing here; they sit below the pipeline.
@@ -208,6 +205,14 @@ abstract class IntentActions {
 
   Future<void> speak(String text, {String? lang});
 
+  /// Starts the voice countdown timer: an OS-scheduled alert fires at
+  /// now + [duration] even if the app is closed (scheduler change-set).
+  Future<void> startTimer(Duration duration);
+
+  /// Starts the sleep timer: after [duration], the current playback
+  /// (recitation / read-aloud) is stopped.
+  Future<void> startSleepTimer(Duration duration);
+
   /// The panic sweep (TTS, STT, media player) — same registrations as
   /// the emergency screen's "stop everything".
   Future<PanicStopReport> panicStopAll();
@@ -268,9 +273,6 @@ class IntentExecutor {
   /// machine-readable reason. Removing an entry here REQUIRES a handler
   /// in [_handlers] — the coverage test enforces the pairing.
   static const Map<String, String> unavailableReasons = {
-    // Needs the scheduler/alerts infrastructure (change-set 5).
-    'timer_set': 'scheduler_missing',
-    'sleep_timer': 'scheduler_missing',
     // No Adhkar screen exists yet (change-set 6).
     'adhkar_open': 'screen_missing',
     // The Mushaf always shows translations; there is no toggle to flip.
@@ -317,6 +319,8 @@ class IntentExecutor {
     'comfort_font': _comfortFont,
     'comfort_theme': _comfortTheme,
     'panic_stop': _panicStop,
+    'timer_set': _timerSet,
+    'sleep_timer': _sleepTimer,
   };
 
   Set<String> get handledIntents => _handlers.keys.toSet();
@@ -444,6 +448,54 @@ class IntentExecutor {
       'voice.calendar_added',
       responseArgs: {'title': title, 'time': time},
       data: {'id': id, 'start': start.toIso8601String()},
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Timers (scheduler change-set: real handlers, no longer unavailable)
+  // ---------------------------------------------------------------------
+
+  /// Compact spoken duration in the prayer screen's style: `2h 5m`,
+  /// `5m`, `45s`.
+  static String _spokenDuration(Duration d) {
+    final hours = d.inHours;
+    final minutes = d.inMinutes % 60;
+    final seconds = d.inSeconds % 60;
+    if (hours > 0) return '${hours}h ${minutes}m';
+    if (minutes > 0) return '${minutes}m';
+    return '${seconds}s';
+  }
+
+  Future<ExecutionOutcome> _timerSet(IntentRequest req) async {
+    // The router extracts `duration_sec`; without a duration there is
+    // nothing honest to schedule — ask back instead of guessing.
+    final raw = req.params['duration_sec'];
+    final seconds = raw is num ? raw.toInt() : null;
+    if (seconds == null || seconds <= 0) {
+      return ExecutionOutcome.failed('voice.timer_no_duration');
+    }
+    final duration = Duration(seconds: seconds);
+    await req.actions.startTimer(duration);
+    return ExecutionOutcome.executed(
+      'voice.timer_set',
+      responseArgs: {'duration': _spokenDuration(duration)},
+      data: {'seconds': seconds},
+    );
+  }
+
+  Future<ExecutionOutcome> _sleepTimer(IntentRequest req) async {
+    // The router extracts `minutes`; the sleep timer stops the current
+    // playback (recitation / read-aloud) when it expires.
+    final raw = req.params['minutes'];
+    final minutes = raw is num ? raw.toInt() : null;
+    if (minutes == null || minutes <= 0) {
+      return ExecutionOutcome.failed('voice.sleep_timer_no_duration');
+    }
+    await req.actions.startSleepTimer(Duration(minutes: minutes));
+    return ExecutionOutcome.executed(
+      'voice.sleep_timer_set',
+      responseArgs: {'minutes': '$minutes'},
+      data: {'minutes': minutes},
     );
   }
 

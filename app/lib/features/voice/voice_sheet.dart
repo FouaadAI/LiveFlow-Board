@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/runtime/voice_pipeline.dart';
+import '../common/timer_status.dart';
 import '../common/widgets.dart';
 
 class VoiceSheet extends StatefulWidget {
@@ -121,6 +122,7 @@ class _VoiceSheetState extends State<VoiceSheet> {
               ],
             ),
             const SizedBox(height: 6),
+            const TimerStatus(),
             Text(
               t('voice.hint'),
               style: theme.textTheme.bodySmall?.copyWith(

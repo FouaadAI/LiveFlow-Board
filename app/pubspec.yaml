@@ -42,6 +42,12 @@ dependencies:
   path: 1.9.1
   flutter_tts: 4.2.5
   speech_to_text: 7.4.0
+  # Local notifications + exact alarms (scheduler change-set): prayer
+  # alerts, medication reminders, calendar reminders and voice timers.
+  # Fully on-device (AlarmManager), no network involved.
+  flutter_local_notifications: 18.0.1
+  timezone: 0.10.1
+  flutter_timezone: ^4.1.0
 
 dev_dependencies:
   flutter_test:

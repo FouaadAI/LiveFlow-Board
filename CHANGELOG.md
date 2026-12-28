@@ -6,6 +6,71 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Change-Set 5: Scheduler (Gebets-Alarme, Erinnerungen, Timer) – 2026-12-29:
+
+- **Neuer Scheduler-Kern:** `NotificationBackend`-Port (Produktion:
+  `flutter_local_notifications` 18.0.1 + `timezone` + `flutter_timezone`,
+  AlarmManager-Zustellung, komplett on-device) und `ReminderScheduler`
+  als Planungs-Zustand darüber — persistiert im Update-State-KV
+  (`scheduler.alerts_v1`), stellt den Plan nach Neustart wieder her
+  und leitet abgeleitete Pläne (Gebet/Medikamente/Kalender) bei jedem
+  App-Start und nach jeder relevanten Änderung neu ab
+  (`AppServices.refreshScheduledAlerts()`). Android-Seite:
+  `SCHEDULE_EXACT_ALARM` deklariert (Special-Access, kein
+  Installations-Gate) und Core-Library-Desugaring aktiviert, das die
+  Plugin-Zeitplanung zur Laufzeit braucht.
+- **Exakt-Alarm-Ehrlichkeit:** Erlaubt der Nutzer exakte Alarme nicht,
+  werden Alarme inexakt geplant (sie kommen an, ggf. wenige Minuten
+  später) — der Datensatz führt `exact` als Zustellfakt, und der
+  Gebets-Screen zeigt den Zustand samt Button in die System-Einstellung.
+  Keine stillen Nicht-Zustellungen, kein „Alarm gesetzt", wenn das
+  System ihn nicht exakt plant. Boot-/Zeitzonen-Verhalten: Die
+  Plugin-Receiver planen persistierte Notifications nach Reboot neu;
+  der App-Plan wird bei jedem Start gegen die aktuelle Zeitzone neu
+  registriert.
+- **Gebets-Alarme feuern jetzt wirklich:** Aus `adhanSchedule`-Zeiten
+  + `prayer_settings` (eine gemeinsame Auflösung User > Content-DB >
+  Defaults in `AppServices.resolvePrayerSettings()`) werden pro Gebet
+  echte Notifications für heute + morgen geplant; Typ `silent` kommt
+  als stille Notification. Der Gebets-Screen zeigt die Zahl der real
+  geplanten Alarme, einen Glocke-Indikator pro Gebet und die
+  Berechtigungs-Hinweise. **Adhan-Auswahl als echte Liste statt
+  Freitext-ID** (`AdhanCatalog`: Makkah/Madinah + aktuell gespeicherter
+  Wert); ehrlich dabei: Es existiert **kein Adhan-Audio** in App oder
+  Packs — geliefert wird mit dem Benachrichtigungston, der Screen sagt
+  das ausdrücklich, die Auswahl bleibt als Präferenz gespeichert.
+- **Senior-Erinnerungen:** Medikamenten-Erinnerungen werden als
+  geplante Notifications zugestellt (7-Tage-Fenster, pro Medikament
+  und Tag zur eingestellten Stunde), nicht mehr nur beim Öffnen von
+  Health. Bestätigte Medikamente werden für heute sofort herausgeplant
+  (Replan nach Add/Confirm verdrahtet).
+- **Kalender:** Der Termin-Editor hat jetzt echte Datums-/Zeit-Picker
+  (statt still „jetzt + 1 h") und eine optionale Erinnerung
+  (keine / zum Termin / 15 Min. / 1 Std. / 1 Tag vorher) über denselben
+  Scheduler; `calendar_events.reminder_minutes` wird jetzt geschrieben
+  (die Spalte existierte, der Schreibpfad nicht). Die Voice-Quick-Add-
+  Konvention (+1 h) bleibt unverändert.
+- **Voice-Intents angedockt:** `timer_set` und `sleep_timer` sind
+  echte Handler (ausgeführt 25 → 27, ehrlich zurückgestellt 13 → 11).
+  Der Countdown ist ein OS-geplanter Alarm (feuert auch bei
+  geschlossener App) mit Notification bei Ablauf; der Sleep-Timer
+  stoppt nach der Dauer die laufende Wiedergabe (Rezitation/TTS) —
+  als In-Prozess-Effekt, weil Wiedergabe nur mit dem Prozess existiert;
+  sein Endzeitpunkt wird persistiert und nach Neustart ehrlich
+  aufgeräumt. Ohne Dauer fragen beide zurück statt zu raten
+  (`voice.timer_no_duration` / `voice.sleep_timer_no_duration`).
+  Laufende Timer sind auf Home und im Voice-Sheet sichtbar und
+  stoppbar (`TimerStatus`).
+- **i18n:** 30 neue Keys × 40 Sprachen (961 → 991, Parität grün).
+- **Tests:** Neuer `scheduler_test.dart` (Scheduler-Zustand inkl.
+  Inexakt-Ehrlichkeit und Persistenz/Restore, Gebets-/Medikamenten-/
+  Kalender-Ableitungen gegen Fixture-Settings, Timer-Service) und
+  `briefing_event_editor_test.dart` (Picker vorhanden, gewählte
+  Erinnerung wird persistiert und wirklich geplant); Executor-Tests
+  auf 27/11-Coverage und echte Timer-Ausführung (Fake-Actions,
+  Pipeline und echter AppServices-Stack mit Fake-Backend) umgestellt.
+  Volle Suite grün, `flutter analyze` ohne Befund.
+
 Mushaf: Übersetzung der Aya vorlesen (Button) – 2026-12-28:
 
 - **Neuer Anhören-Button am Übersetzungsblock jeder Aya-Karte**

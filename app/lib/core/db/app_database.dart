@@ -746,11 +746,13 @@ class AppDatabase {
     required String title,
     required DateTime startAt,
     String? description,
+    int? reminderMinutes,
   }) {
     return db.insert('calendar_events', {
       'title': title,
       'description': description,
       'start_at': startAt.toUtc().toIso8601String(),
+      'reminder_minutes': reminderMinutes,
       'is_active': 1,
       'created_at': DateTime.now().toUtc().toIso8601String(),
     });
