@@ -10,6 +10,9 @@ namespace {
 
 using load_fn = int (*)(const char *, int, int, char *, int);
 using chat_fn = int (*)(const char *, int, float, char *, int, char *, int);
+using piece_callback_fn = void (*)(const char *, void *);
+using chat_stream_fn = int (*)(const char *, int, float, piece_callback_fn, void *, char *, int, char *, int);
+using request_stop_fn = void (*)(void);
 using unload_fn = void (*)(void);
 using loaded_fn = int (*)(void);
 
@@ -21,6 +24,8 @@ void * g_llama_handle = nullptr;
 void * g_whisper_handle = nullptr;
 load_fn g_llama_load = nullptr;
 chat_fn g_llama_chat = nullptr;
+chat_stream_fn g_llama_chat_stream = nullptr;
+request_stop_fn g_llama_request_stop = nullptr;
 unload_fn g_llama_unload = nullptr;
 loaded_fn g_llama_loaded = nullptr;
 stt_load_fn g_whisper_load = nullptr;
@@ -35,6 +40,11 @@ void ensure_loaded() {
         if (g_llama_handle != nullptr) {
             g_llama_load = reinterpret_cast<load_fn>(dlsym(g_llama_handle, "lf_llama_load"));
             g_llama_chat = reinterpret_cast<chat_fn>(dlsym(g_llama_handle, "lf_llama_chat"));
+            // Streaming + stop are optional symbols: an older llama build
+            // without them still serves the blocking chat, and the Kotlin
+            // side falls back to it when streaming is unavailable.
+            g_llama_chat_stream = reinterpret_cast<chat_stream_fn>(dlsym(g_llama_handle, "lf_llama_chat_stream"));
+            g_llama_request_stop = reinterpret_cast<request_stop_fn>(dlsym(g_llama_handle, "lf_llama_request_stop"));
             g_llama_unload = reinterpret_cast<unload_fn>(dlsym(g_llama_handle, "lf_llama_unload"));
             g_llama_loaded = reinterpret_cast<loaded_fn>(dlsym(g_llama_handle, "lf_llama_loaded"));
             if (g_llama_load == nullptr || g_llama_chat == nullptr || g_llama_unload == nullptr || g_llama_loaded == nullptr) {
@@ -69,6 +79,73 @@ std::string jstring_to_string(JNIEnv * env, jstring value) {
 
 jstring string_to_jstring(JNIEnv * env, const std::string & value) {
     return env->NewStringUTF(value.c_str());
+}
+
+// Largest prefix end (>= from, <= text.size()) that does not cut a UTF-8
+// sequence in half. Token pieces may split multi-byte characters, so the
+// streaming bridge forwards only complete prefixes to Java and holds the
+// incomplete tail back for the next piece.
+size_t utf8_complete_prefix(const std::string & text, size_t from) {
+    const size_t n = text.size();
+    if (n <= from) return n;
+    size_t i = n;
+    int cont = 0;
+    while (i > from && cont < 4) {
+        const unsigned char c = static_cast<unsigned char>(text[i - 1]);
+        if (c >= 0x80 && c < 0xC0) {
+            cont++;
+            i--;
+        } else {
+            break;
+        }
+    }
+    if (cont == 0) {
+        const unsigned char last = static_cast<unsigned char>(text[n - 1]);
+        return last >= 0xC0 ? n - 1 : n;
+    }
+    if (i == from) return n;
+    const unsigned char lead = static_cast<unsigned char>(text[i - 1]);
+    int expected = 0;
+    if (lead >= 0xC0 && lead < 0xE0) {
+        expected = 1;
+    } else if (lead >= 0xE0 && lead < 0xF0) {
+        expected = 2;
+    } else if (lead >= 0xF0) {
+        expected = 3;
+    }
+    if (expected > cont) return i - 1;
+    return n;
+}
+
+struct StreamBridge {
+    JavaVM * vm = nullptr;
+    jobject listener = nullptr;
+    jmethodID on_piece = nullptr;
+    std::string accumulated;
+    size_t sent = 0;
+};
+
+void stream_piece_trampoline(const char * piece, void * user_data) {
+    auto * bridge = static_cast<StreamBridge *>(user_data);
+    if (bridge == nullptr || piece == nullptr || bridge->listener == nullptr) return;
+    bridge->accumulated += piece;
+    const size_t ready = utf8_complete_prefix(bridge->accumulated, bridge->sent);
+    if (ready <= bridge->sent) return;
+    const std::string chunk = bridge->accumulated.substr(bridge->sent, ready - bridge->sent);
+    bridge->sent = ready;
+    JNIEnv * env = nullptr;
+    bool attached = false;
+    if (bridge->vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK || env == nullptr) {
+        if (bridge->vm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
+        attached = true;
+    }
+    jstring text = env->NewStringUTF(chunk.c_str());
+    if (text != nullptr) {
+        env->CallVoidMethod(bridge->listener, bridge->on_piece, text);
+        env->DeleteLocalRef(text);
+    }
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (attached) bridge->vm->DetachCurrentThread();
 }
 
 } // namespace
@@ -130,6 +207,65 @@ JNIEXPORT jstring JNICALL Java_com_fouaadai_liveflow_NativeAi_nativeChat(JNIEnv 
     out.resize(static_cast<size_t>(rc));
     g_last_error.clear();
     return string_to_jstring(env, out);
+}
+
+JNIEXPORT jstring JNICALL Java_com_fouaadai_liveflow_NativeAi_nativeChatStream(JNIEnv * env, jobject, jstring prompt, jint max_tokens, jfloat temperature, jobject listener) {
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        ensure_loaded();
+    }
+    if (g_llama_chat_stream == nullptr) {
+        g_last_error = "STREAM_UNAVAILABLE";
+        return nullptr;
+    }
+    const std::string text = jstring_to_string(env, prompt);
+    JavaVM * vm = nullptr;
+    env->GetJavaVM(&vm);
+    StreamBridge bridge;
+    bridge.vm = vm;
+    bridge.listener = env->NewGlobalRef(listener);
+    if (bridge.listener != nullptr) {
+        jclass listener_class = env->GetObjectClass(listener);
+        bridge.on_piece = env->GetMethodID(listener_class, "onPiece", "(Ljava/lang/String;)V");
+        env->DeleteLocalRef(listener_class);
+        if (bridge.on_piece == nullptr) {
+            env->ExceptionClear();
+            env->DeleteGlobalRef(bridge.listener);
+            bridge.listener = nullptr;
+        }
+    }
+    const int out_capacity = 16 * 1024;
+    std::string out(static_cast<size_t>(out_capacity), '\0');
+    char err[256];
+    err[0] = '\0';
+    piece_callback_fn callback = bridge.listener != nullptr ? &stream_piece_trampoline : nullptr;
+    const int rc = g_llama_chat_stream(text.c_str(), static_cast<int>(max_tokens), static_cast<float>(temperature), callback, &bridge, out.data(), out_capacity, err, sizeof(err));
+    // Flush the tail the UTF-8 guard held back (the answer's last bytes).
+    if (bridge.listener != nullptr && bridge.sent < bridge.accumulated.size()) {
+        const std::string tail = bridge.accumulated.substr(bridge.sent);
+        jstring tail_text = env->NewStringUTF(tail.c_str());
+        if (tail_text != nullptr) {
+            env->CallVoidMethod(bridge.listener, bridge.on_piece, tail_text);
+            env->DeleteLocalRef(tail_text);
+        }
+        if (env->ExceptionCheck()) env->ExceptionClear();
+    }
+    if (bridge.listener != nullptr) env->DeleteGlobalRef(bridge.listener);
+    if (rc < 0) {
+        g_last_error = err[0] != '\0' ? err : "GENERATION_FAILED";
+        return nullptr;
+    }
+    out.resize(static_cast<size_t>(rc));
+    g_last_error.clear();
+    return string_to_jstring(env, out);
+}
+
+JNIEXPORT void JNICALL Java_com_fouaadai_liveflow_NativeAi_nativeRequestChatStop(JNIEnv * env, jobject) {
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        ensure_loaded();
+    }
+    if (g_llama_request_stop != nullptr) g_llama_request_stop();
 }
 
 JNIEXPORT void JNICALL Java_com_fouaadai_liveflow_NativeAi_nativeUnloadLlm(JNIEnv *, jobject) {

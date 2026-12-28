@@ -14,7 +14,7 @@ class AppDatabase {
   final Database db;
   final String path;
 
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
 
   static Future<AppDatabase> open({
     required String path,
@@ -31,7 +31,7 @@ class AppDatabase {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: (db, version) async {
-          await _createV3Schema(db);
+          await _createV4Schema(db);
           await _seed(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
@@ -40,6 +40,9 @@ class AppDatabase {
           }
           if (oldVersion < 3) {
             await _migrateV2ToV3(db);
+          }
+          if (oldVersion < 4) {
+            await _migrateV3ToV4(db);
           }
         },
       ),
@@ -451,6 +454,45 @@ class AppDatabase {
     await _createV2Schema(db);
   }
 
+  /// Test helper: creates the complete v3 schema (WITHOUT the v4
+  /// additions) so migration tests can build a genuine v3 database file.
+  static Future<void> createV3SchemaForTest(DatabaseExecutor db) async {
+    await _createV3Schema(db);
+  }
+
+  /// Fresh-create path for schema v4: the complete v3 schema plus the v4
+  /// additions, so a fresh database and a migrated one are identical.
+  static Future<void> _createV4Schema(DatabaseExecutor db) async {
+    await _createV3Schema(db);
+    await _createV4Additions(db);
+  }
+
+  /// Schema v4 additions: the `chat_messages` table for the local-model
+  /// chat (one ongoing conversation; "new conversation" clears the rows).
+  /// IF NOT EXISTS throughout, so the fresh-create path and the v3 -> v4
+  /// migration can share it.
+  static Future<void> _createV4Additions(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS chat_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        role TEXT NOT NULL,
+        text TEXT NOT NULL,
+        stopped INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_chat_messages_id
+        ON chat_messages(id)
+    ''');
+  }
+
+  /// Migration 3 -> 4: add the chat table. Purely additive; no existing
+  /// user data is touched.
+  static Future<void> _migrateV3ToV4(DatabaseExecutor db) async {
+    await _createV4Additions(db);
+  }
+
   /// Test helper: creates the v1 baseline schema (core tables only).
   static Future<void> createV1SchemaForTest(DatabaseExecutor db) async {
     await db.execute('''
@@ -750,6 +792,29 @@ class AppDatabase {
       where: 'id = ?',
       whereArgs: [id],
     );
+  }
+
+  // --- chat messages -----------------------------------------------------
+  /// The single ongoing local-model conversation, oldest first.
+  Future<List<Map<String, Object?>>> listChatMessages() =>
+      db.query('chat_messages', orderBy: 'id ASC');
+
+  Future<int> addChatMessage({
+    required String role,
+    required String text,
+    bool stopped = false,
+  }) {
+    return db.insert('chat_messages', {
+      'role': role,
+      'text': text,
+      'stopped': stopped ? 1 : 0,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  /// "New conversation": removes every chat message.
+  Future<void> clearChatMessages() async {
+    await db.delete('chat_messages');
   }
 
   // --- runtime events ------------------------------------------------------

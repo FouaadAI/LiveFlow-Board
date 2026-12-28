@@ -16,6 +16,7 @@ import '../../core/runtime/intent_executor.dart';
 import '../../core/services/app_services.dart';
 import '../../core/services/health_service.dart';
 import '../briefing/briefing_screen.dart';
+import '../chat/chat_screen.dart';
 import '../diary/diary_screen.dart';
 import '../emergency/emergency_screen.dart';
 import '../flashcards/flashcards_screen.dart';
@@ -98,6 +99,7 @@ class AppIntentNavigator implements IntentNavigator {
         'reader' => (_) => const ReaderScreen(),
         'briefing' => (_) => const BriefingScreen(),
         'emergency' => (_) => const EmergencyScreen(),
+        'chat' => (_) => const ChatScreen(),
         _ => null,
       };
 

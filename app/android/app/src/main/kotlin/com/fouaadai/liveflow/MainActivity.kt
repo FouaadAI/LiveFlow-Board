@@ -7,16 +7,22 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.StatFs
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val DEVICE_CHANNEL = "com.fouaadai.liveflow/device"
         private const val AI_CHANNEL = "com.fouaadai.liveflow/ai"
+        private const val AI_CHAT_EVENTS_CHANNEL = "com.fouaadai.liveflow/ai_chat_events"
         private const val AUDIO_CHANNEL = "com.fouaadai.liveflow/audio"
         private const val SECURE_STORAGE_CHANNEL = "com.fouaadai.liveflow/secure_storage"
         private const val BACKGROUND_DOWNLOAD_CHANNEL = "com.fouaadai.liveflow/background_download"
@@ -24,6 +30,14 @@ class MainActivity : FlutterActivity() {
 
     private var audioPlayer: AudioPlayerController? = null
     private var secureTokenStore: SecureTokenStore? = null
+
+    // Streaming chat: generation runs on this single background thread so
+    // the UI thread stays free and the user can cancel; events are posted
+    // back to the main thread before they reach the EventChannel sink.
+    private val chatExecutor = Executors.newSingleThreadExecutor()
+    private val chatRunning = AtomicBoolean(false)
+    private var chatEventSink: EventChannel.EventSink? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -44,6 +58,7 @@ class MainActivity : FlutterActivity() {
             }
 
         configureAiChannel(MethodChannel(messenger, AI_CHANNEL))
+        configureAiChatEvents(EventChannel(messenger, AI_CHAT_EVENTS_CHANNEL))
         configureAudioChannel(MethodChannel(messenger, AUDIO_CHANNEL))
         configureSecureStorageChannel(MethodChannel(messenger, SECURE_STORAGE_CHANNEL))
         configureBackgroundDownloadChannel(MethodChannel(messenger, BACKGROUND_DOWNLOAD_CHANNEL))
@@ -82,13 +97,65 @@ class MainActivity : FlutterActivity() {
                 }
                 "chat" -> {
                     val prompt = call.argument<String>("prompt") ?: ""
+                    // Callers that pass explicit generation parameters
+                    // (the chat screen) get them honored; callers that
+                    // pass none (the voice sheet's one-shot answers) keep
+                    // the short-answer default of the native facade.
+                    val maxTokens = call.argument<Int>("maxTokens") ?: 256
+                    val temperature = call.argument<Double>("temperature")?.toFloat() ?: 0.3f
                     try {
-                        result.success(NativeAi.chat(prompt))
+                        result.success(NativeAi.chat(prompt, maxTokens, temperature))
                     } catch (error: NativeAiException) {
                         result.error(error.code, error.message, null)
                     } catch (error: Throwable) {
                         result.error("LLM_FAILED", error.message, null)
                     }
+                }
+                "chatStreamStart" -> {
+                    val prompt = call.argument<String>("prompt") ?: ""
+                    val maxTokens = call.argument<Int>("maxTokens") ?: 256
+                    val temperature = call.argument<Double>("temperature")?.toFloat() ?: 0.3f
+                    if (!chatRunning.compareAndSet(false, true)) {
+                        result.error("CHAT_BUSY", "A chat generation is already running", null)
+                    } else {
+                        chatExecutor.execute {
+                            try {
+                                val full = NativeAi.chatStream(prompt, maxTokens, temperature) { piece ->
+                                    emitChatEvent(mapOf("type" to "token", "text" to piece))
+                                }
+                                emitChatEvent(
+                                    mapOf(
+                                        "type" to "done",
+                                        "text" to full,
+                                        "stopped" to NativeAi.chatWasStopped,
+                                    ),
+                                )
+                            } catch (error: NativeAiException) {
+                                emitChatEvent(
+                                    mapOf(
+                                        "type" to "error",
+                                        "code" to error.code,
+                                        "message" to (error.message ?: "chat failed"),
+                                    ),
+                                )
+                            } catch (error: Throwable) {
+                                emitChatEvent(
+                                    mapOf(
+                                        "type" to "error",
+                                        "code" to "LLM_FAILED",
+                                        "message" to (error.message ?: "chat failed"),
+                                    ),
+                                )
+                            } finally {
+                                chatRunning.set(false)
+                            }
+                        }
+                        result.success(true)
+                    }
+                }
+                "chatStop" -> {
+                    NativeAi.requestChatStop()
+                    result.success(null)
                 }
                 "unloadLlm" -> {
                     NativeAi.unloadLlm()
@@ -129,6 +196,32 @@ class MainActivity : FlutterActivity() {
                     call.method,
                 )
                 else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun configureAiChatEvents(channel: EventChannel) {
+        channel.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                chatEventSink = events
+            }
+
+            override fun onCancel(arguments: Any?) {
+                chatEventSink = null
+                // Nobody is listening anymore: do not keep generating.
+                NativeAi.requestChatStop()
+            }
+        })
+    }
+
+    private fun emitChatEvent(event: Map<String, Any>) {
+        mainHandler.post {
+            try {
+                chatEventSink?.success(event)
+            } catch (_: Throwable) {
+                // The Dart side went away mid-generation; the generation
+                // itself is unaffected and finishes (or is stopped) via
+                // the normal paths.
             }
         }
     }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import 'llm_prompt_policy.dart';
@@ -12,6 +14,40 @@ class NativeAiUnavailable implements Exception {
   String toString() => 'NativeAiUnavailable($message)';
 }
 
+/// One event of a streaming chat generation (see
+/// [NativeAiBridge.chatEvents]). The native side generates on a
+/// background thread; pieces are UTF-8-complete text fragments.
+sealed class NativeChatEvent {
+  const NativeChatEvent();
+}
+
+/// A generated text piece; append to the text received so far.
+class NativeChatToken extends NativeChatEvent {
+  const NativeChatToken(this.text);
+
+  final String text;
+}
+
+/// The generation ended. [text] is the authoritative full answer (it can
+/// differ from the concatenated pieces when generation was stopped or
+/// the native side flushed a held-back tail). [stopped] is true when the
+/// user asked to stop.
+class NativeChatDone extends NativeChatEvent {
+  const NativeChatDone({required this.text, required this.stopped});
+
+  final String text;
+  final bool stopped;
+}
+
+/// The generation failed; [code] is the native error code (e.g.
+/// `NATIVE_UNAVAILABLE`, `LLM_FAILED`).
+class NativeChatError extends NativeChatEvent {
+  const NativeChatError({required this.code, required this.message});
+
+  final String code;
+  final String message;
+}
+
 /// MethodChannel bridge to the native AI runtime
 /// (`com.fouaadai.liveflow/ai`).
 ///
@@ -20,10 +56,14 @@ class NativeAiUnavailable implements Exception {
 /// library is missing or fails to load, the channel answers with the honest
 /// error code `NATIVE_UNAVAILABLE`; the app never fakes a native call.
 class NativeAiBridge {
-  NativeAiBridge({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel('com.fouaadai.liveflow/ai');
+  NativeAiBridge({MethodChannel? channel, EventChannel? chatEventChannel})
+      : _channel = channel ?? const MethodChannel('com.fouaadai.liveflow/ai'),
+        _chatEventChannel = chatEventChannel ??
+            const EventChannel('com.fouaadai.liveflow/ai_chat_events');
 
   final MethodChannel _channel;
+  final EventChannel _chatEventChannel;
+  Stream<NativeChatEvent>? _chatEvents;
 
   Future<Map<String, dynamic>> runtimeStatus() async {
     try {
@@ -49,10 +89,75 @@ class NativeAiBridge {
   Future<void> loadLlm({required String modelPath, required int ctx}) =>
       _invoke<void>('loadLlm', {'modelPath': modelPath, 'ctx': ctx});
 
-  Future<String> chat(String prompt) async {
-    final result = await _invoke<String>('chat', {'prompt': prompt});
+  Future<String> chat(String prompt, {int? maxTokens, double? temperature}) async {
+    final args = <String, dynamic>{'prompt': prompt};
+    if (maxTokens != null) args['maxTokens'] = maxTokens;
+    if (temperature != null) args['temperature'] = temperature;
+    final result = await _invoke<String>('chat', args);
     return result ?? '';
   }
+
+  /// Broadcast stream of streaming-chat events. The native side runs at
+  /// most one generation at a time (`chatStreamStart` answers
+  /// `CHAT_BUSY` otherwise), so events never interleave between answers.
+  Stream<NativeChatEvent> get chatEvents {
+    return _chatEvents ??= _chatEventChannel.receiveBroadcastStream().map(
+      (raw) {
+        if (raw is Map) {
+          final map = raw.map((key, value) => MapEntry('$key', value));
+          switch (map['type']) {
+            case 'token':
+              return NativeChatToken('${map['text'] ?? ''}');
+            case 'done':
+              return NativeChatDone(
+                text: '${map['text'] ?? ''}',
+                stopped: map['stopped'] == true,
+              );
+            case 'error':
+              return NativeChatError(
+                code: '${map['code'] ?? 'LLM_FAILED'}',
+                message: '${map['message'] ?? ''}',
+              );
+          }
+        }
+        return NativeChatError(
+          code: 'LLM_FAILED',
+          message: 'unknown event: $raw',
+        );
+      },
+    ).transform(
+      StreamTransformer<NativeChatEvent, NativeChatEvent>.fromHandlers(
+        handleError: (error, stack, sink) {
+          if (error is PlatformException) {
+            sink.add(NativeChatError(
+              code: error.code,
+              message: error.message ?? 'chat stream failed',
+            ));
+          } else {
+            sink.addError(error, stack);
+          }
+        },
+      ),
+    );
+  }
+
+  /// Starts a streaming generation. Events arrive on [chatEvents];
+  /// exactly one [NativeChatDone] or [NativeChatError] ends the run.
+  Future<void> startChatStream(
+    String prompt, {
+    required int maxTokens,
+    double temperature = 0.3,
+  }) =>
+      _invoke<void>('chatStreamStart', {
+        'prompt': prompt,
+        'maxTokens': maxTokens,
+        'temperature': temperature,
+      });
+
+  /// Asks the running streaming generation to stop at the next token.
+  /// The partial answer still arrives as a final [NativeChatDone] with
+  /// `stopped: true`.
+  Future<void> stopChatStream() => _invoke<void>('chatStop');
 
   Future<void> unloadLlm() => _invoke<void>('unloadLlm');
 
@@ -81,7 +186,24 @@ abstract class LlmResource implements RuntimeResource {
   Future<String> chat(String prompt);
 }
 
-class NativeLlmResource implements LlmResource {
+/// An [LlmResource] that can also generate incrementally: [chatStreamed]
+/// emits the answer as a series of snapshots (each one the full answer
+/// text so far, sanitized), so a UI bubble can grow token by token, and
+/// [stopGeneration] ends a running generation early, keeping the text
+/// produced so far.
+abstract class StreamingLlmResource implements LlmResource {
+  /// Context window (tokens) this resource loaded the model with.
+  int get contextSize;
+
+  /// Model family from the registry (e.g. `Qwen`, `Gemma`).
+  String get modelFamily;
+
+  Stream<String> chatStreamed(String prompt, {required int maxTokens});
+
+  Future<void> stopGeneration();
+}
+
+class NativeLlmResource implements StreamingLlmResource {
   NativeLlmResource({
     required this.id,
     required this.modelPath,
@@ -129,6 +251,89 @@ class NativeLlmResource implements LlmResource {
     final raw = await _bridge.chat(prepared);
     return sanitizeLlmOutput(raw);
   }
+
+  @override
+  int get contextSize => ctx;
+
+  @override
+  String get modelFamily => family;
+
+  @override
+  Stream<String> chatStreamed(String prompt, {required int maxTokens}) {
+    final prepared = prepareLlmPrompt(prompt: prompt, family: family);
+    late StreamController<String> controller;
+    StreamSubscription<NativeChatEvent>? subscription;
+    var rawText = '';
+    var lastEmitted = '';
+    var finished = false;
+
+    void finish(void Function() complete) {
+      if (finished) return;
+      finished = true;
+      unawaited(subscription?.cancel());
+      complete();
+    }
+
+    void fail(Object error) {
+      finish(() {
+        controller.addError(
+          error is NativeAiUnavailable ? error : NativeAiUnavailable('$error'),
+        );
+        unawaited(controller.close());
+      });
+    }
+
+    controller = StreamController<String>(
+      onListen: () async {
+        subscription = _bridge.chatEvents.listen(
+          (event) {
+            switch (event) {
+              case NativeChatToken(:final text):
+                rawText += text;
+                final sanitized = sanitizeLlmOutput(rawText);
+                if (sanitized != lastEmitted) {
+                  lastEmitted = sanitized;
+                  controller.add(sanitized);
+                }
+              case NativeChatDone(:final text):
+                // The done event carries the authoritative full text
+                // (the concatenation of pieces can differ when the
+                // native side flushed a held-back UTF-8 tail).
+                final sanitized = sanitizeLlmOutput(text);
+                if (sanitized != lastEmitted) {
+                  lastEmitted = sanitized;
+                  controller.add(sanitized);
+                }
+                finish(controller.close);
+              case NativeChatError(:final code, :final message):
+                fail(NativeAiUnavailable('$code: $message'));
+            }
+          },
+          onError: fail,
+        );
+        try {
+          await _bridge.startChatStream(prepared, maxTokens: maxTokens);
+        } catch (error) {
+          fail(error);
+        }
+      },
+      onCancel: () async {
+        // The consumer went away mid-generation: stop the native side
+        // instead of generating into the void.
+        if (!finished) {
+          finished = true;
+          await subscription?.cancel();
+          try {
+            await _bridge.stopChatStream();
+          } catch (_) {}
+        }
+      },
+    );
+    return controller.stream;
+  }
+
+  @override
+  Future<void> stopGeneration() => _bridge.stopChatStream();
 }
 
 class NativeSttResource implements RuntimeResource {

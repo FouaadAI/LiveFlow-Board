@@ -17,6 +17,7 @@ class ModelLifecycleManager {
     'kids': {ResourceKind.tts},
     'scribe': {ResourceKind.stt, ResourceKind.llm},
     'voice': {ResourceKind.stt, ResourceKind.tts, ResourceKind.llm},
+    'chat': {ResourceKind.llm},
     'emergency': {ResourceKind.tts},
     'models': {},
     'updates': {},

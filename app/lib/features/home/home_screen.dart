@@ -4,6 +4,7 @@ import '../../app.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/services/app_services.dart';
 import '../briefing/briefing_screen.dart';
+import '../chat/chat_screen.dart';
 import '../common/widgets.dart';
 import '../diary/diary_screen.dart';
 import '../emergency/emergency_screen.dart';
@@ -310,6 +311,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.health_and_safety,
                 label: t('health.title'),
                 onTap: () => _openModule('health', (_) => const HealthScreen()),
+              ),
+              if (!guestActive)
+              _ModuleTile(
+                icon: Icons.chat_bubble_outline,
+                label: t('chat.title'),
+                onTap: () => _openModule(
+                  'chat',
+                  (_) => ChatScreen(
+                    onOpenModels: () => widget.onOpenTab(1),
+                  ),
+                ),
               ),
               _ModuleTile(
                 icon: Icons.schedule,

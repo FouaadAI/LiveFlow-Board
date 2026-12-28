@@ -6,6 +6,38 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Modell-Chat (Audit Change-Set 2, Befund 2) – 2026-12-28:
+
+- **Echter Chat-Screen statt Einzelfragen:** Neuer Screen „Chat"
+  (Home-Kachel, im Gast-Modus gesperrt) mit Nachrichtenverlauf,
+  Texteingabe (Spracheingabe per Mikrofon füllt das Eingabefeld,
+  Senden bleibt bewusst), Senden/Abbrechen und ehrlichem Zustand
+  „kein Modell aktiv" mit Weg zum Modelle-Screen.
+- **Gesprächs-Engine mit Kontext:** Der Verlauf geht als Transkript an
+  das Modell; das Kontext-Fenster des aktiven Modells wird respektiert
+  — bei Überlauf fallen die ältesten Nachrichten als ganze Turns weg
+  (Fenster beginnt immer mit einer Nutzer-Nachricht), hart gekürzt wird
+  nur die Prompt-Kopie einer einzelnen überlangen Nachricht.
+- **Token-Deckel ersetzt:** Die hart codierten 256 Token pro Antwort
+  sind weg. Das Antwort-Budget wird aus dem echten Kontext-Fenster des
+  geladenen Modells abgeleitet (64 Token Template-Reserve, mind. 512
+  Token Eingabe bleibt frei, Antwort max. 1024; Eingabe zusätzlich auf
+  die 1600-Token-Marke des Python-Context-Guards begrenzt) — 2048er
+  Fenster: 1024 Antwort / 960 Eingabe; 1024er: 448 / 512.
+- **Streaming:** Die Antwort wächst Token für Token in ihrer Blase
+  (neuer nativer Stream-Pfad C → JNI → Kotlin EventChannel → Dart;
+  ältere native Builds fallen ehrlich auf den blockierenden Pfad
+  zurück). Abbrechen stoppt die Generierung; die Teilantwort bleibt
+  als „Gestoppt" markiert erhalten. Halluzinierte Folge-Turns im
+  Transkript-Format werden abgeschnitten.
+- **Persistenz:** Der Verlauf liegt in der Nutzer-DB (Schema v4,
+  Tabelle `chat_messages`) — er übersteht Screen-Wechsel und
+  App-Neustarts; „Neues Gespräch" löscht ihn nach Rückfrage.
+- **Neue Strings:** 9 `chat.*`-Schlüssel in allen 40 Sprachen
+  (i18n-Parity-Test grün).
+- **Tests:** 27 neue Tests (Chat-Engine, DB-Migration v4, Native-Bridge,
+  Chat-Widgets); Suite 489/489, Analyze 0.
+
 CI-Fix (Change-Set 1) – 2026-12-28:
 
 - **Onboarding-Widget-Test umgebungsunabhängig:** Der Test wartete nach dem

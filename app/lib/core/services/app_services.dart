@@ -20,6 +20,7 @@ import '../lifecycle/lifecycle_coordinator.dart';
 import '../models/model_compatibility.dart';
 import '../models/model_registry.dart';
 import '../runtime/fast_router.dart';
+import '../runtime/chat_engine.dart';
 import '../runtime/intent_executor.dart';
 import '../runtime/model_lifecycle_manager.dart';
 import '../runtime/native_ai_bridge.dart';
@@ -28,6 +29,7 @@ import '../runtime/voice_pipeline.dart';
 import '../settings/app_settings.dart';
 import '../settings/token_store.dart';
 import '../update/update_engine.dart';
+import 'chat_history.dart';
 import 'guest_session.dart';
 import 'intent_actions.dart';
 import 'panic_stop.dart';
@@ -150,6 +152,28 @@ class AppServices {
 
   /// The voice intent executor (wired to [voicePipeline] in [bootstrap]).
   late final IntentExecutor intentExecutor;
+
+  /// The currently active LLM as a streaming resource, or null when no
+  /// model is active. This is the same instance the voice pipeline uses
+  /// for its one-shot answers.
+  StreamingLlmResource? get activeChatLlm {
+    final llm = voicePipeline.llm;
+    return llm is StreamingLlmResource ? llm : null;
+  }
+
+  bool get hasActiveChatModel => activeChatLlm != null;
+
+  /// The local-model chat engine (history persisted in the user DB).
+  /// Created lazily; its generator resolves the active model per turn
+  /// and re-activates it through the arbiter, exactly like the voice
+  /// pipeline's LLM path.
+  late final ChatEngine chatEngine = ChatEngine(
+    generator: ResourceChatGenerator(
+      resourceProvider: () => activeChatLlm,
+      activate: (resource) => lifecycle.activate(resource),
+    ),
+    store: DbChatHistoryStore(db),
+  );
 
   final PackManifest _bundledManifest;
   PackManifest? _remoteManifest;

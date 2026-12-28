@@ -24,6 +24,8 @@ object NativeAi {
     private external fun nativeLastError(): String
     private external fun nativeLoadLlm(modelPath: String, nCtx: Int, nThreads: Int): String?
     private external fun nativeChat(prompt: String, maxTokens: Int, temperature: Float): String?
+    private external fun nativeChatStream(prompt: String, maxTokens: Int, temperature: Float, listener: ChatPieceListener): String?
+    private external fun nativeRequestChatStop()
     private external fun nativeUnloadLlm()
     private external fun nativeLoadStt(modelPath: String): String?
     private external fun nativeTranscribe(audioPath: String, language: String): String?
@@ -67,6 +69,62 @@ object NativeAi {
             throw NativeAiException("LLM_FAILED", error.message ?: "chat failed")
         }
         return result ?: throw NativeAiException("LLM_FAILED", lastError())
+    }
+
+    /** Receives generated text pieces during [chatStream]. */
+    fun interface ChatPieceListener {
+        fun onPiece(text: String)
+    }
+
+    @Volatile
+    private var stopRequested = false
+
+    /** Whether [requestChatStop] was called during the current/last
+     *  streaming generation. Reset at the start of every [chatStream]. */
+    val chatWasStopped: Boolean get() = stopRequested
+
+    /**
+     * Streaming variant of [chat]: [onPiece] receives UTF-8-complete text
+     * pieces as they are generated (on the calling thread — callers must
+     * hop threads before touching UI), and the full text is returned at
+     * the end. Must be called on a background thread.
+     *
+     * If the bundled llama build predates the streaming entry point, this
+     * falls back to the blocking [chat] and delivers the whole answer as
+     * a single piece — the answer is real, just not incremental.
+     */
+    fun chatStream(prompt: String, maxTokens: Int, temperature: Float, onPiece: (String) -> Unit): String {
+        if (!loaded) throw NativeAiException("NATIVE_UNAVAILABLE", "Native AI runtime is not bundled in this build")
+        stopRequested = false
+        val listener = ChatPieceListener { text -> onPiece(text) }
+        val result = try {
+            nativeChatStream(prompt, maxTokens, temperature, listener)
+        } catch (error: UnsatisfiedLinkError) {
+            // The shim itself predates streaming: same fallback as below.
+            val full = chat(prompt, maxTokens, temperature)
+            if (full.isNotEmpty()) onPiece(full)
+            return full
+        } catch (error: Throwable) {
+            throw NativeAiException("LLM_FAILED", error.message ?: "chat failed")
+        }
+        if (result != null) return result
+        val error = lastError()
+        if (error == "STREAM_UNAVAILABLE") {
+            val full = chat(prompt, maxTokens, temperature)
+            if (full.isNotEmpty()) onPiece(full)
+            return full
+        }
+        throw NativeAiException("LLM_FAILED", error)
+    }
+
+    /** Asks a running streaming generation to stop at the next token. */
+    fun requestChatStop() {
+        stopRequested = true
+        if (!loaded) return
+        try {
+            nativeRequestChatStop()
+        } catch (_: Throwable) {
+        }
     }
 
     fun unloadLlm() {
