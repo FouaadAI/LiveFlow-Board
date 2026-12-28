@@ -6,6 +6,38 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Mushaf: Übersetzung der Aya vorlesen (Button) – 2026-12-28:
+
+- **Neuer Anhören-Button am Übersetzungsblock jeder Aya-Karte**
+  (Icon „Übersetzen", während des Sprechens Stopp). Er erscheint nur,
+  wenn die Karte eine Übersetzung hat — kein toter Button. Antippen
+  liest die Übersetzung genau dieser Aya vor, erneutes Antippen stoppt.
+- **Gesprochen wird immer in der tatsächlichen Sprache des angezeigten
+  Texts:** Der Button nutzt `TranslationResult.actualLang` aus
+  `getTranslation` — ein englischer Fallback-Text wird englisch
+  gesprochen, nie mit der Stimme der App-Sprache über fremden Text.
+  Die Fallback-Notiz auf der Karte nennt vorab dieselbe Sprache.
+  Sprech-State dafür verallgemeinert (`_SpeakTarget {arabic,
+  translation}` + eine `_toggleSpeak`-Methode); das arabische Vorlesen
+  bleibt unverändert. Alles läuft über den gemeinsamen `services.tts`
+  (Piper-Offline-Stimme bzw. Geräte-Stimme wie überall in der App).
+- **Audio-Fokus im Mushaf (neu):** Startet ein Vorlesen per Button,
+  pausiert die laufende Rezitation (Position und Follow-Stand bleiben
+  erhalten, Fortsetzen ist ein Tipp); startet die Rezitation, stoppt
+  eine laufende TTS-Äußerung. `PanicStop` deckte beide Pfade bereits
+  ab und bleibt unverändert wirksam.
+- **i18n:** 1 neuer Key `mushaf.listen_translation` in allen
+  40 Sprachen (960 → 961, Parität grün).
+- **Tests:** Neuer `mushaf_translation_speak_test.dart` (Button nur an
+  Karten mit Übersetzung; `speak` mit Übersetzungstext + `actualLang`;
+  Toggle-Stopp; Fallback-Fall App-Sprache Persisch/Text nur Englisch →
+  Notiz sichtbar und `speak(lang: 'en')`; Audio-Exklusion in beide
+  Richtungen). Volle Suite 628/628 grün, `flutter analyze` ohne Befund.
+- **Ehrlich abgegrenzt:** Vorgelesen wird per TTS-Synthese des
+  angezeigten Texts — es gibt kein aufgenommenes Übersetzungs-Audio
+  in irgendeinem Pack. Sprachen ohne Piper-Stimme (hr, ms) sprechen
+  über die Geräte-Stimme.
+
 Stufe-0-Sprach-Packs veröffentlicht (Manifest-Eintragung) – 2026-12-28:
 
 - **44 Sprach-Packs jetzt im echten Manifest:** Die Familien-Releases

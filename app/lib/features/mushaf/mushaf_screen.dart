@@ -9,6 +9,11 @@ import '../../core/i18n/i18n.dart';
 import '../../core/services/app_services.dart';
 import '../common/widgets.dart';
 
+/// Which per-ayah speech button an utterance belongs to: the Arabic text
+/// or the translation shown on the same card. One shared speaking state
+/// covers both — only one utterance can run at a time.
+enum _SpeakTarget { arabic, translation }
+
 class MushafScreen extends StatefulWidget {
   const MushafScreen({super.key, this.initialSurah, this.initialAyah});
 
@@ -31,6 +36,12 @@ class _MushafScreenState extends State<MushafScreen> {
   bool _loading = true;
   bool _loadingMore = false;
   int? _speakingAyahId;
+  _SpeakTarget? _speakingTarget;
+
+  /// Guards the speaking state against stale `speak()` completions: when
+  /// an utterance is stopped or replaced, the counter moves on and the
+  /// old future's continuation must not clear the newer state.
+  int _speakInvocation = 0;
   AppServices? _services;
 
   /// The ayah the view was last auto-scrolled to during playback.
@@ -140,6 +151,21 @@ class _MushafScreenState extends State<MushafScreen> {
   /// of the ayah being heard was usually off-screen.
   void _onPlayerChanged() {
     final player = _player;
+    // Audio focus: recitation starting silences any running TTS utterance
+    // (Arabic or translation) — the two voices must never talk over each
+    // other. The reverse direction (a speak button pausing the
+    // recitation) lives in _toggleSpeak.
+    if (player.isPlaying && _speakingAyahId != null) {
+      _speakInvocation++;
+      final services = _services;
+      if (services != null) unawaited(services.tts.stop());
+      if (mounted) {
+        setState(() {
+          _speakingAyahId = null;
+          _speakingTarget = null;
+        });
+      }
+    }
     final active = player.isPlaying || player.state == MushafAudioState.paused;
     final key = player.currentAyahKey;
     if (!active || key == null || key == _followedAyahKey || _following) {
@@ -214,21 +240,63 @@ class _MushafScreenState extends State<MushafScreen> {
     }
   }
 
-  Future<void> _speak(Ayah ayah) async {
+  Future<void> _speak(Ayah ayah) => _toggleSpeak(ayah, _SpeakTarget.arabic);
+
+  /// One speak toggle for both per-ayah speech buttons (Arabic text and
+  /// translation). Everything goes through the shared `services.tts` and
+  /// is spoken in the language the text is actually in: Arabic is pinned
+  /// to 'ar'; a translation is spoken with `TranslationResult.actualLang`
+  /// — never with the app language over a fallback text, which the voice
+  /// would mangle (the card's fallback note names the same language).
+  Future<void> _toggleSpeak(Ayah ayah, _SpeakTarget target) async {
     final services = AppScope.of(context);
     final t = context.tr;
-    if (_speakingAyahId == ayah.id) {
+    if (_speakingAyahId == ayah.id && _speakingTarget == target) {
+      _speakInvocation++;
       await services.tts.stop();
-      if (mounted) setState(() => _speakingAyahId = null);
+      if (mounted) {
+        setState(() {
+          _speakingAyahId = null;
+          _speakingTarget = null;
+        });
+      }
       return;
     }
-    setState(() => _speakingAyahId = ayah.id);
+    final String text;
+    final String lang;
+    if (target == _SpeakTarget.arabic) {
+      text = ayah.textUthmani;
+      lang = 'ar';
+    } else {
+      final result = _translations[ayah.ayahKey];
+      if (result == null || result.text.isEmpty) return;
+      text = result.text;
+      lang = result.actualLang;
+    }
+    // Audio focus: TTS and recitation never sound at once. Pausing (not
+    // stopping) keeps the recitation's position and follow state, so
+    // resuming stays one tap away.
+    if (_player.isPlaying) {
+      await _player.pause();
+    }
+    await services.tts.stop();
+    if (!mounted) return;
+    final invocation = ++_speakInvocation;
+    setState(() {
+      _speakingAyahId = ayah.id;
+      _speakingTarget = target;
+    });
     try {
-      await services.tts.speak(ayah.textUthmani, lang: 'ar');
+      await services.tts.speak(text, lang: lang);
     } catch (_) {
       if (mounted) showAppSnack(context, t('voice.unavailable'));
     }
-    if (mounted) setState(() => _speakingAyahId = null);
+    if (mounted && invocation == _speakInvocation) {
+      setState(() {
+        _speakingAyahId = null;
+        _speakingTarget = null;
+      });
+    }
   }
 
   @override
@@ -326,11 +394,15 @@ class _MushafScreenState extends State<MushafScreen> {
                           key: _keyFor(ayah.ayahKey),
                           ayah: ayah,
                           translation: _translations[ayah.ayahKey]?.text,
+                          translationLang: _translations[ayah.ayahKey]?.actualLang,
                           translationNote: _translationNote(
                             context,
                             _translations[ayah.ayahKey],
                           ),
-                          isSpeaking: _speakingAyahId == ayah.id,
+                          isSpeakingArabic: _speakingAyahId == ayah.id &&
+                              _speakingTarget == _SpeakTarget.arabic,
+                          isSpeakingTranslation: _speakingAyahId == ayah.id &&
+                              _speakingTarget == _SpeakTarget.translation,
                           isPlaying:
                               player.isPlaying &&
                               player.currentAyahKey == ayah.ayahKey,
@@ -338,6 +410,8 @@ class _MushafScreenState extends State<MushafScreen> {
                               (player.isPlaying ||
                                   player.state == MushafAudioState.paused),
                           onSpeak: () => _speak(ayah),
+                          onSpeakTranslation: () =>
+                              _toggleSpeak(ayah, _SpeakTarget.translation),
                           onPlayAudio: () => _playAyah(ayah),
                         ),
                       if (_ayahs.isNotEmpty &&
@@ -602,10 +676,13 @@ class _AyahCard extends StatelessWidget {
     super.key,
     required this.ayah,
     required this.translation,
-    required this.isSpeaking,
+    required this.translationLang,
+    required this.isSpeakingArabic,
+    required this.isSpeakingTranslation,
     required this.isPlaying,
     required this.isCurrent,
     required this.onSpeak,
+    required this.onSpeakTranslation,
     required this.onPlayAudio,
     this.translationNote,
   });
@@ -613,16 +690,23 @@ class _AyahCard extends StatelessWidget {
   final Ayah ayah;
   final String? translation;
 
+  /// The language [translation] is actually in
+  /// (`TranslationResult.actualLang`) — the language the listen button
+  /// will speak. Differs from the app language on a fallback.
+  final String? translationLang;
+
   /// Set when [translation] is a foreign-language fallback: a discreet
   /// line naming the language the translation is actually in.
   final String? translationNote;
-  final bool isSpeaking;
+  final bool isSpeakingArabic;
+  final bool isSpeakingTranslation;
   final bool isPlaying;
 
   /// True while this ayah is the recitation's current one (playing or
   /// paused): the whole card is highlighted as one block.
   final bool isCurrent;
   final VoidCallback onSpeak;
+  final VoidCallback onSpeakTranslation;
   final VoidCallback onPlayAudio;
 
   @override
@@ -660,8 +744,8 @@ class _AyahCard extends StatelessWidget {
                 onPressed: onPlayAudio,
               ),
               IconButton(
-                tooltip: isSpeaking ? t('mushaf.stop') : t('mushaf.tts_fallback'),
-                icon: Icon(isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined),
+                tooltip: isSpeakingArabic ? t('mushaf.stop') : t('mushaf.tts_fallback'),
+                icon: Icon(isSpeakingArabic ? Icons.stop_circle_outlined : Icons.volume_up_outlined),
                 onPressed: onSpeak,
               ),
             ],
@@ -678,6 +762,25 @@ class _AyahCard extends StatelessWidget {
           ),
           if (translation != null && translation!.isNotEmpty) ...[
             const Divider(height: 20),
+            // Listen button for the translation of THIS ayah, spoken in
+            // the language the translation is actually in. Only rendered
+            // when a translation exists — no dead button on cards
+            // without one.
+            Row(
+              children: [
+                IconButton(
+                  tooltip: isSpeakingTranslation
+                      ? t('mushaf.stop')
+                      : t('mushaf.listen_translation'),
+                  icon: Icon(
+                    isSpeakingTranslation
+                        ? Icons.stop_circle_outlined
+                        : Icons.translate,
+                  ),
+                  onPressed: onSpeakTranslation,
+                ),
+              ],
+            ),
             Text(
               translation!,
               style: theme.textTheme.bodyMedium?.copyWith(
