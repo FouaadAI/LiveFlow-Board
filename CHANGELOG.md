@@ -6,6 +6,17 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+CI-Fix (Change-Set 1) – 2026-12-28:
+
+- **Onboarding-Widget-Test umgebungsunabhängig:** Der Test wartete nach dem
+  Sprachwechsel auf Deutsch mit einem festen Zeitbudget auf den Rebuild.
+  `SettingsController.update` meldet Listener aber erst nach der
+  DB-Persistierung — auf dem langsameren Windows-CI-Runner war das Budget
+  um, bevor „Willkommen bei LiveFlow" erschien (alle anderen Assertions,
+  inkl. `lang == 'de'`, waren bereits grün). Der Test wartet jetzt
+  bedingungsbasiert (`settleUntil`), bis der deutsche Titel bzw. die Shell
+  sichtbar ist; Prüf-Aussagen unverändert. Suite 462/462, Analyze 0.
+
 Voice-Executor (Audit Change-Set 1, Befund 1) – 2026-12-28:
 
 - **FastRouter-Intents werden jetzt ausgeführt:** Hinter der VoicePipeline

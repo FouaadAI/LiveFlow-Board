@@ -56,6 +56,25 @@ void main() {
     }
   }
 
+  /// Waits until [condition] holds, letting real async work progress between
+  /// frames. Unlike [settleReal]'s fixed time budget this is independent of
+  /// machine speed: `SettingsController.update` notifies listeners only after
+  /// the settings write has been persisted, and that FFI write takes much
+  /// longer on a loaded CI runner than locally — a fixed budget elapsed
+  /// before the rebuild there (CI failure at the German onboarding title,
+  /// while `services.settings.lang` was already 'de').
+  Future<void> settleUntil(
+    WidgetTester tester,
+    bool Function() condition, {
+    int maxRounds = 100,
+  }) async {
+    for (var i = 0; i < maxRounds; i++) {
+      if (condition()) return;
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await pumpFrames(tester, frames: 2);
+    }
+  }
+
   Future<AppServices> pumpApp(
     WidgetTester tester, {
     DeviceSpecs? specs,
@@ -103,7 +122,9 @@ void main() {
     expect(find.text('العربية'), findsOneWidget);
 
     await tester.tap(find.text('Deutsch'));
-    await settleReal(tester);
+    // The UI rebuild waits for the persisted settings change (see
+    // settleUntil); a fixed settle budget is too short on slow runners.
+    await settleUntil(tester, () => find.text('Willkommen bei LiveFlow').evaluate().isNotEmpty);
     expect(services.settings.lang, 'de');
     expect(find.text('Willkommen bei LiveFlow'), findsOneWidget);
     expect(find.text('Schritt 1 von 4'), findsOneWidget);
@@ -142,7 +163,8 @@ void main() {
     await pumpFrames(tester);
     expect(find.text('Einrichtung fertig. Willkommen bei LiveFlow.'), findsOneWidget);
     await tester.tap(find.text('Einrichtung abschließen'));
-    await settleReal(tester);
+    // Showing the shell likewise waits for the persisted onboarding flag.
+    await settleUntil(tester, () => find.text('Guten Tag').evaluate().isNotEmpty);
 
     expect(services.settings.onboardingDone, isTrue);
     final saved = await tester.runAsync(() => services.db.loadSettings());
