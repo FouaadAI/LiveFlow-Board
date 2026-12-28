@@ -517,6 +517,58 @@ class AppServices {
     }
   }
 
+  /// Downloads a direct-download model ([ModelSpec.isDirectDownload]) into
+  /// `models/llm/`, verified against the registry SHA-256. The download
+  /// manager resumes an interrupted `.part` file and skips the network
+  /// entirely when the verified file is already in place. The registry's
+  /// `file_size_mb` is a rounded planning value, so the byte-exact hash —
+  /// not a derived size — is the verification anchor.
+  Future<DownloadResult> downloadModel(
+    ModelSpec model, {
+    DownloadControl? control,
+    void Function(DownloadProgress progress)? onProgress,
+  }) async {
+    if (!model.isDirectDownload) {
+      throw StateError(
+        'Model ${model.id} is delivered by pack ${model.packId}, not directly',
+      );
+    }
+    final destination = p.join(dataRoot, 'models', 'llm', model.fileName);
+    await backgroundDownloads.begin(
+      title: 'Downloading ${model.name}',
+      text: model.id,
+    );
+    try {
+      final result = await downloadManager.download(
+        urls: model.downloadUrls,
+        destination: destination,
+        expectedSha256: model.sha256,
+        control: control,
+        onProgress: (progress) {
+          backgroundDownloads.update(
+            text: '${model.name}: ${progress.percent}%',
+            progressPercent: progress.percent,
+          );
+          onProgress?.call(progress);
+        },
+      );
+      await db.recordRuntimeEvent('model.downloaded', model.id);
+      return result;
+    } finally {
+      await backgroundDownloads.end();
+    }
+  }
+
+  /// Removes the `.part` file of a paused or interrupted model download, so
+  /// a discarded download does not resume later by accident.
+  Future<void> discardModelDownload(ModelSpec model) async {
+    final destination = p.join(dataRoot, 'models', 'llm', model.fileName);
+    final part = File(DownloadManager.partPathFor(destination));
+    if (part.existsSync()) {
+      await part.delete();
+    }
+  }
+
   Future<void> activateModel(ModelSpec model) async {
     final compat = compatibility.evaluate(
       model,

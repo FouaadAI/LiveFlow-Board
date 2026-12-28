@@ -202,6 +202,11 @@ void main() {
         await s.settingsController.update(s.settings.copyWith(onboardingDone: true, lang: 'de'));
       },
     );
+    // Fitting models now carry a download action, which makes their cards
+    // taller; give the list a taller viewport so all cards stay built for
+    // the widget counts below.
+    tester.view.physicalSize = const Size(900, 4200);
+    await pumpFrames(tester);
     final i18n = services.i18n;
     String t(String key, [Map<String, String>? args]) =>
         i18n.resolve(key, 'de', args: args);
@@ -214,6 +219,9 @@ void main() {
     // including the 8B model in the optional section below the line-up.
     expect(find.text(t('models.tight')), findsOneWidget);
     expect(find.text(t('models.blocked')), findsNWidgets(4));
+    // The one fitting direct-download model (Qwen 0.8B) offers its download;
+    // blocked models and the pack-delivered Gemma do not.
+    expect(find.text(t('models.download')), findsOneWidget);
     expect(find.text(t('models.filter_fit')), findsOneWidget);
     expect(find.text('Gemma 4 E2B'), findsOneWidget);
     expect(find.text('Qwen 3.5 4B'), findsOneWidget);

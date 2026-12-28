@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../../app.dart';
 import '../../core/device/device_probe.dart';
+import '../../core/download/download_manager.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/models/model_compatibility.dart';
 import '../../core/models/model_registry.dart';
@@ -28,6 +29,11 @@ class ModelsScreen extends StatefulWidget {
 class _ModelsScreenState extends State<ModelsScreen> {
   bool _fitsOnly = false;
   String? _activatingId;
+  String? _downloadingId;
+  bool _downloadPaused = false;
+  int _downloadedBytes = 0;
+  int _totalBytes = 0;
+  DownloadControl? _downloadControl;
 
   Future<void> _activate(AppServices services, ModelSpec model) async {
     setState(() => _activatingId = model.id);
@@ -43,7 +49,76 @@ class _ModelsScreenState extends State<ModelsScreen> {
     }
   }
 
+  /// Starts (or resumes) the direct download of [model]. A fresh control is
+  /// created per run; the download manager resumes the kept `.part` file.
+  Future<void> _download(AppServices services, ModelSpec model) async {
+    final control = DownloadControl();
+    setState(() {
+      _downloadingId = model.id;
+      _downloadPaused = false;
+      _downloadControl = control;
+    });
+    try {
+      await services.downloadModel(
+        model,
+        control: control,
+        onProgress: (progress) {
+          if (!mounted) return;
+          setState(() {
+            _downloadedBytes = progress.downloadedBytes;
+            _totalBytes = progress.totalBytes;
+          });
+        },
+      );
+      if (!mounted) return;
+      showAppSnack(context, context.tr('models.download_done'));
+    } on DownloadPausedException {
+      if (!mounted) return;
+      setState(() => _downloadPaused = true);
+    } on DownloadCancelledException {
+      if (!mounted) return;
+      showAppSnack(context, context.tr('common.cancelled'));
+    } catch (error) {
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        context.tr('models.download_failed', args: {'error': '$error'}),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _downloadControl = null;
+          if (!_downloadPaused) {
+            _downloadingId = null;
+            _downloadedBytes = 0;
+            _totalBytes = 0;
+          }
+        });
+      }
+    }
+  }
+
+  Future<void> _cancelDownload(AppServices services, ModelSpec model) async {
+    final control = _downloadControl;
+    if (control != null) {
+      // The running download throws DownloadCancelledException, removes the
+      // `.part` file itself and clears the state in _download's finally.
+      control.cancel();
+      return;
+    }
+    // Paused: no download is running, so discard the kept `.part` file.
+    await services.discardModelDownload(model);
+    if (!mounted) return;
+    setState(() {
+      _downloadingId = null;
+      _downloadPaused = false;
+      _downloadedBytes = 0;
+      _totalBytes = 0;
+    });
+  }
+
   Widget _buildCard(AppServices services, ModelCompatibility compat) {
+    final downloading = _downloadingId == compat.model.id;
     return _ModelCard(
       compat: compat,
       device: services.deviceSpecs,
@@ -56,6 +131,13 @@ class _ModelsScreenState extends State<ModelsScreen> {
       )).existsSync(),
       activating: _activatingId == compat.model.id,
       onActivate: () => _activate(services, compat.model),
+      downloading: downloading,
+      downloadPaused: downloading && _downloadPaused,
+      downloadFraction:
+          _totalBytes > 0 ? (_downloadedBytes / _totalBytes).clamp(0.0, 1.0) : 0.0,
+      onDownload: () => _download(services, compat.model),
+      onPauseDownload: () => _downloadControl?.pause(),
+      onCancelDownload: () => _cancelDownload(services, compat.model),
     );
   }
 
@@ -180,6 +262,12 @@ class _ModelCard extends StatelessWidget {
     required this.installed,
     required this.activating,
     required this.onActivate,
+    required this.downloading,
+    required this.downloadPaused,
+    required this.downloadFraction,
+    required this.onDownload,
+    required this.onPauseDownload,
+    required this.onCancelDownload,
   });
 
   final ModelCompatibility compat;
@@ -188,6 +276,12 @@ class _ModelCard extends StatelessWidget {
   final bool installed;
   final bool activating;
   final VoidCallback onActivate;
+  final bool downloading;
+  final bool downloadPaused;
+  final double downloadFraction;
+  final VoidCallback onDownload;
+  final VoidCallback onPauseDownload;
+  final VoidCallback onCancelDownload;
 
   @override
   Widget build(BuildContext context) {
@@ -273,6 +367,44 @@ class _ModelCard extends StatelessWidget {
               color: Colors.green.shade700,
               icon: Icons.check,
             ),
+          ] else if (downloading) ...[
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              value: downloadFraction,
+              minHeight: 8,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              t('models.downloading', args: {
+                'model': model.name,
+                'percent': '${(downloadFraction * 100).floor()}',
+              }),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                if (downloadPaused)
+                  FilledButton.icon(
+                    onPressed: onDownload,
+                    icon: const Icon(Icons.play_arrow),
+                    label: Text(t('models.resume')),
+                  )
+                else
+                  OutlinedButton.icon(
+                    onPressed: onPauseDownload,
+                    icon: const Icon(Icons.pause),
+                    label: Text(t('models.pause')),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: onCancelDownload,
+                  icon: const Icon(Icons.close),
+                  label: Text(t('models.cancel')),
+                ),
+              ],
+            ),
           ] else if (installed && compat.fits) ...[
             const SizedBox(height: 8),
             Align(
@@ -280,6 +412,16 @@ class _ModelCard extends StatelessWidget {
               child: FilledButton(
                 onPressed: activating ? null : onActivate,
                 child: Text(t('models.activate')),
+              ),
+            ),
+          ] else if (!installed && model.isDirectDownload && compat.fits) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: onDownload,
+                icon: const Icon(Icons.download),
+                label: Text(t('models.download')),
               ),
             ),
           ],
