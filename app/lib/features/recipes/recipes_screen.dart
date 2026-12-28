@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../core/db/content_repository.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/i18n/number_format.dart';
 import '../../core/services/app_services.dart';
 import '../../core/services/recipe_scaling.dart';
 import '../../core/services/step_session.dart';
@@ -30,6 +31,15 @@ class _RecipesScreenState extends State<RecipesScreen> {
   int _total = 0;
   bool _loading = true;
   bool _loadingMore = false;
+
+  /// Stufe 0, Fix 2: the stock is filtered to the app language by default
+  /// (an installed `recipes.<lang>` pack wins, else the base stock is
+  /// filtered). "All languages" is the user's explicit choice, never a
+  /// silent fallback.
+  bool _onlyMyLang = true;
+
+  String? _effectiveLangCode(AppServices services) =>
+      _onlyMyLang ? services.settings.lang : null;
 
   @override
   void initState() {
@@ -58,8 +68,10 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final services = AppScope.of(context);
     if (!mounted) return;
     setState(() => _loading = true);
-    final total = await services.content.countRecipes(query);
-    final results = await services.content.searchRecipes(query);
+    final langCode = _effectiveLangCode(services);
+    final total = await services.content.countRecipes(query, langCode: langCode);
+    final results =
+        await services.content.searchRecipes(query, langCode: langCode);
     if (!mounted) return;
     setState(() {
       _query = query;
@@ -67,6 +79,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
       _results = results;
       _loading = false;
     });
+  }
+
+  Future<void> _setOnlyMyLang(bool value) async {
+    if (value == _onlyMyLang) return;
+    setState(() => _onlyMyLang = value);
+    await _search(_query);
   }
 
   /// Pages through the whole stock while scrolling — the list is a window
@@ -84,6 +102,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
     setState(() => _loadingMore = true);
     final page = await services.content.searchRecipes(
       _query,
+      langCode: _effectiveLangCode(services),
       offset: _results.length,
     );
     if (!mounted) return;
@@ -107,6 +126,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
           services: services,
           summary: summary,
           scrollController: scrollController,
+          langCode: _effectiveLangCode(services),
         ),
       ),
     );
@@ -148,11 +168,33 @@ class _RecipesScreenState extends State<RecipesScreen> {
             ),
           ),
           Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(
+                  value: true,
+                  icon: const Icon(Icons.language, size: 18),
+                  label: Text(t('recipes.only_my_language')),
+                ),
+                ButtonSegment(
+                  value: false,
+                  icon: const Icon(Icons.public, size: 18),
+                  label: Text(t('recipes.all_languages')),
+                ),
+              ],
+              selected: {_onlyMyLang},
+              onSelectionChanged: (selection) =>
+                  _setOnlyMyLang(selection.first),
+              showSelectedIcon: false,
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                t('recipes.results', args: {'count': '$_total'}),
+                t('recipes.results',
+                    args: {'count': formatIntForLang(_total, context.lang)}),
                 style: Theme.of(context).textTheme.labelMedium,
               ),
             ),
@@ -163,7 +205,15 @@ class _RecipesScreenState extends State<RecipesScreen> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _results.isEmpty
-                      ? EmptyHint(icon: Icons.search_off, title: t('recipes.empty'))
+                      ? EmptyHint(
+                          icon: Icons.search_off,
+                          title: _onlyMyLang
+                              ? t('recipes.none_in_language', args: {
+                                  'lang': context.i18n
+                                      .languageName(services.settings.lang),
+                                })
+                              : t('recipes.empty'),
+                        )
                       : ListView.builder(
                           controller: _scrollController,
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -184,7 +234,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                     if (recipe.cuisine != null) recipe.cuisine!,
                                     if (recipe.category != null) recipe.category!,
                                     if (recipe.prepMinutes != null || recipe.cookMinutes != null)
-                                      '${(recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0)} ${t('recipes.minutes')}',
+                                      '${formatIntForLang((recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0), context.lang)} ${t('recipes.minutes')}',
                                   ].join(' · '),
                                 ),
                                 trailing: const Icon(Icons.chevron_right),
@@ -209,11 +259,17 @@ class _RecipeDetailSheet extends StatefulWidget {
     required this.services,
     required this.summary,
     required this.scrollController,
+    this.langCode,
   });
 
   final AppServices services;
   final RecipeSummary summary;
   final ScrollController scrollController;
+
+  /// The language the list was filtered to (null = all languages): the
+  /// detail must resolve from the same database as the list — a language
+  /// pack's recipe ids are its own.
+  final String? langCode;
 
   @override
   State<_RecipeDetailSheet> createState() => _RecipeDetailSheetState();
@@ -229,7 +285,9 @@ class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
   @override
   void initState() {
     super.initState();
-    widget.services.content.getRecipe(widget.summary.id).then((detail) {
+    widget.services.content
+        .getRecipe(widget.summary.id, langCode: widget.langCode)
+        .then((detail) {
       if (!mounted) return;
       setState(() {
         _detail = detail;
@@ -275,11 +333,13 @@ class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
   }
 
   String _formatIngredient(dynamic ingredient) {
+    final lang = widget.services.settings.lang;
     if (ingredient is String) return ingredient;
     if (ingredient is Map) {
       final amount = ingredient['amount'];
       final parts = <String>[
-        if (amount != null && formatAmount(amount).isNotEmpty) formatAmount(amount),
+        if (amount != null && formatAmount(amount, lang: lang).isNotEmpty)
+          formatAmount(amount, lang: lang),
         if (ingredient['unit'] != null && '${ingredient['unit']}'.trim().isNotEmpty)
           '${ingredient['unit']}'.trim(),
         if (ingredient['name'] != null && '${ingredient['name']}'.trim().isNotEmpty)
@@ -291,7 +351,8 @@ class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
       for (final key in ['amount', 'unit', 'name', 'item', 'ingredient']) {
         final value = ingredient[key];
         if (value != null && '$value'.trim().isNotEmpty) {
-          fallback.add(key == 'amount' ? formatAmount(value) : '$value'.trim());
+          fallback.add(
+              key == 'amount' ? formatAmount(value, lang: lang) : '$value'.trim());
         }
       }
       if (fallback.isNotEmpty) return fallback.join(' ');
@@ -339,11 +400,11 @@ class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
             if (s.cuisine != null) Chip(label: Text(s.cuisine!)),
             if (s.category != null) Chip(label: Text(s.category!)),
             if (s.prepMinutes != null)
-              Chip(label: Text('${t('recipes.minutes')}: ${s.prepMinutes}')),
+              Chip(label: Text('${t('recipes.minutes')}: ${formatIntForLang(s.prepMinutes!, context.lang)}')),
             if (s.cookMinutes != null)
-              Chip(label: Text('${t('recipes.minutes')}: ${s.cookMinutes}')),
+              Chip(label: Text('${t('recipes.minutes')}: ${formatIntForLang(s.cookMinutes!, context.lang)}')),
             if (s.servings != null)
-              Chip(label: Text('${t('recipes.servings')}: ${s.servings}')),
+              Chip(label: Text('${t('recipes.servings')}: ${formatIntForLang(s.servings!, context.lang)}')),
           ],
         ),
         const SizedBox(height: 16),
@@ -353,9 +414,9 @@ class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
             Expanded(
               child: Text(
                 targetServings != null
-                    ? '${t('recipes.servings')}: ${formatAmount(targetServings)} '
-                        '(${_factor.toStringAsFixed(2)}x)'
-                    : '${t('recipes.scale_factor')}: ${_factor.toStringAsFixed(2)}x',
+                    ? '${t('recipes.servings')}: ${formatAmount(targetServings, lang: context.lang)} '
+                        '(${formatAmountForLang(_factor, context.lang)}x)'
+                    : '${t('recipes.scale_factor')}: ${formatAmountForLang(_factor, context.lang)}x',
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
@@ -408,7 +469,8 @@ class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
         for (var i = 0; i < detail.steps.length; i++)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Text('${i + 1}. ${_formatStep(detail.steps[i])}'),
+            child: Text(
+                '${formatIntForLang(i + 1, context.lang)}. ${_formatStep(detail.steps[i])}'),
           ),
         if (detail.sourceName != null) ...[
           const SizedBox(height: 16),
@@ -587,8 +649,9 @@ class _CookModeSheetState extends State<_CookModeSheet> {
           const SizedBox(height: 6),
           Text(
             t('recipes.step_of', args: {
-              'current': '${widget.steps.isEmpty ? 0 : _index + 1}',
-              'total': '${widget.steps.length}',
+              'current': formatIntForLang(
+                  widget.steps.isEmpty ? 0 : _index + 1, context.lang),
+              'total': formatIntForLang(widget.steps.length, context.lang),
             }),
             style: theme.textTheme.labelLarge,
           ),
@@ -600,7 +663,8 @@ class _CookModeSheetState extends State<_CookModeSheet> {
             if (_countdown != null) ...[
               const SizedBox(height: 20),
               Text(
-                formatCountdown(_countdown!.remainingSeconds),
+                formatCountdown(_countdown!.remainingSeconds,
+                    lang: widget.services.settings.lang),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.displaySmall?.copyWith(
                   fontWeight: FontWeight.w700,

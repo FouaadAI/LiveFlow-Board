@@ -108,6 +108,16 @@
         "files": {
           "type": "array",
           "items": { "$ref": "#/$defs/DirectFile" }
+        },
+        "lang": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(-[a-z0-9]+)?$",
+          "description": "Language packs only (additive, schema 1): normalized language code of the pack, one of the 40 app languages (en-GB is stored as en-gb). Required when content_area is set, forbidden without it."
+        },
+        "content_area": {
+          "type": "string",
+          "enum": ["recipes", "quran", "adhkar", "kids"],
+          "description": "Language packs only (additive, schema 1): content area of the pack. The pack id must be <content_area>.<lang> and the pack database lands in databases/lang/."
         }
       }
     },

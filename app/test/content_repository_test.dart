@@ -320,9 +320,22 @@ void main() {
     expect(ayahs.last.pageNumber, 42);
     expect((await repo.getAyahs(2, limit: 1, offset: 1)).single.ayahNumber, 255);
 
-    expect(await repo.getTranslation('2:255', 'de'), 'Allah – kein Gott außer Ihm');
-    expect(await repo.getTranslation('2:255', 'de-DE'), 'Allah – kein Gott außer Ihm', reason: 'base language fallback');
-    expect(await repo.getTranslation('2:255', 'fr'), 'Allah - there is no deity except Him', reason: 'English fallback');
+    final translationDe = await repo.getTranslation('2:255', 'de');
+    expect(translationDe, isNotNull);
+    expect(translationDe!.text, 'Allah – kein Gott außer Ihm');
+    expect(translationDe.actualLang, 'de');
+    expect(translationDe.isFallback, isFalse);
+    final translationRegional = await repo.getTranslation('2:255', 'de-DE');
+    expect(translationRegional!.text, 'Allah – kein Gott außer Ihm',
+        reason: 'base language fallback');
+    expect(translationRegional.isFallback, isFalse,
+        reason: 'a regional variant of the requested language is no fallback');
+    final translationFr = await repo.getTranslation('2:255', 'fr');
+    expect(translationFr!.text, 'Allah - there is no deity except Him',
+        reason: 'English fallback');
+    expect(translationFr.actualLang, 'en');
+    expect(translationFr.isFallback, isTrue,
+        reason: 'the fallback must be labelled honestly, not hidden');
     expect(await repo.getTranslation('1:1', 'de'), isNull);
 
     final adhkar = await repo.listAdhkar();

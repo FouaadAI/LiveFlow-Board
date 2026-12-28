@@ -1,0 +1,2303 @@
+{
+ "airplane": {
+  "bg": {
+   "syllabified": "самолет",
+   "tts_text": "самолет",
+   "word": "самолет"
+  },
+  "bn": {
+   "syllabified": "বিমান",
+   "tts_text": "বিমান",
+   "word": "বিমান"
+  },
+  "cs": {
+   "syllabified": "letadlo",
+   "tts_text": "letadlo",
+   "word": "letadlo"
+  },
+  "da": {
+   "syllabified": "fly",
+   "tts_text": "fly",
+   "word": "fly"
+  },
+  "el": {
+   "syllabified": "αεροπλάνο",
+   "tts_text": "αεροπλάνο",
+   "word": "αεροπλάνο"
+  },
+  "fa": {
+   "syllabified": "هواپیما",
+   "tts_text": "هواپیما",
+   "word": "هواپیما"
+  },
+  "fi": {
+   "syllabified": "lentokone",
+   "tts_text": "lentokone",
+   "word": "lentokone"
+  },
+  "he": {
+   "syllabified": "מטוס",
+   "tts_text": "מטוס",
+   "word": "מטוס"
+  },
+  "hi": {
+   "syllabified": "हवाई जहाज़",
+   "tts_text": "हवाई जहाज़",
+   "word": "हवाई जहाज़"
+  },
+  "hr": {
+   "syllabified": "avion",
+   "tts_text": "avion",
+   "word": "avion"
+  },
+  "hu": {
+   "syllabified": "repülőgép",
+   "tts_text": "repülőgép",
+   "word": "repülőgép"
+  },
+  "id": {
+   "syllabified": "pesawat",
+   "tts_text": "pesawat",
+   "word": "pesawat"
+  },
+  "it": {
+   "syllabified": "aereo",
+   "tts_text": "aereo",
+   "word": "aereo"
+  },
+  "ja": {
+   "syllabified": "ひこうき",
+   "tts_text": "ひこうき",
+   "word": "ひこうき"
+  },
+  "ko": {
+   "syllabified": "비행기",
+   "tts_text": "비행기",
+   "word": "비행기"
+  },
+  "ms": {
+   "syllabified": "kapal terbang",
+   "tts_text": "kapal terbang",
+   "word": "kapal terbang"
+  },
+  "nl": {
+   "syllabified": "vliegtuig",
+   "tts_text": "vliegtuig",
+   "word": "vliegtuig"
+  },
+  "no": {
+   "syllabified": "fly",
+   "tts_text": "fly",
+   "word": "fly"
+  },
+  "pl": {
+   "syllabified": "samolot",
+   "tts_text": "samolot",
+   "word": "samolot"
+  },
+  "pt": {
+   "syllabified": "avião",
+   "tts_text": "avião",
+   "word": "avião"
+  },
+  "ro": {
+   "syllabified": "avion",
+   "tts_text": "avion",
+   "word": "avion"
+  },
+  "ru": {
+   "syllabified": "самолёт",
+   "tts_text": "самолёт",
+   "word": "самолёт"
+  },
+  "sk": {
+   "syllabified": "lietadlo",
+   "tts_text": "lietadlo",
+   "word": "lietadlo"
+  },
+  "sr": {
+   "syllabified": "авион",
+   "tts_text": "авион",
+   "word": "авион"
+  },
+  "sv": {
+   "syllabified": "flygplan",
+   "tts_text": "flygplan",
+   "word": "flygplan"
+  },
+  "sw": {
+   "syllabified": "ndege",
+   "tts_text": "ndege",
+   "word": "ndege"
+  },
+  "ta": {
+   "syllabified": "விமானம்",
+   "tts_text": "விமானம்",
+   "word": "விமானம்"
+  },
+  "te": {
+   "syllabified": "విమానం",
+   "tts_text": "విమానం",
+   "word": "విమానం"
+  },
+  "th": {
+   "syllabified": "เครื่องบิน",
+   "tts_text": "เครื่องบิน",
+   "word": "เครื่องบิน"
+  },
+  "uk": {
+   "syllabified": "літак",
+   "tts_text": "літак",
+   "word": "літак"
+  },
+  "ur": {
+   "syllabified": "ہوائی جہاز",
+   "tts_text": "ہوائی جہاز",
+   "word": "ہوائی جہاز"
+  },
+  "vi": {
+   "syllabified": "máy bay",
+   "tts_text": "máy bay",
+   "word": "máy bay"
+  },
+  "zh": {
+   "syllabified": "飞机",
+   "tts_text": "飞机",
+   "word": "飞机"
+  }
+ },
+ "cloud": {
+  "bg": {
+   "syllabified": "облак",
+   "tts_text": "облак",
+   "word": "облак"
+  },
+  "bn": {
+   "syllabified": "মেঘ",
+   "tts_text": "মেঘ",
+   "word": "মেঘ"
+  },
+  "cs": {
+   "syllabified": "mrak",
+   "tts_text": "mrak",
+   "word": "mrak"
+  },
+  "da": {
+   "syllabified": "sky",
+   "tts_text": "sky",
+   "word": "sky"
+  },
+  "el": {
+   "syllabified": "σύννεφο",
+   "tts_text": "σύννεφο",
+   "word": "σύννεφο"
+  },
+  "es": {
+   "article": "la",
+   "syllabified": "nube",
+   "tts_text": "la nube",
+   "word": "nube"
+  },
+  "fa": {
+   "syllabified": "ابر",
+   "tts_text": "ابر",
+   "word": "ابر"
+  },
+  "fi": {
+   "syllabified": "pilvi",
+   "tts_text": "pilvi",
+   "word": "pilvi"
+  },
+  "fr": {
+   "article": "le",
+   "syllabified": "nuage",
+   "tts_text": "le nuage",
+   "word": "nuage"
+  },
+  "he": {
+   "syllabified": "ענן",
+   "tts_text": "ענן",
+   "word": "ענן"
+  },
+  "hi": {
+   "syllabified": "बादल",
+   "tts_text": "बादल",
+   "word": "बादल"
+  },
+  "hr": {
+   "syllabified": "oblak",
+   "tts_text": "oblak",
+   "word": "oblak"
+  },
+  "hu": {
+   "syllabified": "felhő",
+   "tts_text": "felhő",
+   "word": "felhő"
+  },
+  "id": {
+   "syllabified": "awan",
+   "tts_text": "awan",
+   "word": "awan"
+  },
+  "it": {
+   "syllabified": "nuvola",
+   "tts_text": "nuvola",
+   "word": "nuvola"
+  },
+  "ja": {
+   "syllabified": "くも",
+   "tts_text": "くも",
+   "word": "くも"
+  },
+  "ko": {
+   "syllabified": "구름",
+   "tts_text": "구름",
+   "word": "구름"
+  },
+  "ms": {
+   "syllabified": "awan",
+   "tts_text": "awan",
+   "word": "awan"
+  },
+  "nl": {
+   "syllabified": "wolk",
+   "tts_text": "wolk",
+   "word": "wolk"
+  },
+  "no": {
+   "syllabified": "sky",
+   "tts_text": "sky",
+   "word": "sky"
+  },
+  "pl": {
+   "syllabified": "chmura",
+   "tts_text": "chmura",
+   "word": "chmura"
+  },
+  "pt": {
+   "syllabified": "nuvem",
+   "tts_text": "nuvem",
+   "word": "nuvem"
+  },
+  "ro": {
+   "syllabified": "nor",
+   "tts_text": "nor",
+   "word": "nor"
+  },
+  "ru": {
+   "syllabified": "облако",
+   "tts_text": "облако",
+   "word": "облако"
+  },
+  "sk": {
+   "syllabified": "oblak",
+   "tts_text": "oblak",
+   "word": "oblak"
+  },
+  "sr": {
+   "syllabified": "облак",
+   "tts_text": "облак",
+   "word": "облак"
+  },
+  "sv": {
+   "syllabified": "moln",
+   "tts_text": "moln",
+   "word": "moln"
+  },
+  "sw": {
+   "syllabified": "wingu",
+   "tts_text": "wingu",
+   "word": "wingu"
+  },
+  "ta": {
+   "syllabified": "மேகம்",
+   "tts_text": "மேகம்",
+   "word": "மேகம்"
+  },
+  "te": {
+   "syllabified": "మేఘం",
+   "tts_text": "మేఘం",
+   "word": "మేఘం"
+  },
+  "th": {
+   "syllabified": "เมฆ",
+   "tts_text": "เมฆ",
+   "word": "เมฆ"
+  },
+  "uk": {
+   "syllabified": "хмара",
+   "tts_text": "хмара",
+   "word": "хмара"
+  },
+  "ur": {
+   "syllabified": "بادل",
+   "tts_text": "بادل",
+   "word": "بادل"
+  },
+  "vi": {
+   "syllabified": "mây",
+   "tts_text": "mây",
+   "word": "mây"
+  },
+  "zh": {
+   "syllabified": "云",
+   "tts_text": "云",
+   "word": "云"
+  }
+ },
+ "eight": {
+  "bg": {
+   "syllabified": "осем",
+   "tts_text": "осем",
+   "word": "осем"
+  },
+  "bn": {
+   "syllabified": "আট",
+   "tts_text": "আট",
+   "word": "আট"
+  },
+  "cs": {
+   "syllabified": "osm",
+   "tts_text": "osm",
+   "word": "osm"
+  },
+  "da": {
+   "syllabified": "otte",
+   "tts_text": "otte",
+   "word": "otte"
+  },
+  "el": {
+   "syllabified": "οκτώ",
+   "tts_text": "οκτώ",
+   "word": "οκτώ"
+  },
+  "es": {
+   "syllabified": "ocho",
+   "tts_text": "ocho",
+   "word": "ocho"
+  },
+  "fa": {
+   "syllabified": "هشت",
+   "tts_text": "هشت",
+   "word": "هشت"
+  },
+  "fi": {
+   "syllabified": "kahdeksan",
+   "tts_text": "kahdeksan",
+   "word": "kahdeksan"
+  },
+  "fr": {
+   "syllabified": "huit",
+   "tts_text": "huit",
+   "word": "huit"
+  },
+  "he": {
+   "syllabified": "שמונה",
+   "tts_text": "שמונה",
+   "word": "שמונה"
+  },
+  "hi": {
+   "syllabified": "आठ",
+   "tts_text": "आठ",
+   "word": "आठ"
+  },
+  "hr": {
+   "syllabified": "osam",
+   "tts_text": "osam",
+   "word": "osam"
+  },
+  "hu": {
+   "syllabified": "nyolc",
+   "tts_text": "nyolc",
+   "word": "nyolc"
+  },
+  "id": {
+   "syllabified": "delapan",
+   "tts_text": "delapan",
+   "word": "delapan"
+  },
+  "it": {
+   "syllabified": "otto",
+   "tts_text": "otto",
+   "word": "otto"
+  },
+  "ja": {
+   "syllabified": "はち",
+   "tts_text": "はち",
+   "word": "はち"
+  },
+  "ko": {
+   "syllabified": "여덟",
+   "tts_text": "여덟",
+   "word": "여덟"
+  },
+  "ms": {
+   "syllabified": "lapan",
+   "tts_text": "lapan",
+   "word": "lapan"
+  },
+  "nl": {
+   "syllabified": "acht",
+   "tts_text": "acht",
+   "word": "acht"
+  },
+  "no": {
+   "syllabified": "åtte",
+   "tts_text": "åtte",
+   "word": "åtte"
+  },
+  "pl": {
+   "syllabified": "osiem",
+   "tts_text": "osiem",
+   "word": "osiem"
+  },
+  "pt": {
+   "syllabified": "oito",
+   "tts_text": "oito",
+   "word": "oito"
+  },
+  "ro": {
+   "syllabified": "opt",
+   "tts_text": "opt",
+   "word": "opt"
+  },
+  "ru": {
+   "syllabified": "восемь",
+   "tts_text": "восемь",
+   "word": "восемь"
+  },
+  "sk": {
+   "syllabified": "osem",
+   "tts_text": "osem",
+   "word": "osem"
+  },
+  "sr": {
+   "syllabified": "осам",
+   "tts_text": "осам",
+   "word": "осам"
+  },
+  "sv": {
+   "syllabified": "åtta",
+   "tts_text": "åtta",
+   "word": "åtta"
+  },
+  "sw": {
+   "syllabified": "nane",
+   "tts_text": "nane",
+   "word": "nane"
+  },
+  "ta": {
+   "syllabified": "எட்டு",
+   "tts_text": "எட்டு",
+   "word": "எட்டு"
+  },
+  "te": {
+   "syllabified": "ఎనిమిది",
+   "tts_text": "ఎనిమిది",
+   "word": "ఎనిమిది"
+  },
+  "th": {
+   "syllabified": "แปด",
+   "tts_text": "แปด",
+   "word": "แปด"
+  },
+  "uk": {
+   "syllabified": "вісім",
+   "tts_text": "вісім",
+   "word": "вісім"
+  },
+  "ur": {
+   "syllabified": "آٹھ",
+   "tts_text": "آٹھ",
+   "word": "آٹھ"
+  },
+  "vi": {
+   "syllabified": "tám",
+   "tts_text": "tám",
+   "word": "tám"
+  },
+  "zh": {
+   "syllabified": "八",
+   "tts_text": "八",
+   "word": "八"
+  }
+ },
+ "five": {
+  "bg": {
+   "syllabified": "пет",
+   "tts_text": "пет",
+   "word": "пет"
+  },
+  "bn": {
+   "syllabified": "পাঁচ",
+   "tts_text": "পাঁচ",
+   "word": "পাঁচ"
+  },
+  "cs": {
+   "syllabified": "pět",
+   "tts_text": "pět",
+   "word": "pět"
+  },
+  "da": {
+   "syllabified": "fem",
+   "tts_text": "fem",
+   "word": "fem"
+  },
+  "el": {
+   "syllabified": "πέντε",
+   "tts_text": "πέντε",
+   "word": "πέντε"
+  },
+  "es": {
+   "syllabified": "cinco",
+   "tts_text": "cinco",
+   "word": "cinco"
+  },
+  "fa": {
+   "syllabified": "پنج",
+   "tts_text": "پنج",
+   "word": "پنج"
+  },
+  "fi": {
+   "syllabified": "viisi",
+   "tts_text": "viisi",
+   "word": "viisi"
+  },
+  "fr": {
+   "syllabified": "cinq",
+   "tts_text": "cinq",
+   "word": "cinq"
+  },
+  "he": {
+   "syllabified": "חמישה",
+   "tts_text": "חמישה",
+   "word": "חמישה"
+  },
+  "hi": {
+   "syllabified": "पाँच",
+   "tts_text": "पाँच",
+   "word": "पाँच"
+  },
+  "hr": {
+   "syllabified": "pet",
+   "tts_text": "pet",
+   "word": "pet"
+  },
+  "hu": {
+   "syllabified": "öt",
+   "tts_text": "öt",
+   "word": "öt"
+  },
+  "id": {
+   "syllabified": "lima",
+   "tts_text": "lima",
+   "word": "lima"
+  },
+  "it": {
+   "syllabified": "cinque",
+   "tts_text": "cinque",
+   "word": "cinque"
+  },
+  "ja": {
+   "syllabified": "ご",
+   "tts_text": "ご",
+   "word": "ご"
+  },
+  "ko": {
+   "syllabified": "다섯",
+   "tts_text": "다섯",
+   "word": "다섯"
+  },
+  "ms": {
+   "syllabified": "lima",
+   "tts_text": "lima",
+   "word": "lima"
+  },
+  "nl": {
+   "syllabified": "vijf",
+   "tts_text": "vijf",
+   "word": "vijf"
+  },
+  "no": {
+   "syllabified": "fem",
+   "tts_text": "fem",
+   "word": "fem"
+  },
+  "pl": {
+   "syllabified": "pięć",
+   "tts_text": "pięć",
+   "word": "pięć"
+  },
+  "pt": {
+   "syllabified": "cinco",
+   "tts_text": "cinco",
+   "word": "cinco"
+  },
+  "ro": {
+   "syllabified": "cinci",
+   "tts_text": "cinci",
+   "word": "cinci"
+  },
+  "ru": {
+   "syllabified": "пять",
+   "tts_text": "пять",
+   "word": "пять"
+  },
+  "sk": {
+   "syllabified": "päť",
+   "tts_text": "päť",
+   "word": "päť"
+  },
+  "sr": {
+   "syllabified": "пет",
+   "tts_text": "пет",
+   "word": "пет"
+  },
+  "sv": {
+   "syllabified": "fem",
+   "tts_text": "fem",
+   "word": "fem"
+  },
+  "sw": {
+   "syllabified": "tano",
+   "tts_text": "tano",
+   "word": "tano"
+  },
+  "ta": {
+   "syllabified": "ஐந்து",
+   "tts_text": "ஐந்து",
+   "word": "ஐந்து"
+  },
+  "te": {
+   "syllabified": "ఐదు",
+   "tts_text": "ఐదు",
+   "word": "ఐదు"
+  },
+  "th": {
+   "syllabified": "ห้า",
+   "tts_text": "ห้า",
+   "word": "ห้า"
+  },
+  "uk": {
+   "syllabified": "п'ять",
+   "tts_text": "п'ять",
+   "word": "п'ять"
+  },
+  "ur": {
+   "syllabified": "پانچ",
+   "tts_text": "پانچ",
+   "word": "پانچ"
+  },
+  "vi": {
+   "syllabified": "năm",
+   "tts_text": "năm",
+   "word": "năm"
+  },
+  "zh": {
+   "syllabified": "五",
+   "tts_text": "五",
+   "word": "五"
+  }
+ },
+ "four": {
+  "bg": {
+   "syllabified": "четири",
+   "tts_text": "четири",
+   "word": "четири"
+  },
+  "bn": {
+   "syllabified": "চার",
+   "tts_text": "চার",
+   "word": "চার"
+  },
+  "cs": {
+   "syllabified": "čtyři",
+   "tts_text": "čtyři",
+   "word": "čtyři"
+  },
+  "da": {
+   "syllabified": "fire",
+   "tts_text": "fire",
+   "word": "fire"
+  },
+  "el": {
+   "syllabified": "τέσσερα",
+   "tts_text": "τέσσερα",
+   "word": "τέσσερα"
+  },
+  "es": {
+   "syllabified": "cuatro",
+   "tts_text": "cuatro",
+   "word": "cuatro"
+  },
+  "fa": {
+   "syllabified": "چهار",
+   "tts_text": "چهار",
+   "word": "چهار"
+  },
+  "fi": {
+   "syllabified": "neljä",
+   "tts_text": "neljä",
+   "word": "neljä"
+  },
+  "fr": {
+   "syllabified": "quatre",
+   "tts_text": "quatre",
+   "word": "quatre"
+  },
+  "he": {
+   "syllabified": "ארבעה",
+   "tts_text": "ארבעה",
+   "word": "ארבעה"
+  },
+  "hi": {
+   "syllabified": "चार",
+   "tts_text": "चार",
+   "word": "चार"
+  },
+  "hr": {
+   "syllabified": "četiri",
+   "tts_text": "četiri",
+   "word": "četiri"
+  },
+  "hu": {
+   "syllabified": "négy",
+   "tts_text": "négy",
+   "word": "négy"
+  },
+  "id": {
+   "syllabified": "empat",
+   "tts_text": "empat",
+   "word": "empat"
+  },
+  "it": {
+   "syllabified": "quattro",
+   "tts_text": "quattro",
+   "word": "quattro"
+  },
+  "ja": {
+   "syllabified": "よん",
+   "tts_text": "よん",
+   "word": "よん"
+  },
+  "ko": {
+   "syllabified": "넷",
+   "tts_text": "넷",
+   "word": "넷"
+  },
+  "ms": {
+   "syllabified": "empat",
+   "tts_text": "empat",
+   "word": "empat"
+  },
+  "nl": {
+   "syllabified": "vier",
+   "tts_text": "vier",
+   "word": "vier"
+  },
+  "no": {
+   "syllabified": "fire",
+   "tts_text": "fire",
+   "word": "fire"
+  },
+  "pl": {
+   "syllabified": "cztery",
+   "tts_text": "cztery",
+   "word": "cztery"
+  },
+  "pt": {
+   "syllabified": "quatro",
+   "tts_text": "quatro",
+   "word": "quatro"
+  },
+  "ro": {
+   "syllabified": "patru",
+   "tts_text": "patru",
+   "word": "patru"
+  },
+  "ru": {
+   "syllabified": "четыре",
+   "tts_text": "четыре",
+   "word": "четыре"
+  },
+  "sk": {
+   "syllabified": "štyri",
+   "tts_text": "štyri",
+   "word": "štyri"
+  },
+  "sr": {
+   "syllabified": "четири",
+   "tts_text": "четири",
+   "word": "четири"
+  },
+  "sv": {
+   "syllabified": "fyra",
+   "tts_text": "fyra",
+   "word": "fyra"
+  },
+  "sw": {
+   "syllabified": "nne",
+   "tts_text": "nne",
+   "word": "nne"
+  },
+  "ta": {
+   "syllabified": "நான்கு",
+   "tts_text": "நான்கு",
+   "word": "நான்கு"
+  },
+  "te": {
+   "syllabified": "నాలుగు",
+   "tts_text": "నాలుగు",
+   "word": "నాలుగు"
+  },
+  "th": {
+   "syllabified": "สี่",
+   "tts_text": "สี่",
+   "word": "สี่"
+  },
+  "uk": {
+   "syllabified": "чотири",
+   "tts_text": "чотири",
+   "word": "чотири"
+  },
+  "ur": {
+   "syllabified": "چار",
+   "tts_text": "چار",
+   "word": "چار"
+  },
+  "vi": {
+   "syllabified": "bốn",
+   "tts_text": "bốn",
+   "word": "bốn"
+  },
+  "zh": {
+   "syllabified": "四",
+   "tts_text": "四",
+   "word": "四"
+  }
+ },
+ "mountain": {
+  "bg": {
+   "syllabified": "планина",
+   "tts_text": "планина",
+   "word": "планина"
+  },
+  "bn": {
+   "syllabified": "পাহাড়",
+   "tts_text": "পাহাড়",
+   "word": "পাহাড়"
+  },
+  "cs": {
+   "syllabified": "hora",
+   "tts_text": "hora",
+   "word": "hora"
+  },
+  "da": {
+   "syllabified": "bjerg",
+   "tts_text": "bjerg",
+   "word": "bjerg"
+  },
+  "el": {
+   "syllabified": "βουνό",
+   "tts_text": "βουνό",
+   "word": "βουνό"
+  },
+  "es": {
+   "article": "la",
+   "syllabified": "montaña",
+   "tts_text": "la montaña",
+   "word": "montaña"
+  },
+  "fa": {
+   "syllabified": "کوه",
+   "tts_text": "کوه",
+   "word": "کوه"
+  },
+  "fi": {
+   "syllabified": "vuori",
+   "tts_text": "vuori",
+   "word": "vuori"
+  },
+  "fr": {
+   "article": "la",
+   "syllabified": "montagne",
+   "tts_text": "la montagne",
+   "word": "montagne"
+  },
+  "he": {
+   "syllabified": "הר",
+   "tts_text": "הר",
+   "word": "הר"
+  },
+  "hi": {
+   "syllabified": "पहाड़",
+   "tts_text": "पहाड़",
+   "word": "पहाड़"
+  },
+  "hr": {
+   "syllabified": "planina",
+   "tts_text": "planina",
+   "word": "planina"
+  },
+  "hu": {
+   "syllabified": "hegy",
+   "tts_text": "hegy",
+   "word": "hegy"
+  },
+  "id": {
+   "syllabified": "gunung",
+   "tts_text": "gunung",
+   "word": "gunung"
+  },
+  "it": {
+   "syllabified": "montagna",
+   "tts_text": "montagna",
+   "word": "montagna"
+  },
+  "ja": {
+   "syllabified": "やま",
+   "tts_text": "やま",
+   "word": "やま"
+  },
+  "ko": {
+   "syllabified": "산",
+   "tts_text": "산",
+   "word": "산"
+  },
+  "ms": {
+   "syllabified": "gunung",
+   "tts_text": "gunung",
+   "word": "gunung"
+  },
+  "nl": {
+   "syllabified": "berg",
+   "tts_text": "berg",
+   "word": "berg"
+  },
+  "no": {
+   "syllabified": "fjell",
+   "tts_text": "fjell",
+   "word": "fjell"
+  },
+  "pl": {
+   "syllabified": "góra",
+   "tts_text": "góra",
+   "word": "góra"
+  },
+  "pt": {
+   "syllabified": "montanha",
+   "tts_text": "montanha",
+   "word": "montanha"
+  },
+  "ro": {
+   "syllabified": "munte",
+   "tts_text": "munte",
+   "word": "munte"
+  },
+  "ru": {
+   "syllabified": "гора",
+   "tts_text": "гора",
+   "word": "гора"
+  },
+  "sk": {
+   "syllabified": "hora",
+   "tts_text": "hora",
+   "word": "hora"
+  },
+  "sr": {
+   "syllabified": "планина",
+   "tts_text": "планина",
+   "word": "планина"
+  },
+  "sv": {
+   "syllabified": "berg",
+   "tts_text": "berg",
+   "word": "berg"
+  },
+  "sw": {
+   "syllabified": "mlima",
+   "tts_text": "mlima",
+   "word": "mlima"
+  },
+  "ta": {
+   "syllabified": "மலை",
+   "tts_text": "மலை",
+   "word": "மலை"
+  },
+  "te": {
+   "syllabified": "పర్వతం",
+   "tts_text": "పర్వతం",
+   "word": "పర్వతం"
+  },
+  "th": {
+   "syllabified": "ภูเขา",
+   "tts_text": "ภูเขา",
+   "word": "ภูเขา"
+  },
+  "uk": {
+   "syllabified": "гора",
+   "tts_text": "гора",
+   "word": "гора"
+  },
+  "ur": {
+   "syllabified": "پہاڑ",
+   "tts_text": "پہاڑ",
+   "word": "پہاڑ"
+  },
+  "vi": {
+   "syllabified": "núi",
+   "tts_text": "núi",
+   "word": "núi"
+  },
+  "zh": {
+   "syllabified": "山",
+   "tts_text": "山",
+   "word": "山"
+  }
+ },
+ "nine": {
+  "bg": {
+   "syllabified": "девет",
+   "tts_text": "девет",
+   "word": "девет"
+  },
+  "bn": {
+   "syllabified": "নয়",
+   "tts_text": "নয়",
+   "word": "নয়"
+  },
+  "cs": {
+   "syllabified": "devět",
+   "tts_text": "devět",
+   "word": "devět"
+  },
+  "da": {
+   "syllabified": "ni",
+   "tts_text": "ni",
+   "word": "ni"
+  },
+  "el": {
+   "syllabified": "εννέα",
+   "tts_text": "εννέα",
+   "word": "εννέα"
+  },
+  "es": {
+   "syllabified": "nueve",
+   "tts_text": "nueve",
+   "word": "nueve"
+  },
+  "fa": {
+   "syllabified": "نه",
+   "tts_text": "نه",
+   "word": "نه"
+  },
+  "fi": {
+   "syllabified": "yhdeksän",
+   "tts_text": "yhdeksän",
+   "word": "yhdeksän"
+  },
+  "fr": {
+   "syllabified": "neuf",
+   "tts_text": "neuf",
+   "word": "neuf"
+  },
+  "he": {
+   "syllabified": "תשעה",
+   "tts_text": "תשעה",
+   "word": "תשעה"
+  },
+  "hi": {
+   "syllabified": "नौ",
+   "tts_text": "नौ",
+   "word": "नौ"
+  },
+  "hr": {
+   "syllabified": "devet",
+   "tts_text": "devet",
+   "word": "devet"
+  },
+  "hu": {
+   "syllabified": "kilenc",
+   "tts_text": "kilenc",
+   "word": "kilenc"
+  },
+  "id": {
+   "syllabified": "sembilan",
+   "tts_text": "sembilan",
+   "word": "sembilan"
+  },
+  "it": {
+   "syllabified": "nove",
+   "tts_text": "nove",
+   "word": "nove"
+  },
+  "ja": {
+   "syllabified": "きゅう",
+   "tts_text": "きゅう",
+   "word": "きゅう"
+  },
+  "ko": {
+   "syllabified": "아홉",
+   "tts_text": "아홉",
+   "word": "아홉"
+  },
+  "ms": {
+   "syllabified": "sembilan",
+   "tts_text": "sembilan",
+   "word": "sembilan"
+  },
+  "nl": {
+   "syllabified": "negen",
+   "tts_text": "negen",
+   "word": "negen"
+  },
+  "no": {
+   "syllabified": "ni",
+   "tts_text": "ni",
+   "word": "ni"
+  },
+  "pl": {
+   "syllabified": "dziewięć",
+   "tts_text": "dziewięć",
+   "word": "dziewięć"
+  },
+  "pt": {
+   "syllabified": "nove",
+   "tts_text": "nove",
+   "word": "nove"
+  },
+  "ro": {
+   "syllabified": "nouă",
+   "tts_text": "nouă",
+   "word": "nouă"
+  },
+  "ru": {
+   "syllabified": "девять",
+   "tts_text": "девять",
+   "word": "девять"
+  },
+  "sk": {
+   "syllabified": "deväť",
+   "tts_text": "deväť",
+   "word": "deväť"
+  },
+  "sr": {
+   "syllabified": "девет",
+   "tts_text": "девет",
+   "word": "девет"
+  },
+  "sv": {
+   "syllabified": "nio",
+   "tts_text": "nio",
+   "word": "nio"
+  },
+  "sw": {
+   "syllabified": "tisa",
+   "tts_text": "tisa",
+   "word": "tisa"
+  },
+  "ta": {
+   "syllabified": "ஒன்பது",
+   "tts_text": "ஒன்பது",
+   "word": "ஒன்பது"
+  },
+  "te": {
+   "syllabified": "తొమ్మిది",
+   "tts_text": "తొమ్మిది",
+   "word": "తొమ్మిది"
+  },
+  "th": {
+   "syllabified": "เก้า",
+   "tts_text": "เก้า",
+   "word": "เก้า"
+  },
+  "uk": {
+   "syllabified": "дев'ять",
+   "tts_text": "дев'ять",
+   "word": "дев'ять"
+  },
+  "ur": {
+   "syllabified": "نو",
+   "tts_text": "نو",
+   "word": "نو"
+  },
+  "vi": {
+   "syllabified": "chín",
+   "tts_text": "chín",
+   "word": "chín"
+  },
+  "zh": {
+   "syllabified": "九",
+   "tts_text": "九",
+   "word": "九"
+  }
+ },
+ "rain": {
+  "bg": {
+   "syllabified": "дъжд",
+   "tts_text": "дъжд",
+   "word": "дъжд"
+  },
+  "bn": {
+   "syllabified": "বৃষ্টি",
+   "tts_text": "বৃষ্টি",
+   "word": "বৃষ্টি"
+  },
+  "cs": {
+   "syllabified": "déšť",
+   "tts_text": "déšť",
+   "word": "déšť"
+  },
+  "da": {
+   "syllabified": "regn",
+   "tts_text": "regn",
+   "word": "regn"
+  },
+  "el": {
+   "syllabified": "βροχή",
+   "tts_text": "βροχή",
+   "word": "βροχή"
+  },
+  "es": {
+   "article": "la",
+   "syllabified": "lluvia",
+   "tts_text": "la lluvia",
+   "word": "lluvia"
+  },
+  "fa": {
+   "syllabified": "باران",
+   "tts_text": "باران",
+   "word": "باران"
+  },
+  "fi": {
+   "syllabified": "sade",
+   "tts_text": "sade",
+   "word": "sade"
+  },
+  "fr": {
+   "article": "la",
+   "syllabified": "pluie",
+   "tts_text": "la pluie",
+   "word": "pluie"
+  },
+  "he": {
+   "syllabified": "גשם",
+   "tts_text": "גשם",
+   "word": "גשם"
+  },
+  "hi": {
+   "syllabified": "बारिश",
+   "tts_text": "बारिश",
+   "word": "बारिश"
+  },
+  "hr": {
+   "syllabified": "kiša",
+   "tts_text": "kiša",
+   "word": "kiša"
+  },
+  "hu": {
+   "syllabified": "eső",
+   "tts_text": "eső",
+   "word": "eső"
+  },
+  "id": {
+   "syllabified": "hujan",
+   "tts_text": "hujan",
+   "word": "hujan"
+  },
+  "it": {
+   "syllabified": "pioggia",
+   "tts_text": "pioggia",
+   "word": "pioggia"
+  },
+  "ja": {
+   "syllabified": "あめ",
+   "tts_text": "あめ",
+   "word": "あめ"
+  },
+  "ko": {
+   "syllabified": "비",
+   "tts_text": "비",
+   "word": "비"
+  },
+  "ms": {
+   "syllabified": "hujan",
+   "tts_text": "hujan",
+   "word": "hujan"
+  },
+  "nl": {
+   "syllabified": "regen",
+   "tts_text": "regen",
+   "word": "regen"
+  },
+  "no": {
+   "syllabified": "regn",
+   "tts_text": "regn",
+   "word": "regn"
+  },
+  "pl": {
+   "syllabified": "deszcz",
+   "tts_text": "deszcz",
+   "word": "deszcz"
+  },
+  "pt": {
+   "syllabified": "chuva",
+   "tts_text": "chuva",
+   "word": "chuva"
+  },
+  "ro": {
+   "syllabified": "ploaie",
+   "tts_text": "ploaie",
+   "word": "ploaie"
+  },
+  "ru": {
+   "syllabified": "дождь",
+   "tts_text": "дождь",
+   "word": "дождь"
+  },
+  "sk": {
+   "syllabified": "dážď",
+   "tts_text": "dážď",
+   "word": "dážď"
+  },
+  "sr": {
+   "syllabified": "киша",
+   "tts_text": "киша",
+   "word": "киша"
+  },
+  "sv": {
+   "syllabified": "regn",
+   "tts_text": "regn",
+   "word": "regn"
+  },
+  "sw": {
+   "syllabified": "mvua",
+   "tts_text": "mvua",
+   "word": "mvua"
+  },
+  "ta": {
+   "syllabified": "மழை",
+   "tts_text": "மழை",
+   "word": "மழை"
+  },
+  "te": {
+   "syllabified": "వర్షం",
+   "tts_text": "వర్షం",
+   "word": "వర్షం"
+  },
+  "th": {
+   "syllabified": "ฝน",
+   "tts_text": "ฝน",
+   "word": "ฝน"
+  },
+  "uk": {
+   "syllabified": "дощ",
+   "tts_text": "дощ",
+   "word": "дощ"
+  },
+  "ur": {
+   "syllabified": "بارش",
+   "tts_text": "بارش",
+   "word": "بارش"
+  },
+  "vi": {
+   "syllabified": "mưa",
+   "tts_text": "mưa",
+   "word": "mưa"
+  },
+  "zh": {
+   "syllabified": "雨",
+   "tts_text": "雨",
+   "word": "雨"
+  }
+ },
+ "sea": {
+  "bg": {
+   "syllabified": "море",
+   "tts_text": "море",
+   "word": "море"
+  },
+  "bn": {
+   "syllabified": "সমুদ্র",
+   "tts_text": "সমুদ্র",
+   "word": "সমুদ্র"
+  },
+  "cs": {
+   "syllabified": "moře",
+   "tts_text": "moře",
+   "word": "moře"
+  },
+  "da": {
+   "syllabified": "hav",
+   "tts_text": "hav",
+   "word": "hav"
+  },
+  "el": {
+   "syllabified": "θάλασσα",
+   "tts_text": "θάλασσα",
+   "word": "θάλασσα"
+  },
+  "es": {
+   "article": "el",
+   "syllabified": "mar",
+   "tts_text": "el mar",
+   "word": "mar"
+  },
+  "fa": {
+   "syllabified": "دریا",
+   "tts_text": "دریا",
+   "word": "دریا"
+  },
+  "fi": {
+   "syllabified": "meri",
+   "tts_text": "meri",
+   "word": "meri"
+  },
+  "fr": {
+   "article": "la",
+   "syllabified": "mer",
+   "tts_text": "la mer",
+   "word": "mer"
+  },
+  "he": {
+   "syllabified": "ים",
+   "tts_text": "ים",
+   "word": "ים"
+  },
+  "hi": {
+   "syllabified": "समुद्र",
+   "tts_text": "समुद्र",
+   "word": "समुद्र"
+  },
+  "hr": {
+   "syllabified": "more",
+   "tts_text": "more",
+   "word": "more"
+  },
+  "hu": {
+   "syllabified": "tenger",
+   "tts_text": "tenger",
+   "word": "tenger"
+  },
+  "id": {
+   "syllabified": "laut",
+   "tts_text": "laut",
+   "word": "laut"
+  },
+  "it": {
+   "syllabified": "mare",
+   "tts_text": "mare",
+   "word": "mare"
+  },
+  "ja": {
+   "syllabified": "うみ",
+   "tts_text": "うみ",
+   "word": "うみ"
+  },
+  "ko": {
+   "syllabified": "바다",
+   "tts_text": "바다",
+   "word": "바다"
+  },
+  "ms": {
+   "syllabified": "laut",
+   "tts_text": "laut",
+   "word": "laut"
+  },
+  "nl": {
+   "syllabified": "zee",
+   "tts_text": "zee",
+   "word": "zee"
+  },
+  "no": {
+   "syllabified": "hav",
+   "tts_text": "hav",
+   "word": "hav"
+  },
+  "pl": {
+   "syllabified": "morze",
+   "tts_text": "morze",
+   "word": "morze"
+  },
+  "pt": {
+   "syllabified": "mar",
+   "tts_text": "mar",
+   "word": "mar"
+  },
+  "ro": {
+   "syllabified": "mare",
+   "tts_text": "mare",
+   "word": "mare"
+  },
+  "ru": {
+   "syllabified": "море",
+   "tts_text": "море",
+   "word": "море"
+  },
+  "sk": {
+   "syllabified": "more",
+   "tts_text": "more",
+   "word": "more"
+  },
+  "sr": {
+   "syllabified": "море",
+   "tts_text": "море",
+   "word": "море"
+  },
+  "sv": {
+   "syllabified": "hav",
+   "tts_text": "hav",
+   "word": "hav"
+  },
+  "sw": {
+   "syllabified": "bahari",
+   "tts_text": "bahari",
+   "word": "bahari"
+  },
+  "ta": {
+   "syllabified": "கடல்",
+   "tts_text": "கடல்",
+   "word": "கடல்"
+  },
+  "te": {
+   "syllabified": "సముద్రం",
+   "tts_text": "సముద్రం",
+   "word": "సముద్రం"
+  },
+  "th": {
+   "syllabified": "ทะเล",
+   "tts_text": "ทะเล",
+   "word": "ทะเล"
+  },
+  "uk": {
+   "syllabified": "море",
+   "tts_text": "море",
+   "word": "море"
+  },
+  "ur": {
+   "syllabified": "سمندر",
+   "tts_text": "سمندر",
+   "word": "سمندر"
+  },
+  "vi": {
+   "syllabified": "biển",
+   "tts_text": "biển",
+   "word": "biển"
+  },
+  "zh": {
+   "syllabified": "海",
+   "tts_text": "海",
+   "word": "海"
+  }
+ },
+ "seven": {
+  "bg": {
+   "syllabified": "седем",
+   "tts_text": "седем",
+   "word": "седем"
+  },
+  "bn": {
+   "syllabified": "সাত",
+   "tts_text": "সাত",
+   "word": "সাত"
+  },
+  "cs": {
+   "syllabified": "sedm",
+   "tts_text": "sedm",
+   "word": "sedm"
+  },
+  "da": {
+   "syllabified": "syv",
+   "tts_text": "syv",
+   "word": "syv"
+  },
+  "el": {
+   "syllabified": "επτά",
+   "tts_text": "επτά",
+   "word": "επτά"
+  },
+  "es": {
+   "syllabified": "siete",
+   "tts_text": "siete",
+   "word": "siete"
+  },
+  "fa": {
+   "syllabified": "هفت",
+   "tts_text": "هفت",
+   "word": "هفت"
+  },
+  "fi": {
+   "syllabified": "seitsemän",
+   "tts_text": "seitsemän",
+   "word": "seitsemän"
+  },
+  "fr": {
+   "syllabified": "sept",
+   "tts_text": "sept",
+   "word": "sept"
+  },
+  "he": {
+   "syllabified": "שבעה",
+   "tts_text": "שבעה",
+   "word": "שבעה"
+  },
+  "hi": {
+   "syllabified": "सात",
+   "tts_text": "सात",
+   "word": "सात"
+  },
+  "hr": {
+   "syllabified": "sedam",
+   "tts_text": "sedam",
+   "word": "sedam"
+  },
+  "hu": {
+   "syllabified": "hét",
+   "tts_text": "hét",
+   "word": "hét"
+  },
+  "id": {
+   "syllabified": "tujuh",
+   "tts_text": "tujuh",
+   "word": "tujuh"
+  },
+  "it": {
+   "syllabified": "sette",
+   "tts_text": "sette",
+   "word": "sette"
+  },
+  "ja": {
+   "syllabified": "なな",
+   "tts_text": "なな",
+   "word": "なな"
+  },
+  "ko": {
+   "syllabified": "일곱",
+   "tts_text": "일곱",
+   "word": "일곱"
+  },
+  "ms": {
+   "syllabified": "tujuh",
+   "tts_text": "tujuh",
+   "word": "tujuh"
+  },
+  "nl": {
+   "syllabified": "zeven",
+   "tts_text": "zeven",
+   "word": "zeven"
+  },
+  "no": {
+   "syllabified": "sju",
+   "tts_text": "sju",
+   "word": "sju"
+  },
+  "pl": {
+   "syllabified": "siedem",
+   "tts_text": "siedem",
+   "word": "siedem"
+  },
+  "pt": {
+   "syllabified": "sete",
+   "tts_text": "sete",
+   "word": "sete"
+  },
+  "ro": {
+   "syllabified": "șapte",
+   "tts_text": "șapte",
+   "word": "șapte"
+  },
+  "ru": {
+   "syllabified": "семь",
+   "tts_text": "семь",
+   "word": "семь"
+  },
+  "sk": {
+   "syllabified": "sedem",
+   "tts_text": "sedem",
+   "word": "sedem"
+  },
+  "sr": {
+   "syllabified": "седам",
+   "tts_text": "седам",
+   "word": "седам"
+  },
+  "sv": {
+   "syllabified": "sju",
+   "tts_text": "sju",
+   "word": "sju"
+  },
+  "sw": {
+   "syllabified": "saba",
+   "tts_text": "saba",
+   "word": "saba"
+  },
+  "ta": {
+   "syllabified": "ஏழு",
+   "tts_text": "ஏழு",
+   "word": "ஏழு"
+  },
+  "te": {
+   "syllabified": "ఏడు",
+   "tts_text": "ఏడు",
+   "word": "ఏడు"
+  },
+  "th": {
+   "syllabified": "เจ็ด",
+   "tts_text": "เจ็ด",
+   "word": "เจ็ด"
+  },
+  "uk": {
+   "syllabified": "сім",
+   "tts_text": "сім",
+   "word": "сім"
+  },
+  "ur": {
+   "syllabified": "سات",
+   "tts_text": "سات",
+   "word": "سات"
+  },
+  "vi": {
+   "syllabified": "bảy",
+   "tts_text": "bảy",
+   "word": "bảy"
+  },
+  "zh": {
+   "syllabified": "七",
+   "tts_text": "七",
+   "word": "七"
+  }
+ },
+ "six": {
+  "bg": {
+   "syllabified": "шест",
+   "tts_text": "шест",
+   "word": "шест"
+  },
+  "bn": {
+   "syllabified": "ছয়",
+   "tts_text": "ছয়",
+   "word": "ছয়"
+  },
+  "cs": {
+   "syllabified": "šest",
+   "tts_text": "šest",
+   "word": "šest"
+  },
+  "da": {
+   "syllabified": "seks",
+   "tts_text": "seks",
+   "word": "seks"
+  },
+  "el": {
+   "syllabified": "έξι",
+   "tts_text": "έξι",
+   "word": "έξι"
+  },
+  "es": {
+   "syllabified": "seis",
+   "tts_text": "seis",
+   "word": "seis"
+  },
+  "fa": {
+   "syllabified": "شش",
+   "tts_text": "شش",
+   "word": "شش"
+  },
+  "fi": {
+   "syllabified": "kuusi",
+   "tts_text": "kuusi",
+   "word": "kuusi"
+  },
+  "fr": {
+   "syllabified": "six",
+   "tts_text": "six",
+   "word": "six"
+  },
+  "he": {
+   "syllabified": "שישה",
+   "tts_text": "שישה",
+   "word": "שישה"
+  },
+  "hi": {
+   "syllabified": "छह",
+   "tts_text": "छह",
+   "word": "छह"
+  },
+  "hr": {
+   "syllabified": "šest",
+   "tts_text": "šest",
+   "word": "šest"
+  },
+  "hu": {
+   "syllabified": "hat",
+   "tts_text": "hat",
+   "word": "hat"
+  },
+  "id": {
+   "syllabified": "enam",
+   "tts_text": "enam",
+   "word": "enam"
+  },
+  "it": {
+   "syllabified": "sei",
+   "tts_text": "sei",
+   "word": "sei"
+  },
+  "ja": {
+   "syllabified": "ろく",
+   "tts_text": "ろく",
+   "word": "ろく"
+  },
+  "ko": {
+   "syllabified": "여섯",
+   "tts_text": "여섯",
+   "word": "여섯"
+  },
+  "ms": {
+   "syllabified": "enam",
+   "tts_text": "enam",
+   "word": "enam"
+  },
+  "nl": {
+   "syllabified": "zes",
+   "tts_text": "zes",
+   "word": "zes"
+  },
+  "no": {
+   "syllabified": "seks",
+   "tts_text": "seks",
+   "word": "seks"
+  },
+  "pl": {
+   "syllabified": "sześć",
+   "tts_text": "sześć",
+   "word": "sześć"
+  },
+  "pt": {
+   "syllabified": "seis",
+   "tts_text": "seis",
+   "word": "seis"
+  },
+  "ro": {
+   "syllabified": "șase",
+   "tts_text": "șase",
+   "word": "șase"
+  },
+  "ru": {
+   "syllabified": "шесть",
+   "tts_text": "шесть",
+   "word": "шесть"
+  },
+  "sk": {
+   "syllabified": "šesť",
+   "tts_text": "šesť",
+   "word": "šesť"
+  },
+  "sr": {
+   "syllabified": "шест",
+   "tts_text": "шест",
+   "word": "шест"
+  },
+  "sv": {
+   "syllabified": "sex",
+   "tts_text": "sex",
+   "word": "sex"
+  },
+  "sw": {
+   "syllabified": "sita",
+   "tts_text": "sita",
+   "word": "sita"
+  },
+  "ta": {
+   "syllabified": "ஆறு",
+   "tts_text": "ஆறு",
+   "word": "ஆறு"
+  },
+  "te": {
+   "syllabified": "ఆరు",
+   "tts_text": "ఆరు",
+   "word": "ఆరు"
+  },
+  "th": {
+   "syllabified": "หก",
+   "tts_text": "หก",
+   "word": "หก"
+  },
+  "uk": {
+   "syllabified": "шість",
+   "tts_text": "шість",
+   "word": "шість"
+  },
+  "ur": {
+   "syllabified": "چھ",
+   "tts_text": "چھ",
+   "word": "چھ"
+  },
+  "vi": {
+   "syllabified": "sáu",
+   "tts_text": "sáu",
+   "word": "sáu"
+  },
+  "zh": {
+   "syllabified": "六",
+   "tts_text": "六",
+   "word": "六"
+  }
+ },
+ "snow": {
+  "bg": {
+   "syllabified": "сняг",
+   "tts_text": "сняг",
+   "word": "сняг"
+  },
+  "bn": {
+   "syllabified": "তুষার",
+   "tts_text": "তুষার",
+   "word": "তুষার"
+  },
+  "cs": {
+   "syllabified": "sníh",
+   "tts_text": "sníh",
+   "word": "sníh"
+  },
+  "da": {
+   "syllabified": "sne",
+   "tts_text": "sne",
+   "word": "sne"
+  },
+  "el": {
+   "syllabified": "χιόνι",
+   "tts_text": "χιόνι",
+   "word": "χιόνι"
+  },
+  "es": {
+   "article": "la",
+   "syllabified": "nieve",
+   "tts_text": "la nieve",
+   "word": "nieve"
+  },
+  "fa": {
+   "syllabified": "برف",
+   "tts_text": "برف",
+   "word": "برف"
+  },
+  "fi": {
+   "syllabified": "lumi",
+   "tts_text": "lumi",
+   "word": "lumi"
+  },
+  "fr": {
+   "article": "la",
+   "syllabified": "neige",
+   "tts_text": "la neige",
+   "word": "neige"
+  },
+  "he": {
+   "syllabified": "שלג",
+   "tts_text": "שלג",
+   "word": "שלג"
+  },
+  "hi": {
+   "syllabified": "बर्फ़",
+   "tts_text": "बर्फ़",
+   "word": "बर्फ़"
+  },
+  "hr": {
+   "syllabified": "snijeg",
+   "tts_text": "snijeg",
+   "word": "snijeg"
+  },
+  "hu": {
+   "syllabified": "hó",
+   "tts_text": "hó",
+   "word": "hó"
+  },
+  "id": {
+   "syllabified": "salju",
+   "tts_text": "salju",
+   "word": "salju"
+  },
+  "it": {
+   "syllabified": "neve",
+   "tts_text": "neve",
+   "word": "neve"
+  },
+  "ja": {
+   "syllabified": "ゆき",
+   "tts_text": "ゆき",
+   "word": "ゆき"
+  },
+  "ko": {
+   "syllabified": "눈",
+   "tts_text": "눈",
+   "word": "눈"
+  },
+  "ms": {
+   "syllabified": "salji",
+   "tts_text": "salji",
+   "word": "salji"
+  },
+  "nl": {
+   "syllabified": "sneeuw",
+   "tts_text": "sneeuw",
+   "word": "sneeuw"
+  },
+  "no": {
+   "syllabified": "snø",
+   "tts_text": "snø",
+   "word": "snø"
+  },
+  "pl": {
+   "syllabified": "śnieg",
+   "tts_text": "śnieg",
+   "word": "śnieg"
+  },
+  "pt": {
+   "syllabified": "neve",
+   "tts_text": "neve",
+   "word": "neve"
+  },
+  "ro": {
+   "syllabified": "zăpadă",
+   "tts_text": "zăpadă",
+   "word": "zăpadă"
+  },
+  "ru": {
+   "syllabified": "снег",
+   "tts_text": "снег",
+   "word": "снег"
+  },
+  "sk": {
+   "syllabified": "sneh",
+   "tts_text": "sneh",
+   "word": "sneh"
+  },
+  "sr": {
+   "syllabified": "снег",
+   "tts_text": "снег",
+   "word": "снег"
+  },
+  "sv": {
+   "syllabified": "snö",
+   "tts_text": "snö",
+   "word": "snö"
+  },
+  "sw": {
+   "syllabified": "theluji",
+   "tts_text": "theluji",
+   "word": "theluji"
+  },
+  "ta": {
+   "syllabified": "பனி",
+   "tts_text": "பனி",
+   "word": "பனி"
+  },
+  "te": {
+   "syllabified": "మంచు",
+   "tts_text": "మంచు",
+   "word": "మంచు"
+  },
+  "th": {
+   "syllabified": "หิมะ",
+   "tts_text": "หิมะ",
+   "word": "หิมะ"
+  },
+  "uk": {
+   "syllabified": "сніг",
+   "tts_text": "сніг",
+   "word": "сніг"
+  },
+  "ur": {
+   "syllabified": "برف",
+   "tts_text": "برف",
+   "word": "برف"
+  },
+  "vi": {
+   "syllabified": "tuyết",
+   "tts_text": "tuyết",
+   "word": "tuyết"
+  },
+  "zh": {
+   "syllabified": "雪",
+   "tts_text": "雪",
+   "word": "雪"
+  }
+ },
+ "ten": {
+  "bg": {
+   "syllabified": "десет",
+   "tts_text": "десет",
+   "word": "десет"
+  },
+  "bn": {
+   "syllabified": "দশ",
+   "tts_text": "দশ",
+   "word": "দশ"
+  },
+  "cs": {
+   "syllabified": "deset",
+   "tts_text": "deset",
+   "word": "deset"
+  },
+  "da": {
+   "syllabified": "ti",
+   "tts_text": "ti",
+   "word": "ti"
+  },
+  "el": {
+   "syllabified": "δέκα",
+   "tts_text": "δέκα",
+   "word": "δέκα"
+  },
+  "es": {
+   "syllabified": "diez",
+   "tts_text": "diez",
+   "word": "diez"
+  },
+  "fa": {
+   "syllabified": "ده",
+   "tts_text": "ده",
+   "word": "ده"
+  },
+  "fi": {
+   "syllabified": "kymmenen",
+   "tts_text": "kymmenen",
+   "word": "kymmenen"
+  },
+  "fr": {
+   "syllabified": "dix",
+   "tts_text": "dix",
+   "word": "dix"
+  },
+  "he": {
+   "syllabified": "עשרה",
+   "tts_text": "עשרה",
+   "word": "עשרה"
+  },
+  "hi": {
+   "syllabified": "दस",
+   "tts_text": "दस",
+   "word": "दस"
+  },
+  "hr": {
+   "syllabified": "deset",
+   "tts_text": "deset",
+   "word": "deset"
+  },
+  "hu": {
+   "syllabified": "tíz",
+   "tts_text": "tíz",
+   "word": "tíz"
+  },
+  "id": {
+   "syllabified": "sepuluh",
+   "tts_text": "sepuluh",
+   "word": "sepuluh"
+  },
+  "it": {
+   "syllabified": "dieci",
+   "tts_text": "dieci",
+   "word": "dieci"
+  },
+  "ja": {
+   "syllabified": "じゅう",
+   "tts_text": "じゅう",
+   "word": "じゅう"
+  },
+  "ko": {
+   "syllabified": "열",
+   "tts_text": "열",
+   "word": "열"
+  },
+  "ms": {
+   "syllabified": "sepuluh",
+   "tts_text": "sepuluh",
+   "word": "sepuluh"
+  },
+  "nl": {
+   "syllabified": "tien",
+   "tts_text": "tien",
+   "word": "tien"
+  },
+  "no": {
+   "syllabified": "ti",
+   "tts_text": "ti",
+   "word": "ti"
+  },
+  "pl": {
+   "syllabified": "dziesięć",
+   "tts_text": "dziesięć",
+   "word": "dziesięć"
+  },
+  "pt": {
+   "syllabified": "dez",
+   "tts_text": "dez",
+   "word": "dez"
+  },
+  "ro": {
+   "syllabified": "zece",
+   "tts_text": "zece",
+   "word": "zece"
+  },
+  "ru": {
+   "syllabified": "десять",
+   "tts_text": "десять",
+   "word": "десять"
+  },
+  "sk": {
+   "syllabified": "desať",
+   "tts_text": "desať",
+   "word": "desať"
+  },
+  "sr": {
+   "syllabified": "десет",
+   "tts_text": "десет",
+   "word": "десет"
+  },
+  "sv": {
+   "syllabified": "tio",
+   "tts_text": "tio",
+   "word": "tio"
+  },
+  "sw": {
+   "syllabified": "kumi",
+   "tts_text": "kumi",
+   "word": "kumi"
+  },
+  "ta": {
+   "syllabified": "பத்து",
+   "tts_text": "பத்து",
+   "word": "பத்து"
+  },
+  "te": {
+   "syllabified": "పది",
+   "tts_text": "పది",
+   "word": "పది"
+  },
+  "th": {
+   "syllabified": "สิบ",
+   "tts_text": "สิบ",
+   "word": "สิบ"
+  },
+  "uk": {
+   "syllabified": "десять",
+   "tts_text": "десять",
+   "word": "десять"
+  },
+  "ur": {
+   "syllabified": "دس",
+   "tts_text": "دس",
+   "word": "دس"
+  },
+  "vi": {
+   "syllabified": "mười",
+   "tts_text": "mười",
+   "word": "mười"
+  },
+  "zh": {
+   "syllabified": "十",
+   "tts_text": "十",
+   "word": "十"
+  }
+ }
+}

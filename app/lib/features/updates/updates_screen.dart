@@ -5,6 +5,7 @@ import '../../core/download/download_manager.dart';
 import '../../core/download/pack_manifest.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/services/app_services.dart';
+import '../../core/update/language_pack_suggester.dart';
 import '../../core/update/update_engine.dart';
 import '../common/widgets.dart';
 
@@ -23,6 +24,10 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
   int _downloadedBytes = 0;
   int _totalBytes = 0;
   DownloadControl? _control;
+
+  /// Language-pack multi-select. Null = follow the suggester's proposal;
+  /// the first manual toggle freezes the then-effective selection.
+  Set<String>? _langSelection;
 
   Future<void> _check() async {
     final services = AppScope.of(context);
@@ -202,10 +207,211 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
             ),
           ),
           for (final item in plan.items)
-            if (item.hasUpdate) _buildUpdateCard(context, item),
+            if (item.hasUpdate && !item.pack.isLanguagePack)
+              _buildUpdateCard(context, item),
+          if (plan.items.any((i) => i.pack.isLanguagePack))
+            _buildLanguagePackSection(context, plan),
         ],
       ],
     );
+  }
+
+  /// Language packs get their own section (design §3.3): grouped by
+  /// content area, with the suggester's explained proposal pre-selected,
+  /// free multi-select, an expert "all languages" bulk action per area
+  /// (with the storage warning), and one batch install for the selection.
+  Widget _buildLanguagePackSection(BuildContext context, UpdatePlan plan) {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    final settings = services.settings;
+    final langItems =
+        plan.items.where((i) => i.pack.isLanguagePack).toList();
+    final installedIds = {
+      for (final item in plan.items)
+        if (item.currentVersion != null) item.pack.id,
+    };
+    final suggestions = const LanguagePackSuggester().suggest(
+      LangSuggestionInput(
+        appLang: settings.lang,
+        systemLang: settings.systemLang.isEmpty ? null : settings.systemLang,
+        installedPackIds: installedIds,
+        availablePacks: plan.items.map((i) => i.pack).toList(),
+        freeStorageMb: services.deviceSpecs.freeStorageMb,
+      ),
+    );
+    final suggestedIds = {
+      for (final list in suggestions.values)
+        for (final s in list) s.pack.id,
+    };
+    final selection = _langSelection ?? suggestedIds;
+    final selectable = langItems
+        .where((i) => i.hasUpdate && i.canInstall)
+        .map((i) => i.pack)
+        .toList();
+    final selectedPacks =
+        selectable.where((p) => selection.contains(p.id)).toList();
+
+    void toggle(String packId, bool checked) {
+      setState(() {
+        final next = {...selection};
+        if (checked) {
+          next.add(packId);
+        } else {
+          next.remove(packId);
+        }
+        _langSelection = next;
+      });
+    }
+
+    return SectionCard(
+      title: t('packs.language_packs'),
+      icon: Icons.language,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (suggestedIds.isNotEmpty) ...[
+            Text(t('packs.suggested_for_you'),
+                style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final entry in suggestions.entries)
+                  for (final s in entry.value)
+                    Chip(
+                      avatar: const Icon(Icons.auto_awesome, size: 16),
+                      label: Text(
+                        '${context.i18n.languageName(s.pack.lang!)} · '
+                        '${t('packs.reason.${s.reason.key}')}',
+                      ),
+                    ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
+          for (final area in contentAreas) ...[
+            if (langItems.any((i) => i.pack.contentArea == area)) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      t('packs.area.$area'),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _installingPackId == null
+                        ? () => _selectAllInArea(
+                              area,
+                              langItems
+                                  .where((i) => i.pack.contentArea == area)
+                                  .toList(),
+                              selection,
+                            )
+                        : null,
+                    child: Text(t('packs.bulk_all_languages')),
+                  ),
+                ],
+              ),
+              for (final item in langItems.where(
+                (i) => i.pack.contentArea == area,
+              ))
+                if (item.currentVersion != null && !item.hasUpdate)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.check_circle_outline),
+                    title: Text(context.i18n.languageName(item.pack.lang!)),
+                    subtitle: Text(
+                      '${item.pack.id} · ${formatBytes(item.pack.sizeBytes)}',
+                    ),
+                  )
+                else if (item.hasUpdate)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: selection.contains(item.pack.id),
+                    onChanged: item.canInstall && _installingPackId == null
+                        ? (value) => toggle(item.pack.id, value ?? false)
+                        : null,
+                    title: Text(context.i18n.languageName(item.pack.lang!)),
+                    subtitle: Text(
+                      '${item.pack.id} · ${formatBytes(item.pack.sizeBytes)}'
+                      '${item.blockedReason != null ? ' · ${t('common.not_available')}' : ''}',
+                    ),
+                  ),
+            ],
+          ],
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: selectedPacks.isNotEmpty && _installingPackId == null
+                ? () => _installSelected(selectedPacks)
+                : null,
+            icon: const Icon(Icons.download),
+            label: Text(
+              t('packs.install_selected',
+                  args: {'count': '${selectedPacks.length}'}),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Expert bulk action: select every installable pack of one area —
+  /// only after the storage warning when the suggester's thresholds bite.
+  Future<void> _selectAllInArea(
+    String area,
+    List<UpdateItem> items,
+    Set<String> currentSelection,
+  ) async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    final packs = items
+        .where((i) => i.hasUpdate && i.canInstall)
+        .map((i) => i.pack)
+        .toList();
+    if (packs.isEmpty) return;
+    final assessment = const LanguagePackSuggester().assessBulk(
+      packs,
+      freeStorageMb: services.deviceSpecs.freeStorageMb,
+    );
+    if (assessment.warn) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(t('packs.bulk_all_languages')),
+          content: Text(
+            t('packs.bulk_warning',
+                args: {'size': formatBytes(assessment.totalBytes)}),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(t('common.no_keep')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(t('common.continue')),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _langSelection = {...currentSelection, for (final p in packs) p.id};
+    });
+  }
+
+  Future<void> _installSelected(List<Pack> packs) async {
+    for (final pack in packs) {
+      if (!mounted) return;
+      await _install(pack);
+      if (_paused) break;
+    }
+    if (mounted) setState(() => _langSelection = null);
   }
 
   Widget _buildUpdateCard(BuildContext context, UpdateItem item) {

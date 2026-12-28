@@ -16,6 +16,21 @@ const Set<String> packChannels = {'manifest', 'models', 'databases', 'packs'};
 const Set<String> packTypes = {'database', 'model', 'voice', 'pack', 'schema', 'runtime', 'audio'};
 const Set<String> archiveFormats = {'tar', 'tar.gz', 'tgz', 'zip'};
 
+/// Content areas that ship as per-language packs (Fouaad's language-pack
+/// programme, 2026-12-28). A pack carrying a `content_area` is a language
+/// pack: its id must be `<content_area>.<lang>` and its database lands in
+/// `databases/lang/` (see docs/language_content_progress.md).
+const Set<String> contentAreas = {'recipes', 'quran', 'adhkar', 'kids'};
+
+/// The 40 shipped app languages in normalized pack form (lowercase, `-`
+/// separator) — mirrors `assets/data/i18n.json` (`en-GB` becomes `en-gb`).
+const Set<String> packLanguages = {
+  'ar', 'bg', 'bn', 'cs', 'da', 'de', 'el', 'en', 'en-gb', 'es', 'fa', 'fi',
+  'fr', 'he', 'hi', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'ms', 'nl', 'no',
+  'pl', 'pt', 'ro', 'ru', 'sk', 'sr', 'sv', 'sw', 'ta', 'te', 'th', 'tr',
+  'uk', 'ur', 'vi', 'zh',
+};
+
 class ArchivePart {
   const ArchivePart({
     required this.name,
@@ -235,6 +250,8 @@ class Pack {
     required this.archives,
     required this.files,
     this.audio,
+    this.lang,
+    this.contentArea,
   });
 
   final String id;
@@ -253,6 +270,16 @@ class Pack {
   final List<DirectFile> files;
   final AudioPackSpec? audio;
 
+  /// Normalized language code of a language pack (`recipes.ar` -> `ar`),
+  /// null for ordinary packs. Only valid together with [contentArea].
+  final String? lang;
+
+  /// Content area of a language pack (one of [contentAreas]), null for
+  /// ordinary packs.
+  final String? contentArea;
+
+  bool get isLanguagePack => contentArea != null;
+
   bool get hasDownloadPayload =>
       archives.isNotEmpty || files.isNotEmpty || (audio != null && audio!.reciterId.isNotEmpty);
 
@@ -268,6 +295,27 @@ class Pack {
     final channel = _requireString(json, 'channel');
     if (!packChannels.contains(channel)) {
       throw PackManifestException('Invalid channel "$channel" for $id');
+    }
+    final lang = (json['lang'] as String?)?.trim().toLowerCase();
+    final contentArea = (json['content_area'] as String?)?.trim().toLowerCase();
+    if (contentArea != null) {
+      if (!contentAreas.contains(contentArea)) {
+        throw PackManifestException('Invalid content_area "$contentArea" for $id');
+      }
+      if (lang == null || !packLanguages.contains(lang)) {
+        throw PackManifestException(
+          'Language pack $id needs a valid "lang" (one of the 40 app languages)',
+        );
+      }
+      if (id != '$contentArea.$lang') {
+        throw PackManifestException(
+          'Language pack id "$id" must be "$contentArea.$lang"',
+        );
+      }
+    } else if (lang != null) {
+      throw PackManifestException(
+        'Pack $id carries "lang" without "content_area"',
+      );
     }
     return Pack(
       id: id,
@@ -293,6 +341,8 @@ class Pack {
       audio: json['audio'] is Map<String, dynamic>
           ? AudioPackSpec.fromJson(json['audio'] as Map<String, dynamic>)
           : null,
+      lang: lang,
+      contentArea: contentArea,
     );
   }
 
@@ -312,6 +362,8 @@ class Pack {
         'archives': archives.map((e) => e.toJson()).toList(),
         'files': files.map((e) => e.toJson()).toList(),
         if (audio != null) 'audio': audio!.toJson(),
+        if (lang != null) 'lang': lang,
+        if (contentArea != null) 'content_area': contentArea,
       };
 }
 

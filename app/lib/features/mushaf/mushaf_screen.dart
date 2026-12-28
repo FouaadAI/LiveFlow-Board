@@ -24,7 +24,7 @@ class _MushafScreenState extends State<MushafScreen> {
 
   List<Surah> _surahs = const [];
   final List<Ayah> _ayahs = [];
-  final Map<String, String?> _translations = {};
+  final Map<String, TranslationResult?> _translations = {};
   final Map<String, GlobalKey> _ayahKeys = {};
   final ScrollController _scrollController = ScrollController();
   int? _selectedSurah;
@@ -84,7 +84,7 @@ class _MushafScreenState extends State<MushafScreen> {
       offset: offset,
     );
     final lang = services.settings.lang;
-    final translations = <String, String?>{};
+    final translations = <String, TranslationResult?>{};
     for (final ayah in ayahs) {
       translations[ayah.ayahKey] = await services.content.getTranslation(ayah.ayahKey, lang);
     }
@@ -117,6 +117,21 @@ class _MushafScreenState extends State<MushafScreen> {
 
   GlobalKey _keyFor(String ayahKey) =>
       _ayahKeys.putIfAbsent(ayahKey, () => GlobalKey());
+
+  /// Honest label for a foreign-language translation fallback
+  /// ("Translation: English") — shown instead of silently presenting
+  /// e.g. the English text to a Persian user (Stufe 0, Fix 3).
+  String? _translationNote(BuildContext context, TranslationResult? result) {
+    if (result == null || !result.isFallback) return null;
+    final parts = result.actualLang.split('-');
+    final displayCode = parts.length == 1
+        ? result.actualLang
+        : '${parts.first}-${parts.sublist(1).map((e) => e.toUpperCase()).join('-')}';
+    return context.tr(
+      'mushaf.translation_language_note',
+      args: {'lang': context.i18n.languageName(displayCode)},
+    );
+  }
 
   /// Playback follow: while recitation runs, keep the current ayah's card
   /// (Arabic text + translation) on screen. Loads further pages when the
@@ -310,7 +325,11 @@ class _MushafScreenState extends State<MushafScreen> {
                         _AyahCard(
                           key: _keyFor(ayah.ayahKey),
                           ayah: ayah,
-                          translation: _translations[ayah.ayahKey],
+                          translation: _translations[ayah.ayahKey]?.text,
+                          translationNote: _translationNote(
+                            context,
+                            _translations[ayah.ayahKey],
+                          ),
                           isSpeaking: _speakingAyahId == ayah.id,
                           isPlaying:
                               player.isPlaying &&
@@ -588,10 +607,15 @@ class _AyahCard extends StatelessWidget {
     required this.isCurrent,
     required this.onSpeak,
     required this.onPlayAudio,
+    this.translationNote,
   });
 
   final Ayah ayah;
   final String? translation;
+
+  /// Set when [translation] is a foreign-language fallback: a discreet
+  /// line naming the language the translation is actually in.
+  final String? translationNote;
   final bool isSpeaking;
   final bool isPlaying;
 
@@ -660,6 +684,15 @@ class _AyahCard extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+            if (translationNote != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                translationNote!,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ],
         ],
       ),

@@ -166,6 +166,24 @@ void main() {
     }
   }
 
+  /// Condition-based wait (same pattern as the CS1 onboarding fix in
+  /// widget_test.dart): the first page load chains several real async
+  /// steps (content DB, translations, audio status), whose combined
+  /// latency exceeds settleReal's fixed budget on slow runners. No
+  /// assertion is weakened — this only waits until the state the
+  /// assertions describe has actually been reached.
+  Future<void> settleUntil(
+    WidgetTester tester,
+    bool Function() condition, {
+    int maxRounds = 100,
+  }) async {
+    for (var i = 0; i < maxRounds; i++) {
+      if (condition()) return;
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await pumpFrames(tester, frames: 2);
+    }
+  }
+
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('liveflow_mushaf_');
     backend = _FakeAudioBackend();
@@ -213,7 +231,12 @@ void main() {
         ),
       ),
     );
-    await settleReal(tester);
+    await settleUntil(
+      tester,
+      () =>
+          find.text('Translation of ayah 1').evaluate().isNotEmpty &&
+          find.textContaining('are stored on this device').evaluate().isNotEmpty,
+    );
 
     // First page is loaded (20 of 25 ayahs), the last ayah is not yet.
     expect(find.text('Translation of ayah 1'), findsOneWidget);

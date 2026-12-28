@@ -60,3 +60,22 @@ dieser Datei ist eine Rechtsberatung.
 5. Gemma Terms of Use gegen die tatsächliche Nutzung prüfen.
 6. Rezept-Attribution in der UI vollständig anzeigen.
 7. **GPLv3-Pflichten für piper1-gpl + espeak-ng erfüllen** (seit Change-Set 4b Teil des Builds): Lizenztexte beilegen, Quelltext der kombinierten Arbeit verfügbar machen, Lizenz des Gesamtwerks klären.
+
+## Sprachpakete Stufe 0 (tools/langpacks, 2026-12-28)
+
+Gebaut mit `tools/langpacks/`; Artefakte liegen im Staging
+(`~/workspace/liveflow-lang-staging/`), noch nicht im App-Manifest.
+
+| Inhalt | Quelle / Lizenz | Status |
+|---|---|---|
+| Koran-Übersetzung Indonesisch (`id.indonesian`, Übersetzerangabe der Edition: „Bahasa Indonesia") | alquran.cloud, offene Edition, Lizenz im Einzelfall zu prüfen | Gebaut 2026-12-28 (6.236 Ayahs) |
+| Koran-Übersetzung Urdu (`ur.jalandhry`, Fateh Muhammad Jalandhry) | alquran.cloud, offene Edition, Lizenz im Einzelfall zu prüfen | Gebaut 2026-12-28 (6.236 Ayahs) |
+| Koran-Übersetzung Persisch (`fa.ansarian`, Hussain Ansarian) | alquran.cloud, offene Edition, Lizenz im Einzelfall zu prüfen | Gebaut 2026-12-28 (6.236 Ayahs) |
+| Koran-Übersetzung Bengali (`bn.bengali`, Muhiuddin Khan) | alquran.cloud, offene Edition, Lizenz im Einzelfall zu prüfen | Gebaut 2026-12-28 (6.236 Ayahs) |
+| Koran-Übersetzung Hindi (`hi.hindi`, Suhel Farooq Khan and Saifur Rahman Nadwi) | alquran.cloud, offene Edition, Lizenz im Einzelfall zu prüfen | Gebaut 2026-12-28 (6.236 Ayahs) |
+| Koran-Übersetzung Italienisch (`it.piccardo`, Hamza Roberto Piccardo) | alquran.cloud, offene Edition, Lizenz im Einzelfall zu prüfen | Gebaut 2026-12-28 (6.236 Ayahs) |
+| Koran-Übersetzung Niederländisch (`nl.keyzer`, Salomo Keyzer) | alquran.cloud, offene Edition, Lizenz im Einzelfall zu prüfen | Gebaut 2026-12-28 (6.236 Ayahs) |
+| Koran-Übersetzung Chinesisch (`zh.jian`, Ma Jian) | alquran.cloud, offene Edition, Lizenz im Einzelfall zu prüfen | Gebaut 2026-12-28 (6.236 Ayahs) |
+| Koran-Übersetzungen Ukrainisch / Polnisch | alquran.cloud führt dafür **keine** Übersetzungs-Edition: Die API fällt bei `uk.ukrainian` / `pl.polish` still (HTTP 200) auf die arabische Uthmani-Edition zurück (identischer JSON-Hash) — nicht gebaut, bleibt offen, bis eine verifizierbare offene Edition vorliegt | Offen (ehrlich, kein Ersatz durch Eigenübersetzung) |
+| Adhkar-Übersetzung Englisch (`adhkar.en`) | Hisn al-Muslim API (hisnmuslim.com), Matching über arabischen Text: 260/267 Items (97,4 %) | Gebaut 2026-12-28; die API bietet außer Arabisch (Original) nur Englisch an — alle anderen geprüften Sprachcodes der 40er-Liste liefern HTTP 404 |
+| Kinder-Vokabeln Vervollständigung (35 Sprachen auf 73/73) | Eigene Kuratierung (`tools/langpacks/data/kids_missing_concepts.json`), Provenienz in `db_meta` der Pack-DBs (`completed_by: tools/langpacks curated table`) | Gebaut 2026-12-28 |

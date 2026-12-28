@@ -76,6 +76,18 @@ class UpdateCheckOutcome {
 ///
 /// Everything is injectable so tests can run fully offline with fakes and
 /// `sqflite_common_ffi`.
+/// Outcome of a batch install ([AppServices.installPacks]): the packs
+/// that installed cleanly and, per failed pack, the error message.
+/// Successful installs stay installed — a batch is not a transaction.
+class BatchInstallResult {
+  const BatchInstallResult({required this.installed, required this.failures});
+
+  final List<String> installed;
+  final Map<String, String> failures;
+
+  bool get allOk => failures.isEmpty;
+}
+
 class AppServices {
   AppServices._({
     required this.dataRoot,
@@ -220,6 +232,14 @@ class AppServices {
     final tokens = tokenStore ?? SecureTokenStore();
     final settingsController = SettingsController(DbSettingsStore(db));
     await settingsController.load();
+    // Capture the device system language once (input for the language-pack
+    // suggestion). It never overrides the user's chosen language.
+    if (settingsController.value.systemLang.isEmpty) {
+      final systemLang = detectSystemLanguage();
+      if (systemLang.isNotEmpty) {
+        await settingsController.setSystemLang(systemLang);
+      }
+    }
 
     final guestSession = GuestSessionController(
       read: db.getUpdateState,
@@ -613,7 +633,59 @@ class AppServices {
     }
   }
 
+  /// Ids of installed packs whose `requires` list contains [packId]
+  /// (reverse dependencies — e.g. `quran.ar` requires `db.content`).
+  Future<List<String>> packsRequiring(String packId) async {
+    final rows = await db.listInstalledPacks();
+    final dependents = <String>[];
+    for (final row in rows) {
+      final id = row['pack_id'] as String?;
+      if (id == null || id == packId) continue;
+      final pack = _packFromRow(row) ?? manifest.packById(id);
+      if (pack != null && pack.requires.contains(packId)) {
+        dependents.add(id);
+      }
+    }
+    return dependents..sort();
+  }
+
+  /// Installs [packs] sequentially — the batch path behind the
+  /// language-pack multi-select. A failure is collected and reported for
+  /// its pack; the rest of the batch still runs.
+  Future<BatchInstallResult> installPacks(
+    List<Pack> packs, {
+    DownloadControl? control,
+    void Function(Pack pack, InstallProgress progress)? onProgress,
+  }) async {
+    final installed = <String>[];
+    final failures = <String, String>{};
+    for (final pack in packs) {
+      try {
+        await installPack(
+          pack,
+          control: control,
+          onProgress: onProgress == null
+              ? null
+              : (progress) => onProgress(pack, progress),
+        );
+        installed.add(pack.id);
+      } catch (error) {
+        failures[pack.id] = '$error';
+      }
+    }
+    return BatchInstallResult(installed: installed, failures: failures);
+  }
+
   Future<void> deletePack(String packId) async {
+    // Reverse-dependency guard: a pack that other installed packs
+    // require (language packs require `db.content`) must not be removed
+    // from under them.
+    final dependents = await packsRequiring(packId);
+    if (dependents.isNotEmpty) {
+      throw PackInstallException(
+        'Pack $packId is required by ${dependents.join(', ')}',
+      );
+    }
     final row = await db.getInstalledPack(packId);
     final pack = _packFromRow(row) ?? manifest.packById(packId);
     final isDatabase = pack?.type == 'database' || row?['channel'] == 'databases';

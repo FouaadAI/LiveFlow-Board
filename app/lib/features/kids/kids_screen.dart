@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../../app.dart';
 import '../../core/db/content_repository.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/i18n/number_format.dart';
 import '../../core/services/app_services.dart';
 import '../../core/services/kids_progress.dart';
 import '../common/widgets.dart';
@@ -24,8 +25,6 @@ class KidsScreen extends StatefulWidget {
 }
 
 class _KidsScreenState extends State<KidsScreen> {
-  static const List<String> _candidateLangs = ['de', 'en', 'ar', 'fr', 'es', 'tr', 'it', 'ru'];
-
   List<String> _languages = const [];
   List<String> _categories = const [];
   List<KidsWord> _words = const [];
@@ -107,13 +106,14 @@ class _KidsScreenState extends State<KidsScreen> {
   Future<void> _init() async {
     final services = AppScope.of(context);
     await _loadProgress(services);
-    final available = <String>[];
-    for (final lang in _candidateLangs) {
-      final words = await services.content.searchKidsWords(lang, limit: 1);
-      if (words.isNotEmpty) available.add(lang);
-    }
-    if (!mounted) return;
+    // The language list comes from the database itself (Stufe 0, Fix 4) —
+    // the old hardcoded 8-language candidate list made 32 of the 40
+    // database languages unreachable and silently served German to e.g.
+    // Persian users although their words were in the DB all along.
     final preferred = widget.initialLang ?? services.settings.lang;
+    final available = await services.content
+        .availableKidsLanguages(preferredLang: preferred);
+    if (!mounted) return;
     final base = preferred.split('-').first;
     final lang = available.contains(preferred)
         ? preferred
@@ -333,7 +333,7 @@ class _KidsScreenState extends State<KidsScreen> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: Text(
-                          '${t('kids.practice_total')}: $_totalStars ★',
+                          '${t('kids.practice_total')}: ${formatIntForLang(_totalStars, context.lang)} ★',
                           style: theme.textTheme.titleSmall,
                         ),
                       ),
@@ -353,7 +353,7 @@ class _KidsScreenState extends State<KidsScreen> {
                         title: t('kids.vocabulary'),
                         icon: Icons.style_outlined,
                         trailing: StatusPill(
-                          label: '★ $_totalStars',
+                          label: '★ ${formatIntForLang(_totalStars, context.lang)}',
                           color: Colors.amber,
                           icon: Icons.star,
                         ),

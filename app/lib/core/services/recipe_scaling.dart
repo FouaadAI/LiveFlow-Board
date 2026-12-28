@@ -11,6 +11,8 @@
 ///    Python's round-half-even rule.
 library;
 
+import '../i18n/number_format.dart';
+
 /// Python: SCALE_MIN / SCALE_MAX in recipes_engine.py.
 const double recipeScaleMin = 0.5;
 const double recipeScaleMax = 4.0;
@@ -180,7 +182,9 @@ class StepCountdown {
 }
 
 /// Formats a duration in seconds as `m:ss` for the cook-mode timer.
-String formatCountdown(int seconds) {
+/// With [lang], digits are localized via `number_format.dart` (Stufe 0).
+String formatCountdown(int seconds, {String? lang}) {
+  if (lang != null) return formatCountdownForLang(seconds, lang);
   final s = seconds < 0 ? 0 : seconds;
   final m = s ~/ 60;
   final r = s % 60;
@@ -189,10 +193,12 @@ String formatCountdown(int seconds) {
 
 /// Formats an ingredient amount without trailing zeros (250.0 -> "250",
 /// 0.5 -> "0.5"), matching how the Python dict values print for the
-/// common cases.
-String formatAmount(Object? amount) {
+/// common cases. With [lang], separators and digits are localized via
+/// `number_format.dart` (Stufe 0); string amounts pass through unchanged.
+String formatAmount(Object? amount, {String? lang}) {
   if (amount == null) return '';
   if (amount is num) {
+    if (lang != null) return formatAmountForLang(amount, lang);
     final d = amount.toDouble();
     if (d == d.roundToDouble() && d.abs() < 1e15) return '${d.toInt()}';
     var text = d.toStringAsFixed(3);

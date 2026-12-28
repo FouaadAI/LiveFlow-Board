@@ -325,7 +325,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   for (final name in PrayerTimes.order)
                     _PrayerRow(
                       label: _prayerLabel(name),
-                      clock: _times!.clock(name),
+                      clock: _times!.clockForLang(name, context.lang),
                       alertLabel: _alertTypeFor(name) == null
                           ? null
                           : _alertLabel(_alertTypeFor(name)!),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import '../db/content_repository.dart';
+import '../i18n/number_format.dart';
 
 /// Prayer-time calculation: an exact Dart port of the Python reference
 /// (`modules/sacred_islam.py`, `prayer_times` and its astronomy helpers).
@@ -109,6 +110,11 @@ class PrayerTimes {
     final m = (minutes % 60).toString().padLeft(2, '0');
     return '$h:$m';
   }
+
+  /// [clock] with digits localized for display in [lang] (Stufe 0).
+  /// [iso] deliberately keeps Latin digits — it is a data format.
+  String clockForLang(String name, String lang) =>
+      formatClockForLang(clock(name), lang);
 
   /// ISO string with numeric UTC offset, mirroring the Python return value,
   /// e.g. `2026-06-21T05:29:00+02:00`.

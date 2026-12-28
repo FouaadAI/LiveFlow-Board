@@ -2,11 +2,24 @@ import 'package:flutter/foundation.dart';
 
 import '../runtime/voice_pipeline.dart' show TtsSpeechRate;
 
+/// The device system language as a language tag (e.g. `de-DE`), read from
+/// the platform dispatcher. Captured once into [AppSettings.systemLang]
+/// as an input for the language-pack suggestion; empty when the platform
+/// reports nothing usable.
+String detectSystemLanguage() {
+  try {
+    return PlatformDispatcher.instance.locale.toLanguageTag();
+  } catch (_) {
+    return '';
+  }
+}
+
 /// Persisted app settings. Stored in `liveflow.db` table `app_settings`.
 @immutable
 class AppSettings {
   const AppSettings({
     this.lang = 'en',
+    this.systemLang = '',
     this.themeMode = 'auto',
     this.fontScale = 'normal',
     this.speechRateFactor = TtsSpeechRate.defaultFactor,
@@ -26,6 +39,11 @@ class AppSettings {
   });
 
   final String lang;
+
+  /// Device system language captured at first start (language tag, e.g.
+  /// `de-DE`); an input for the language-pack suggestion, never an
+  /// override of the user's chosen [lang]. Empty when never captured.
+  final String systemLang;
   final String themeMode; // light | dark | auto | high_contrast
   final String fontScale; // normal | large | xl
 
@@ -76,6 +94,7 @@ class AppSettings {
 
   AppSettings copyWith({
     String? lang,
+    String? systemLang,
     String? themeMode,
     String? fontScale,
     double? speechRateFactor,
@@ -94,6 +113,7 @@ class AppSettings {
   }) {
     return AppSettings(
       lang: lang ?? this.lang,
+      systemLang: systemLang ?? this.systemLang,
       themeMode: themeMode ?? this.themeMode,
       fontScale: fontScale ?? this.fontScale,
       speechRateFactor: speechRateFactor == null
@@ -123,6 +143,7 @@ class AppSettings {
 
   Map<String, String> toMap() => {
         'lang': lang,
+        'system_lang': systemLang,
         'theme_mode': themeMode,
         'font_scale': fontScale,
         'speech_rate_factor': speechRateFactor.toString(),
@@ -151,6 +172,7 @@ class AppSettings {
 
     return AppSettings(
       lang: map['lang'] ?? 'en',
+      systemLang: map['system_lang'] ?? '',
       themeMode: themeModes.contains(map['theme_mode'])
           ? map['theme_mode']!
           : 'auto',
@@ -223,6 +245,9 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setLanguage(String lang) => update(_value.copyWith(lang: lang));
+
+  Future<void> setSystemLang(String lang) =>
+      update(_value.copyWith(systemLang: lang));
 
   Future<void> setTheme(String theme) =>
       update(_value.copyWith(themeMode: theme));

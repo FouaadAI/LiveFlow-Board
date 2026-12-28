@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../../app.dart';
+import '../../core/download/pack_manifest.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/services/app_services.dart';
 import '../common/widgets.dart';
@@ -62,10 +64,65 @@ class _StorageScreenState extends State<StorageScreen> {
       ),
     );
     if (confirmed != true) return;
+    // Reverse-dependency guard (language packs require `db.content`):
+    // name the dependents instead of failing silently.
+    final dependents = await services.packsRequiring(packId);
+    if (dependents.isNotEmpty) {
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        t('packs.delete_blocked', args: {
+          'name': name,
+          'dependents': dependents.join(', '),
+        }),
+      );
+      return;
+    }
     await services.deletePack(packId);
     if (!mounted) return;
     showAppSnack(context, t('storage.deleted', args: {'name': name}));
     await _load();
+  }
+
+  /// The pack definition behind an installed row (stored manifest JSON
+  /// first, active manifest as fallback) — used to recognize language
+  /// packs for the grouped display.
+  Pack? _rowPack(AppServices services, Map<String, Object?> row) {
+    final raw = row['manifest_json'];
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        return Pack.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      } catch (_) {
+        // Fall through to the active manifest.
+      }
+    }
+    return services.manifest.packById(row['pack_id'] as String);
+  }
+
+  Widget _packRow(
+    BuildContext context,
+    AppServices services,
+    Map<String, Object?> row, {
+    String? titleOverride,
+  }) {
+    final t = context.tr;
+    final packId = row['pack_id'] as String;
+    final pack = _rowPack(services, row);
+    final title = titleOverride ?? pack?.title ?? packId;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.inventory_2_outlined),
+      title: Text(title),
+      subtitle: Text(
+          '${row['version']} · ${formatBytes((row['size_bytes'] as num).toInt())}'),
+      trailing: pack?.bundled == true
+          ? StatusPill(label: t('updates.bundled'), color: Colors.blueGrey)
+          : IconButton(
+              tooltip: t('storage.delete'),
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deletePack(packId, title),
+            ),
+    );
   }
 
   Future<void> _deleteModelFile(String modelId, String name, String path) async {
@@ -166,29 +223,57 @@ class _StorageScreenState extends State<StorageScreen> {
             icon: Icons.inventory_2_outlined,
             child: _installed.isEmpty
                 ? Text(t('storage.empty'))
-                : Column(
-                    children: [
-                      for (final row in _installed)
-                        Builder(builder: (context) {
-                          final packId = row['pack_id'] as String;
-                          final pack = services.manifest.packById(packId);
-                          final title = pack?.title ?? packId;
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.inventory_2_outlined),
-                            title: Text(title),
-                            subtitle: Text('${row['version']} · ${formatBytes((row['size_bytes'] as num).toInt())}'),
-                            trailing: pack?.bundled == true
-                                ? StatusPill(label: t('updates.bundled'), color: Colors.blueGrey)
-                                : IconButton(
-                                    tooltip: t('storage.delete'),
-                                    icon: const Icon(Icons.delete_outline),
-                                    onPressed: () => _deletePack(packId, title),
-                                  ),
-                          );
-                        }),
-                    ],
-                  ),
+                : Builder(builder: (context) {
+                    final langRows = <String, List<Map<String, Object?>>>{};
+                    final otherRows = <Map<String, Object?>>[];
+                    var langTotalBytes = 0;
+                    for (final row in _installed) {
+                      final pack = _rowPack(services, row);
+                      if (pack != null && pack.isLanguagePack) {
+                        langRows
+                            .putIfAbsent(pack.contentArea!, () => [])
+                            .add(row);
+                        langTotalBytes += (row['size_bytes'] as num).toInt();
+                      } else {
+                        otherRows.add(row);
+                      }
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final row in otherRows)
+                          _packRow(context, services, row),
+                        for (final area in contentAreas)
+                          if (langRows.containsKey(area)) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10, bottom: 2),
+                              child: Text(
+                                '${t('packs.language_packs')} · ${t('packs.area.$area')}',
+                                style:
+                                    Theme.of(context).textTheme.titleSmall,
+                              ),
+                            ),
+                            for (final row in langRows[area]!)
+                              _packRow(
+                                context,
+                                services,
+                                row,
+                                titleOverride: context.i18n.languageName(
+                                  _rowPack(services, row)?.lang ?? '',
+                                ),
+                              ),
+                          ],
+                        if (langRows.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: InfoRow(
+                              label: t('storage.language_packs_total'),
+                              value: formatBytes(langTotalBytes),
+                            ),
+                          ),
+                      ],
+                    );
+                  }),
           ),
           SectionCard(
             title: t('storage.models'),

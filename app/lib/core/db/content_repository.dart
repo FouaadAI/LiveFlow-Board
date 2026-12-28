@@ -323,27 +323,88 @@ class AlphabetLetter {
       );
 }
 
-/// Read-only access to the three content databases.
+/// Result of a Quran translation lookup: the text plus the language it is
+/// actually in. [isFallback] is true when the text's language differs from
+/// the requested one — callers can (and should) label that honestly instead
+/// of silently presenting a foreign-language translation (Stufe 0, Fix 3).
+class TranslationResult {
+  const TranslationResult({
+    required this.text,
+    required this.actualLang,
+    required this.isFallback,
+  });
+
+  final String text;
+  final String actualLang;
+  final bool isFallback;
+}
+
+/// Read-only access to the content databases: the three base databases
+/// (`recipes.db`, `sacred_islam.db`, `kids_learn.db`) plus any installed
+/// language-pack databases under `lang/` (`recipes.ar.db`, `quran.id.db`,
+/// ... — one SQLite file per content area and language).
 ///
 /// Missing databases are not an error: the app starts offline without them and
 /// the UI offers to install the content pack.
 class ContentRepository {
-  ContentRepository._(this.contentDir, this._recipes, this._sacred, this._kids);
+  ContentRepository._(
+    this.contentDir,
+    this._recipes,
+    this._sacred,
+    this._kids,
+    this._langDbs,
+  );
 
   final String contentDir;
   final Database? _recipes;
   final Database? _sacred;
   final Database? _kids;
 
+  /// Language-pack databases keyed by file stem (`recipes.ar`, `quran.id`).
+  final Map<String, Database> _langDbs;
+
+  /// Capability cache for the `quran_translations.kind` column (older
+  /// content packs predate it; the probe runs once per database).
+  final Map<Database, bool> _kindColumnCache = {};
+
+  static final RegExp _langDbFilePattern =
+      RegExp(r'^(recipes|quran|adhkar|kids)\.[a-z0-9-]+\.db$');
+
   bool get hasRecipes => _recipes != null;
   bool get hasSacred => _sacred != null;
   bool get hasKids => _kids != null;
+
+  /// File stems of the language-pack databases currently open
+  /// (`recipes.ar`, `quran.id`, ...).
+  Set<String> get installedLangDatabases => _langDbs.keys.toSet();
 
   List<String> get availableDatabases => [
         if (hasRecipes) 'recipes.db',
         if (hasSacred) 'sacred_islam.db',
         if (hasKids) 'kids_learn.db',
+        for (final stem in _langDbs.keys) 'lang/$stem.db',
       ];
+
+  static String _normalizeLang(String lang) =>
+      lang.trim().toLowerCase().replaceAll('_', '-');
+
+  /// Lookup chain for a language: exact normalized code, then its base
+  /// (`en-gb` -> [`en-gb`, `en`]).
+  static List<String> _langChain(String lang) {
+    final norm = _normalizeLang(lang);
+    final base = norm.split('-').first;
+    return [norm, if (base != norm) base];
+  }
+
+  /// The language-pack database for ([area], [lang]) — exact code first,
+  /// then base language — or null when no such pack is installed.
+  Database? _langDbFor(String area, String lang) {
+    for (final candidate in _langChain(lang)) {
+      final db = _langDbs['$area.$candidate'];
+      if (db != null) return db;
+    }
+    return null;
+  }
 
   static Future<ContentRepository> open({
     required String contentDir,
@@ -372,16 +433,37 @@ class ContentRepository {
       }
     }
 
+    // Scan for installed language-pack databases. The file name is the
+    // truth; a file the installer did not register still opens (the
+    // manifest-hash self-healing precedent), a registered pack without a
+    // file simply does not appear here.
+    final langDbs = <String, Database>{};
+    final langDir = Directory(p.join(contentDir, 'lang'));
+    if (langDir.existsSync()) {
+      final files = langDir
+          .listSync()
+          .whereType<File>()
+          .where((file) => _langDbFilePattern.hasMatch(p.basename(file.path)))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+      for (final file in files) {
+        final name = p.basename(file.path);
+        final db = await openReadOnly(p.join('lang', name));
+        if (db != null) langDbs[name.substring(0, name.length - 3)] = db;
+      }
+    }
+
     return ContentRepository._(
       contentDir,
       await openReadOnly('recipes.db'),
       await openReadOnly('sacred_islam.db'),
       await openReadOnly('kids_learn.db'),
+      langDbs,
     );
   }
 
   Future<void> close() async {
-    for (final db in [_recipes, _sacred, _kids]) {
+    for (final db in [_recipes, _sacred, _kids, ..._langDbs.values]) {
       try {
         await db?.close();
       } catch (_) {
@@ -403,84 +485,247 @@ class ContentRepository {
       .map((t) => '"${t.replaceAll('"', '""')}"')
       .join(' AND ');
 
+  static const String _recipeColumns =
+      'id, title, summary, cuisine, category, prep_minutes, cook_minutes, '
+      'servings, difficulty, lang_code';
+
+  /// Resolves which database serves recipes for [langCode] and whether the
+  /// base stock must be filtered: an installed `recipes.<lang>` pack holds
+  /// exactly one language and wins outright; otherwise the mixed-language
+  /// base stock is filtered by the language's base code (Python parity:
+  /// `recipes_engine.py` filters `lang_code = ?`).
+  ({Database? db, bool filtered, String? filterLang}) _recipeSource(
+    String? langCode,
+  ) {
+    if (langCode == null) {
+      return (db: _recipes, filtered: false, filterLang: null);
+    }
+    final langDb = _langDbFor('recipes', langCode);
+    if (langDb != null) {
+      return (db: langDb, filtered: false, filterLang: null);
+    }
+    return (
+      db: _recipes,
+      filtered: true,
+      filterLang: _normalizeLang(langCode).split('-').first,
+    );
+  }
+
+  /// Recipe ids whose alias titles (`recipe_aliases`) match [query]. The
+  /// base pack ships 1,150 aliases (incl. Arabic dialect names) that the
+  /// app never consulted; this is the code-only lookup over them. Returns
+  /// an empty list on databases without the table.
+  Future<List<int>> _aliasRecipeIds(
+    Database db,
+    String query, {
+    required bool filtered,
+    String? filterLang,
+  }) async {
+    try {
+      final like = '%$query%';
+      final rows = filtered
+          ? await db.rawQuery(
+              'SELECT DISTINCT a.recipe_id AS id FROM recipe_aliases a '
+              'JOIN recipes r ON r.id = a.recipe_id '
+              'WHERE a.alias_title LIKE ? AND r.lang_code = ?',
+              [like, filterLang],
+            )
+          : await db.rawQuery(
+              'SELECT DISTINCT recipe_id AS id FROM recipe_aliases '
+              'WHERE alias_title LIKE ?',
+              [like],
+            );
+      return rows.map((r) => (r['id'] as num).toInt()).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// One page of recipes matching [query] (empty query = whole stock,
   /// ordered by id). Search runs over the ENTIRE stock (FTS index, with a
   /// LIKE fallback); [limit]/[offset] only window the result for display.
   /// (Until 2026-12-28 this defaulted to `limit = 25` with no paging, so
   /// the list showed "25 recipes" out of ~86,970 and hits ranked below 25
   /// were unreachable.)
+  ///
+  /// With [langCode], results are restricted to that language: an
+  /// installed language pack serves them, otherwise the base stock is
+  /// filtered (`lang_code = ?`, Python parity). Alias titles from
+  /// `recipe_aliases` are merged into the first page of a search.
   Future<List<RecipeSummary>> searchRecipes(
     String query, {
+    String? langCode,
     int limit = recipePageSize,
     int offset = 0,
   }) async {
-    final db = _recipes;
+    final source = _recipeSource(langCode);
+    final db = source.db;
     if (db == null) return const [];
     final q = query.trim();
     if (q.isEmpty) {
-      final rows = await db.rawQuery(
-        'SELECT id, title, summary, cuisine, category, prep_minutes, cook_minutes, '
-        'servings, difficulty, lang_code FROM recipes ORDER BY id LIMIT ? OFFSET ?',
-        [limit, offset],
-      );
+      final rows = source.filtered
+          ? await db.rawQuery(
+              'SELECT $_recipeColumns FROM recipes WHERE lang_code = ? '
+              'ORDER BY id LIMIT ? OFFSET ?',
+              [source.filterLang, limit, offset],
+            )
+          : await db.rawQuery(
+              'SELECT $_recipeColumns FROM recipes '
+              'ORDER BY id LIMIT ? OFFSET ?',
+              [limit, offset],
+            );
       return rows.map(RecipeSummary.fromRow).toList();
     }
     final terms = _ftsTerms(q);
+    List<RecipeSummary> main;
     try {
-      final rows = await db.rawQuery(
-        'SELECT r.id, r.title, r.summary, r.cuisine, r.category, r.prep_minutes, '
-        'r.cook_minutes, r.servings, r.difficulty, r.lang_code '
-        'FROM recipes_fts JOIN recipes r ON r.id = recipes_fts.recipe_id '
-        'WHERE recipes_fts MATCH ? ORDER BY rank, r.id LIMIT ? OFFSET ?',
-        [terms, limit, offset],
-      );
-      return rows.map(RecipeSummary.fromRow).toList();
+      final rows = source.filtered
+          ? await db.rawQuery(
+              'SELECT r.id, r.title, r.summary, r.cuisine, r.category, '
+              'r.prep_minutes, r.cook_minutes, r.servings, r.difficulty, '
+              'r.lang_code FROM recipes_fts '
+              'JOIN recipes r ON r.id = recipes_fts.recipe_id '
+              'WHERE recipes_fts MATCH ? AND r.lang_code = ? '
+              'ORDER BY rank, r.id LIMIT ? OFFSET ?',
+              [terms, source.filterLang, limit, offset],
+            )
+          : await db.rawQuery(
+              'SELECT r.id, r.title, r.summary, r.cuisine, r.category, '
+              'r.prep_minutes, r.cook_minutes, r.servings, r.difficulty, '
+              'r.lang_code FROM recipes_fts '
+              'JOIN recipes r ON r.id = recipes_fts.recipe_id '
+              'WHERE recipes_fts MATCH ? ORDER BY rank, r.id LIMIT ? OFFSET ?',
+              [terms, limit, offset],
+            );
+      main = rows.map(RecipeSummary.fromRow).toList();
     } catch (_) {
       final like = '%$q%';
-      final rows = await db.rawQuery(
-        'SELECT id, title, summary, cuisine, category, prep_minutes, cook_minutes, '
-        'servings, difficulty, lang_code FROM recipes '
-        'WHERE title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ? '
-        'ORDER BY id LIMIT ? OFFSET ?',
-        [like, like, like, limit, offset],
-      );
-      return rows.map(RecipeSummary.fromRow).toList();
+      final rows = source.filtered
+          ? await db.rawQuery(
+              'SELECT $_recipeColumns FROM recipes '
+              'WHERE (title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ?) '
+              'AND lang_code = ? ORDER BY id LIMIT ? OFFSET ?',
+              [like, like, like, source.filterLang, limit, offset],
+            )
+          : await db.rawQuery(
+              'SELECT $_recipeColumns FROM recipes '
+              'WHERE title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ? '
+              'ORDER BY id LIMIT ? OFFSET ?',
+              [like, like, like, limit, offset],
+            );
+      main = rows.map(RecipeSummary.fromRow).toList();
     }
+    if (offset == 0) {
+      final aliasIds = await _aliasRecipeIds(
+        db,
+        q,
+        filtered: source.filtered,
+        filterLang: source.filterLang,
+      );
+      final seen = main.map((r) => r.id).toSet();
+      final missing = aliasIds.where((id) => !seen.contains(id)).toList();
+      if (missing.isNotEmpty) {
+        final placeholders = List.filled(missing.length, '?').join(',');
+        final rows = await db.rawQuery(
+          'SELECT $_recipeColumns FROM recipes WHERE id IN ($placeholders) '
+          'ORDER BY id',
+          missing,
+        );
+        main = [...main, ...rows.map(RecipeSummary.fromRow)];
+      }
+    }
+    return main;
   }
 
   /// Total number of recipes matching [query] across the whole stock —
-  /// the same search space as [searchRecipes], never capped.
-  Future<int> countRecipes(String query) async {
-    final db = _recipes;
+  /// the same search space as [searchRecipes] (including alias-only
+  /// matches), never capped.
+  Future<int> countRecipes(String query, {String? langCode}) async {
+    final source = _recipeSource(langCode);
+    final db = source.db;
     if (db == null) return 0;
     final q = query.trim();
     if (q.isEmpty) {
-      final rows = await db.rawQuery('SELECT COUNT(*) AS c FROM recipes');
+      final rows = source.filtered
+          ? await db.rawQuery(
+              'SELECT COUNT(*) AS c FROM recipes WHERE lang_code = ?',
+              [source.filterLang],
+            )
+          : await db.rawQuery('SELECT COUNT(*) AS c FROM recipes');
       return (rows.first['c'] as int?) ?? 0;
     }
+    final like = '%$q%';
+    var mainCount = 0;
+    var ftsOk = true;
     try {
-      final rows = await db.rawQuery(
-        'SELECT COUNT(*) AS c FROM recipes_fts '
-        'JOIN recipes r ON r.id = recipes_fts.recipe_id '
-        'WHERE recipes_fts MATCH ?',
-        [_ftsTerms(q)],
-      );
-      return (rows.first['c'] as int?) ?? 0;
+      final rows = source.filtered
+          ? await db.rawQuery(
+              'SELECT COUNT(*) AS c FROM recipes_fts '
+              'JOIN recipes r ON r.id = recipes_fts.recipe_id '
+              'WHERE recipes_fts MATCH ? AND r.lang_code = ?',
+              [_ftsTerms(q), source.filterLang],
+            )
+          : await db.rawQuery(
+              'SELECT COUNT(*) AS c FROM recipes_fts '
+              'WHERE recipes_fts MATCH ?',
+              [_ftsTerms(q)],
+            );
+      mainCount = (rows.first['c'] as int?) ?? 0;
     } catch (_) {
-      final like = '%$q%';
-      final rows = await db.rawQuery(
-        'SELECT COUNT(*) AS c FROM recipes '
-        'WHERE title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ?',
-        [like, like, like],
-      );
-      return (rows.first['c'] as int?) ?? 0;
+      ftsOk = false;
+      final rows = source.filtered
+          ? await db.rawQuery(
+              'SELECT COUNT(*) AS c FROM recipes '
+              'WHERE (title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ?) '
+              'AND lang_code = ?',
+              [like, like, like, source.filterLang],
+            )
+          : await db.rawQuery(
+              'SELECT COUNT(*) AS c FROM recipes '
+              'WHERE title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ?',
+              [like, like, like],
+            );
+      mainCount = (rows.first['c'] as int?) ?? 0;
     }
+    // Alias-only matches: alias hits whose recipe the main search missed.
+    var aliasOnly = 0;
+    try {
+      final notIn = ftsOk
+          ? 'r.id NOT IN (SELECT recipe_id FROM recipes_fts '
+              'WHERE recipes_fts MATCH ?)'
+          : 'r.id NOT IN (SELECT id FROM recipes '
+              'WHERE title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ?)';
+      final args = <Object?>[
+        like,
+        if (ftsOk) _ftsTerms(q) else ...[like, like, like],
+        if (source.filtered) source.filterLang,
+      ];
+      final rows = await db.rawQuery(
+        'SELECT COUNT(*) AS c FROM recipe_aliases a '
+        'JOIN recipes r ON r.id = a.recipe_id '
+        'WHERE a.alias_title LIKE ? AND $notIn'
+        '${source.filtered ? ' AND r.lang_code = ?' : ''}',
+        args,
+      );
+      aliasOnly = (rows.first['c'] as int?) ?? 0;
+    } catch (_) {
+      aliasOnly = 0;
+    }
+    return mainCount + aliasOnly;
   }
 
-  Future<RecipeDetail?> getRecipe(int id) async {
-    final db = _recipes;
+  Future<RecipeDetail?> getRecipe(int id, {String? langCode}) async {
+    final source = _recipeSource(langCode);
+    final db = source.db;
     if (db == null) return null;
-    final rows = await db.query('recipes', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows = source.filtered
+        ? await db.query(
+            'recipes',
+            where: 'id = ? AND lang_code = ?',
+            whereArgs: [id, source.filterLang],
+            limit: 1,
+          )
+        : await db.query('recipes', where: 'id = ?', whereArgs: [id], limit: 1);
     if (rows.isEmpty) return null;
     final row = rows.first;
     List<dynamic> parseList(Object? raw) {
@@ -552,28 +797,105 @@ class ContentRepository {
     }
   }
 
-  Future<String?> getTranslation(String ayahKey, String langCode) async {
-    final db = _sacred;
-    if (db == null) return null;
-    for (final lang in [langCode, langCode.split('-').first, 'en']) {
-      final rows = await db.query(
-        'quran_translations',
-        columns: ['text_translated'],
-        where: 'ayah_key = ? AND lang_code = ?',
-        whereArgs: [ayahKey, lang],
-        limit: 1,
-      );
-      if (rows.isNotEmpty) {
-        final text = rows.first['text_translated'] as String?;
-        if (text != null && text.isNotEmpty) return text;
+  /// Whether [db]'s `quran_translations` table carries the `kind` column.
+  /// The shipped base pack has it (and the Python core filters on it);
+  /// older packs and test fixtures may not — the probe keeps the lookup
+  /// working there instead of failing on a missing column.
+  Future<bool> _translationsHaveKind(Database db) async {
+    final cached = _kindColumnCache[db];
+    if (cached != null) return cached;
+    var has = false;
+    try {
+      final rows = await db.rawQuery('PRAGMA table_info(quran_translations)');
+      has = rows.any((row) => row['name'] == 'kind');
+    } catch (_) {
+      has = false;
+    }
+    _kindColumnCache[db] = has;
+    return has;
+  }
+
+  Future<String?> _queryTranslation(
+    Database db,
+    String ayahKey,
+    String lang,
+  ) async {
+    try {
+      final hasKind = await _translationsHaveKind(db);
+      final rows = hasKind
+          ? await db.query(
+              'quran_translations',
+              columns: ['text_translated'],
+              where: 'ayah_key = ? AND lang_code = ? AND kind = ?',
+              whereArgs: [ayahKey, lang, 'translation'],
+              limit: 1,
+            )
+          : await db.query(
+              'quran_translations',
+              columns: ['text_translated'],
+              where: 'ayah_key = ? AND lang_code = ?',
+              whereArgs: [ayahKey, lang],
+              limit: 1,
+            );
+      if (rows.isEmpty) return null;
+      final text = rows.first['text_translated'] as String?;
+      return (text != null && text.isNotEmpty) ? text : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Translation of one ayah for [langCode], or null when no translation
+  /// exists at all. Lookup order (design §2.3): the installed
+  /// `quran.<lang>` language pack first, then the base database — each in
+  /// the chain exact code -> base language -> English. Only rows with
+  /// `kind = 'translation'` count (Python parity; transliterations are a
+  /// different kind and must never surface as a "translation"). The result
+  /// reports the language the text is actually in, so the UI can label a
+  /// foreign-language fallback instead of hiding it.
+  Future<TranslationResult?> getTranslation(
+    String ayahKey,
+    String langCode,
+  ) async {
+    final requestedBase = _normalizeLang(langCode).split('-').first;
+    final chain = <String>[
+      ..._langChain(langCode),
+      if (requestedBase != 'en') 'en',
+    ];
+    for (final lang in chain) {
+      final langDb = _langDbFor('quran', lang);
+      if (langDb != null) {
+        final text = await _queryTranslation(langDb, ayahKey, lang);
+        if (text != null) {
+          return TranslationResult(
+            text: text,
+            actualLang: lang,
+            isFallback: lang.split('-').first != requestedBase,
+          );
+        }
+      }
+      final db = _sacred;
+      if (db != null) {
+        final text = await _queryTranslation(db, ayahKey, lang);
+        if (text != null) {
+          return TranslationResult(
+            text: text,
+            actualLang: lang,
+            isFallback: lang.split('-').first != requestedBase,
+          );
+        }
       }
     }
     return null;
   }
 
-  Future<List<AdhkarItem>> listAdhkar({int limit = 50}) async {
+  Future<List<AdhkarItem>> listAdhkar({
+    int limit = 50,
+    String? langCode,
+  }) async {
     final db = _sacred;
     if (db == null) return const [];
+    List<AdhkarItem> items;
     try {
       final rows = await db.rawQuery(
         'SELECT a.*, c.slug AS category_slug FROM adhkar_items a '
@@ -581,11 +903,47 @@ class ContentRepository {
         'ORDER BY a.sort_order ASC LIMIT ?',
         [limit],
       );
-      return rows.map(AdhkarItem.fromRow).toList();
+      items = rows.map(AdhkarItem.fromRow).toList();
     } catch (_) {
       final rows = await db.query('adhkar_items', limit: limit);
-      return rows.map(AdhkarItem.fromRow).toList();
+      items = rows.map(AdhkarItem.fromRow).toList();
     }
+    // Overlay translations from an installed `adhkar.<lang>` pack: the
+    // base rows ship an empty translations map, the pack fills it per
+    // item id (join in the app layer, the base stays read-only).
+    if (langCode != null && items.isNotEmpty) {
+      final langDb = _langDbFor('adhkar', langCode);
+      if (langDb != null) {
+        try {
+          final rows = await langDb.query('adhkar_translations');
+          final byItem = <int, String>{
+            for (final row in rows)
+              if (row['text'] is String && (row['text'] as String).isNotEmpty)
+                (row['item_id'] as num).toInt(): row['text'] as String,
+          };
+          final lang = _normalizeLang(langCode);
+          items = [
+            for (final item in items)
+              if (byItem.containsKey(item.id))
+                AdhkarItem(
+                  id: item.id,
+                  textAr: item.textAr,
+                  transliteration: item.transliteration,
+                  translations: {...item.translations, lang: byItem[item.id]},
+                  referenceSource: item.referenceSource,
+                  repeatCount: item.repeatCount,
+                  categorySlug: item.categorySlug,
+                  audioRelPath: item.audioRelPath,
+                )
+              else
+                item,
+          ];
+        } catch (_) {
+          // Pack without the translations table: base items stand.
+        }
+      }
+    }
+    return items;
   }
 
   Future<List<AudioSegment>> getAudioSegments(String ayahKey, {String? reciterId}) async {
@@ -669,12 +1027,18 @@ class ContentRepository {
   }
 
   // --- kids ----------------------------------------------------------------
+
+  /// The kids database serving [langCode]: an installed `kids.<lang>`
+  /// pack (complete rows for that language) wins over the base database.
+  Database? _kidsDbFor(String langCode) =>
+      _langDbFor('kids', langCode) ?? _kids;
+
   Future<List<KidsWord>> searchKidsWords(
     String langCode, {
     String? category,
     int limit = 40,
   }) async {
-    final db = _kids;
+    final db = _kidsDbFor(langCode);
     if (db == null) return const [];
     final where = StringBuffer('lang_code = ?');
     final args = <Object?>[langCode];
@@ -693,7 +1057,7 @@ class ContentRepository {
   }
 
   Future<List<AlphabetLetter>> listAlphabet(String langCode) async {
-    final db = _kids;
+    final db = _kidsDbFor(langCode);
     if (db == null) return const [];
     final rows = await db.query(
       'kids_alphabet',
@@ -705,12 +1069,57 @@ class ContentRepository {
   }
 
   Future<List<String>> kidsCategories(String langCode) async {
-    final db = _kids;
+    final db = _kidsDbFor(langCode);
     if (db == null) return const [];
     final rows = await db.rawQuery(
       'SELECT DISTINCT category FROM kids_vocabulary WHERE lang_code = ? ORDER BY category',
       [langCode],
     );
     return rows.map((r) => (r['category'] as String?) ?? '').where((e) => e.isNotEmpty).toList();
+  }
+
+  /// All languages the kids vocabulary actually exists in — read from the
+  /// databases (`SELECT DISTINCT lang_code` over the base DB and every
+  /// installed `kids.<lang>` pack), never a hardcoded candidate list
+  /// (Stufe 0, Fix 4: the old 8-language list silently served German to
+  /// e.g. Persian users although 60 Persian words were in the DB).
+  /// Ordering: [preferredLang]'s chain first, then alphabetical.
+  Future<List<String>> availableKidsLanguages({String? preferredLang}) =>
+      _availableKidsLanguages('kids_vocabulary', preferredLang);
+
+  /// Same as [availableKidsLanguages], for the alphabet table.
+  Future<List<String>> availableKidsAlphabetLanguages({String? preferredLang}) =>
+      _availableKidsLanguages('kids_alphabet', preferredLang);
+
+  Future<List<String>> _availableKidsLanguages(
+    String table,
+    String? preferredLang,
+  ) async {
+    final found = <String>{};
+    Future<void> collect(Database? db) async {
+      if (db == null) return;
+      try {
+        final rows = await db.rawQuery(
+          'SELECT DISTINCT lang_code FROM $table',
+        );
+        for (final row in rows) {
+          final code = row['lang_code'] as String?;
+          if (code != null && code.isNotEmpty) found.add(code);
+        }
+      } catch (_) {
+        // Table missing in this database: nothing to collect.
+      }
+    }
+
+    await collect(_kids);
+    for (final entry in _langDbs.entries) {
+      if (entry.key.startsWith('kids.')) await collect(entry.value);
+    }
+    final sorted = found.toList()..sort();
+    if (preferredLang == null) return sorted;
+    final head = _langChain(preferredLang)
+        .where(sorted.contains)
+        .toList();
+    return [...head, for (final code in sorted) if (!head.contains(code)) code];
   }
 }

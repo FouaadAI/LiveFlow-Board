@@ -185,6 +185,16 @@ class PackInstaller {
             outputDir: extractDir,
             members: memberNames,
           );
+        } else if (archive.format == 'tar.gz' || archive.format == 'tgz') {
+          // Gzip is peeled off as a streaming transform into a staging tar
+          // file (chunked, bounded memory — a ~290 MB language-pack tar is
+          // never held in RAM), then the streaming tar extractor takes over.
+          final tarPath = await _gunzipToFile(assembledPath, archiveStaging);
+          extracted = await TarExtractor.extract(
+            archivePath: tarPath,
+            outputDir: extractDir,
+            members: memberNames,
+          );
         } else if (archive.format == 'zip') {
           extracted = _extractZip(assembledPath, extractDir, memberNames);
         } else {
@@ -306,7 +316,12 @@ class PackInstaller {
     String stagingDir,
   ) async {
     if (partPaths.length == 1) return partPaths.first;
-    final extension = archive.format == 'zip' ? 'zip' : 'tar';
+    final extension = switch (archive.format) {
+      'zip' => 'zip',
+      'tar.gz' => 'tar.gz',
+      'tgz' => 'tgz',
+      _ => 'tar',
+    };
     final assembledPath = p.join(stagingDir, '${archive.id}.$extension');
     final out = File(assembledPath).openWrite();
     try {
@@ -320,6 +335,26 @@ class PackInstaller {
       await out.close();
     }
     return assembledPath;
+  }
+
+  /// Stream-decompresses a gzip file into a plain tar file next to it.
+  /// The transform processes the input in chunks, so memory stays bounded
+  /// regardless of archive size; the decompressed tar lives in staging and
+  /// is dropped with the staging directory after the swap.
+  Future<String> _gunzipToFile(String gzPath, String stagingDir) async {
+    final tarPath = p.join(stagingDir, '${p.basename(gzPath)}.tar');
+    final out = File(tarPath).openWrite();
+    try {
+      await for (final chunk in File(gzPath).openRead().transform(gzip.decoder)) {
+        out.add(chunk);
+      }
+      await out.flush();
+    } catch (error) {
+      throw PackInstallException('Invalid gzip archive $gzPath: $error');
+    } finally {
+      await out.close();
+    }
+    return tarPath;
   }
 
   Map<String, TarExtractedFile> _extractZip(

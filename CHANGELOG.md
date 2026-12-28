@@ -6,6 +6,71 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Sprach-Pack-Architektur + Stufe 0 (Sprachinhalte) – 2026-12-28:
+
+- **Pack-Architektur für Sprachinhalte:** Das Manifest kennt jetzt
+  additiv die Felder `lang` und `content_area` (Dart-Parser +
+  `docs/pack_manifest_schema.json`); Pack-IDs folgen dem Schema
+  `recipes.<lang>` / `quran.<lang>` / `adhkar.<lang>` / `kids.<lang>`.
+  `ContentRepository` öffnet Sprach-DBs aus `databases/lang/` mit der
+  Routing-Regel Sprach-DB → Basis mit Sprach-Filter → ehrlicher
+  Leerzustand (kein stiller Englisch-Ersatz). Der `PackInstaller`
+  kann jetzt auch `tar.gz`/`tgz` (Streaming-Gunzip, kein Voll-RAM-Load),
+  und `deletePack` verweigert das Löschen eines Packs, das ein
+  installiertes Pack per `requires` braucht. Die Systemsprache wird
+  einmalig erfasst (`PlatformDispatcher`) und als Eingabe für den
+  Smart-Vorschlag gespeichert.
+- **Smart-Vorschlag + Pack-Auswahl:** Neuer deterministischer
+  `LanguagePackSuggester` (eigene Sprache + max. 2 begründete
+  Begleiter: Systemsprache, Referenz Englisch, Arabisch nur für
+  Quran/Adhkar; Bulk „Alle 40" nur mit Speicherwarnung > 1 GiB oder
+  > 25 % freiem Speicher). Der Updates-Screen zeigt Sprach-Pakete
+  gruppiert nach Bereich mit Checkbox-Auswahl und Vorschlags-Chips;
+  der Storage-Screen gruppiert sie ebenfalls und erklärt blockierte
+  Löschungen. Batch-Installation läuft sequentiell und sammelt
+  Fehler pro Pack, statt abzubrechen.
+- **Stufe-0-Code-Fixes:** (a) Zentrales `lib/core/i18n/number_format.dart`
+  ohne `intl`-Abhängigkeit — eigene Ziffernsätze (ar, fa, ur, bn, ta,
+  te, th), Dezimal-/Gruppentrenner je Sprache; verdrahtet in
+  Rezept-Skalierung, Rezept-Listen/Details, Gebetszeiten und
+  Kids-Anzeigen. (b) Rezept-Sprachfilter `langCode` in
+  `searchRecipes`/`countRecipes`/`getRecipe` (FTS + LIKE + Leer-Pfad,
+  Python-Parität `lang_code = ?`) + sichtbarer Umschalter „Nur meine
+  Sprache / Alle" + Alias-Lookup über `recipe_aliases` (1.150 Aliase
+  inkl. arabischer Dialekte waren bisher ungenutzt). (c)
+  `kind='translation'`-Filter in `getTranslation` (mit Fähigkeits-
+  Probe für ältere Packs ohne die Spalte) + ehrliche
+  Fallback-Kennzeichnung per `TranslationResult` — Mushaf zeigt an,
+  in welcher Sprache die Übersetzung tatsächlich vorliegt.
+  (d) Kids: hartcodierte `_candidateLangs` gestrichen;
+  `availableKidsLanguages()` liest die Sprachen per
+  `SELECT DISTINCT lang_code` aus Basis- + Pack-DBs (vorher waren
+  32 DB-Sprachen unerreichbar).
+- **Stufe-0-Daten-Werkzeuge (`tools/langpacks/`):** Quran-Builder
+  beschafft offene Editionen von alquran.cloud (keine Erzeugung):
+  gebaut für id, ur, fa, bn, hi, it, nl, zh (je 6.236 Ayahs,
+  integritätsgeprüft, im Staging). **uk/pl ehrlich offen:** die API
+  fällt bei diesen Editionen still auf den arabischen Originaltext
+  zurück — das Werkzeug erkennt und verweigert das. Adhkar-Builder
+  aus der Hisn-al-Muslim-Quelle: en gebaut (260/267 = 97,4 %
+  sicher zugeordnet, Rest ehrlich leer); die Quelle liefert sonst
+  nur Arabisch. Kids-Builder vervollständigt 35 Sprachen auf
+  73/73 Konzepte (kuratierte Tabelle). Alle Sprach-DBs liegen im
+  Staging (`~/workspace/liveflow-lang-staging/`), noch nicht im
+  Manifest — Vorlage in `tools/langpacks/README.md`, Quellen/
+  Lizenzen in `docs/licenses_and_sources.md`, Fortschritt in
+  `docs/language_content_progress.md`.
+- **i18n:** 19 neue UI-Keys × 40 Sprachen (941 → 960, Paritäts-Test
+  grün). **Tests:** Analyze 0 Fehler, Suite 625/625 grün (570 + 55
+  neu: Manifest-Parser, Smart-Vorschlag-Regeln, Zahlen-Formate,
+  Sprach-Filter gegen Fixture-DBs, tar.gz-Install, Lösch-Schutz).
+  Zusätzlich ein Test-Robustheits-Fix ohne jede Assertion-Änderung:
+  `mushaf_follow_test.dart` wartet beim ersten Seitenaufbau jetzt
+  bedingungsbasiert statt mit festem Zeitbudget (dasselbe
+  Rennmuster wie der CS1-Onboarding-Fix — unter Last auf langsamen
+  Runnern war das Budget erschöpft, bevor Lade-Kette und
+  Audio-Status fertig waren).
+
 Piper-Daten als ein Archiv (Change-Set 4c, Abschluss von 4b) – 2026-12-28:
 
 - **Die espeak-ng-Daten reisen jetzt als ein einziges ZIP-Asset:**

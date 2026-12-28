@@ -119,7 +119,7 @@ class _ScribeScreenState extends State<ScribeScreen> {
       if (text.trim().isEmpty) return null;
       final translation =
           await services.content.getTranslation(key, translationLang);
-      return (text: text, translation: translation);
+      return (text: text, translation: translation?.text);
     };
   }
 
