@@ -6,6 +6,19 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Manifest-Hash-Korrektur (assets-v1-Audit) – 2026-12-28:
+
+- **`liveflow_manifest.json`:** Der Member-Hash von `storage/kids_learn.db`
+  (Pack `db.content`) stammte aus einem anderen DB-Build als die im
+  Release-Tar ausgelieferte Datei — die Installation brach deshalb bei
+  100 % mit einem SHA-256-Mismatch ab (Größe gleich, Inhalt per
+  `integrity_check` intakt). Hash auf den im Archiv gemessenen Wert
+  korrigiert. Voll-Audit aller Packs: 6/6 Parts und 82/83 Member korrekt,
+  dies war die einzige Abweichung. `manifest_version` → `2026.12.28`.
+- **Neu:** `tools/verify_manifest_hashes.py` — prüft Part- und
+  Member-Hashes des Manifests gegen lokale Release-Archive, damit diese
+  Inkonsistenzklasse vor einem Release auffällt.
+
 Kompletter Feature- & Tabellen-Vollausbau (Folgeauftrag) – 2026-12-28:
 
 - **DB-Schema v3:** Nutzer-DB-Version 2 → 3 mit idempotenter Migration
