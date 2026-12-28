@@ -157,6 +157,22 @@ class DiaryVectorHit {
 /// embedding used for cosine vector search. The embedding and its
 /// `vector_blob` serialization are byte-compatible with the Python
 /// implementation (little-endian float32, model `liveflow-ngram-v1`).
+///
+/// Embedding lifecycle (defined behaviour, no external model involved):
+/// - Creation: [addEntry] computes the embedding immediately and stores
+///   it in `diary_embeddings` in the same flow, so every new entry is
+///   semantically searchable right away.
+/// - Update: [updateEntry] recomputes auto-tags and replaces the stored
+///   vector whenever the content changes.
+/// - Backfill: rows that predate embeddings (imports, legacy data) get
+///   their vector lazily inside [vectorSearch], exactly like Python.
+/// - Fallback: the embedder is a deterministic local procedure (hashed
+///   char n-grams) — it is the built-in fallback for the Python
+///   `embed_fn` injection point, so semantic search never depends on a
+///   loaded/downloaded model. Independently of embeddings, every entry
+///   is always stored in `diary_entries` and always findable via the
+///   keyword search ([search], LIKE over content + tags): a missing or
+///   stale vector can never make an entry unfindable.
 class DiaryService {
   DiaryService(this._db);
 
@@ -448,11 +464,70 @@ class DiaryService {
       'audio_duration_sec': audioDurationSec,
       'created_at': _utcNowIso(),
     });
+    await _storeEmbedding(id, content.trim());
     return DiaryAddResult(
       id: id,
       tags: tags,
       spokenSummary: 'Eintrag gespeichert mit Tags ${tags.join(', ')}',
     );
+  }
+
+  /// Computes the local embedding for [content] and stores it as the
+  /// entry's row in `diary_embeddings` (replacing any previous vector).
+  Future<void> _storeEmbedding(int entryId, String content) async {
+    final vec = embedLocal(content);
+    await _db.insert(
+      'diary_embeddings',
+      {
+        'entry_id': entryId,
+        'model_name': embeddingModelName,
+        'dim': vec.length,
+        'vector_blob': packVector(vec),
+        'norm': _norm(vec),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Updates an entry's content (and optionally its mood score),
+  /// recomputes the auto-tags, clears the now-stale summary and
+  /// regenerates the embedding, so semantic search always reflects the
+  /// current text. `created_at`, language and source stay untouched.
+  Future<DiaryEntry> updateEntry({
+    required int id,
+    required String content,
+    int? moodScore,
+  }) async {
+    if (id < 1) {
+      throw ArgumentError('entry_id must be int >= 1');
+    }
+    if (content.trim().isEmpty) {
+      throw ArgumentError('content must be a non-empty string');
+    }
+    if (content.runes.length > maxContentChars) {
+      throw ArgumentError('content too long (max $maxContentChars chars)');
+    }
+    if (moodScore != null && (moodScore < 1 || moodScore > 5)) {
+      throw ArgumentError('mood_score must be int 1..5 or None');
+    }
+    await get(id); // existence check (throws ArgumentError like Python)
+    final trimmed = content.trim();
+    final updated = await _db.update(
+      'diary_entries',
+      {
+        'content': trimmed,
+        'summary': null,
+        'tags_json': jsonEncode(autoTags(trimmed)),
+        'mood_score': ?moodScore,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (updated == 0) {
+      throw ArgumentError('unknown entry id $id');
+    }
+    await _storeEmbedding(id, trimmed);
+    return get(id);
   }
 
   Future<DiaryEntry> get(int entryId) async {

@@ -140,6 +140,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final t = context.tr;
     if (_openBookId != null) return _buildReadingView(context);
     return Scaffold(
@@ -188,7 +189,26 @@ class _ReaderScreenState extends State<ReaderScreen> {
             child: _loading
                 ? const LinearProgressIndicator(minHeight: 2)
                 : _books.isEmpty
-                    ? Text(t('reader.empty'))
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.menu_book_outlined,
+                              size: 40,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              t('reader.empty'),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
                     : Column(
                         children: [
                           for (final book in _books)

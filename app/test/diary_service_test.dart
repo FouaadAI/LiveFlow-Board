@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liveflow/core/db/app_database.dart';
@@ -332,7 +333,7 @@ void main() {
       expect(hits.first.content, cookingText);
     });
 
-    test('lazily writes byte-compatible embeddings and reuses them',
+    test('writes the byte-compatible embedding at creation and reuses it',
         () async {
       final entry = await diary.addEntry(
         langCode: 'de',
@@ -340,8 +341,8 @@ void main() {
         content: cookingText,
         sourceType: 'keyboard',
       );
-      expect(await db.db.query('diary_embeddings'), isEmpty);
-      await diary.vectorSearch('kochen');
+      // Creation-time embedding (defined lifecycle): the row exists
+      // before any search runs.
       final rows = await db.db.query('diary_embeddings');
       expect(rows, hasLength(1));
       final row = rows.single;
@@ -389,6 +390,115 @@ void main() {
       );
       final text = await diary.summarizeAll();
       expect(text, contains('Heute habe ich ein neues Rezept'));
+    });
+  });
+
+  group('embedding lifecycle (create / update / fallback)', () {
+    test('addEntry writes the embedding row immediately', () async {
+      final entry = await diary.addEntry(
+        langCode: 'de',
+        textDir: 'ltr',
+        content: cookingText,
+        sourceType: 'keyboard',
+      );
+      final rows = await db.db.query('diary_embeddings');
+      expect(rows, hasLength(1));
+      final row = rows.single;
+      expect(row['entry_id'], entry.id);
+      expect(row['model_name'], DiaryService.embeddingModelName);
+      expect(row['dim'], DiaryService.embeddingDim);
+      final blob = row['vector_blob'] as List<int>;
+      expect(blob, hasLength(DiaryService.embeddingDim * 4));
+      expect(row['norm'], closeTo(1.0, 1e-6));
+      // The stored vector equals the deterministic local embedding.
+      final storedVec = DiaryService.unpackVector(
+        blob is Uint8List ? blob : Uint8List.fromList(blob),
+      );
+      final expected = DiaryService.embedLocal(cookingText);
+      for (var i = 0; i < expected.length; i++) {
+        expect(storedVec[i], closeTo(expected[i], 1e-6));
+      }
+    });
+
+    test('updateEntry replaces content, tags and the stored vector',
+        () async {
+      final entry = await diary.addEntry(
+        langCode: 'de',
+        textDir: 'ltr',
+        content: cookingText,
+        sourceType: 'keyboard',
+      );
+      final before = await db.db.query('diary_embeddings');
+      final beforeBlob = before.single['vector_blob'] as List<int>;
+
+      final updated = await diary.updateEntry(
+        id: entry.id,
+        content: doctorText,
+      );
+      expect(updated.content, doctorText);
+      expect(updated.summary, isNull);
+
+      final after = await db.db.query('diary_embeddings');
+      expect(after, hasLength(1)); // replaced, not duplicated
+      final afterBlob = after.single['vector_blob'] as List<int>;
+      expect(afterBlob, isNot(equals(beforeBlob)));
+      final storedVec = DiaryService.unpackVector(
+        afterBlob is Uint8List ? afterBlob : Uint8List.fromList(afterBlob),
+      );
+      final expected = DiaryService.embedLocal(doctorText);
+      for (var i = 0; i < expected.length; i++) {
+        expect(storedVec[i], closeTo(expected[i], 1e-6));
+      }
+      // Semantic search now matches the new content.
+      final hits = await diary.vectorSearch('Arzt krank Schmerzen');
+      expect(hits.first.id, entry.id);
+    });
+
+    test('updateEntry validates like addEntry', () async {
+      final entry = await diary.addEntry(
+        langCode: 'de',
+        textDir: 'ltr',
+        content: cookingText,
+        sourceType: 'keyboard',
+      );
+      expect(
+        () => diary.updateEntry(id: entry.id, content: '   '),
+        throwsArgumentError,
+      );
+      expect(
+        () => diary.updateEntry(id: 9999, content: doctorText),
+        throwsArgumentError,
+      );
+    });
+
+    test(
+        'fallback: an entry without an embedding row stays findable via '
+        'keyword search and is backfilled by vector search', () async {
+      // Simulate a legacy/imported entry written without the service
+      // (no embedding row exists for it).
+      final id = await db.db.insert('diary_entries', {
+        'lang_code': 'de',
+        'text_dir': 'ltr',
+        'content': cookingText,
+        'summary': null,
+        'mood_score': null,
+        'tags_json': '["#kochen"]',
+        'source_type': 'import',
+        'audio_duration_sec': null,
+        'created_at': '2026-01-01T10:00:00Z',
+      });
+      expect(await db.db.query('diary_embeddings'), isEmpty);
+
+      // Keyword fallback finds it without any embedding.
+      final keywordHits = await diary.search('Rezept');
+      expect(keywordHits.map((e) => e.id), contains(id));
+
+      // Semantic search backfills the vector lazily and returns it.
+      final vectorHits = await diary.vectorSearch('kochen Rezept');
+      expect(vectorHits.map((h) => h.id), contains(id));
+      final rows = await db.db.query('diary_embeddings');
+      expect(rows, hasLength(1));
+      expect(rows.single['entry_id'], id);
     });
   });
 }

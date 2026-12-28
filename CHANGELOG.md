@@ -47,6 +47,25 @@ Funktions-Vollausbau – 2026-12-28 (alle vorgeplanten Funktionen in der Flutter
 - Verifikation: `flutter analyze` ohne Befunde, `flutter test` vollständig
   grün (288 Tests vor i18n-Abschluss; Endstand siehe Vollausbau-Bericht).
 
+Ergänzung zum Vollausbau – 2026-12-28 (Präzisierungen):
+
+- **Tagebuch-Embeddings:** definierter Lebenszyklus — Erzeugung bei der
+  Anlage (`addEntry`), Neugenerierung bei Inhaltsänderung (neues
+  `updateEntry`, Bearbeiten-Aktion im Detail-Sheet), Lazy-Backfill für
+  Altbestände in der Suche; Fallback ist das lokale deterministische
+  Verfahren selbst (kein Modell nötig), die LIKE-Schlüsselwortsuche
+  findet jeden Eintrag unabhängig vom Vektor. Per Tests belegt.
+- **Kids-Sterne:** Persistenz in der Nutzer-DB (`update_state`) jetzt
+  zusätzlich per Test gegen die echte DB-Datei belegt (Schreiben →
+  DB schließen → erneut öffnen → Stand vorhanden).
+- **Reader:** Bibliotheks-Leerzustand als ausgewiesener Zustand mit
+  Import-Hinweis (Text oben einfügen) statt bloßer Textzeile.
+- **Gebetszeiten-Datenlage:** Die Berechnungsparameter (Koordinaten,
+  Methode, Asr) pflegt die App in der Nutzer-DB; die `prayer_settings`-
+  Tabelle der `sacred_islam.db` (Koordinaten/Methoden-/Alert-Felder)
+  wird vom App-Code nicht gelesen — in der Abschluss-Matrix offen
+  ausgewiesen.
+
 Runde 2 – 2026-12-27 (Blocker-Runde nach Phase-1-Audit):
 
 - **Build-Blocker behoben:** `app/lib/core/models/model_registry.dart`,

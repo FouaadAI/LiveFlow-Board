@@ -20,6 +20,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
   List<DiaryEntry> _entries = const [];
   bool _loading = true;
   bool _saving = false;
+  int? _editingId;
 
   bool _semantic = false;
   bool _searching = false;
@@ -60,13 +61,18 @@ class _DiaryScreenState extends State<DiaryScreen> {
     setState(() => _saving = true);
     try {
       final lang = services.settings.lang;
-      await _diary.addEntry(
-        langCode: lang,
-        textDir: services.i18n.isRtl(lang) ? 'rtl' : 'ltr',
-        content: content,
-        sourceType: 'keyboard',
-      );
+      if (_editingId != null) {
+        await _diary.updateEntry(id: _editingId!, content: content);
+      } else {
+        await _diary.addEntry(
+          langCode: lang,
+          textDir: services.i18n.isRtl(lang) ? 'rtl' : 'ltr',
+          content: content,
+          sourceType: 'keyboard',
+        );
+      }
       _editorController.clear();
+      _editingId = null;
       if (!mounted) return;
       showAppSnack(context, t('diary.saved'));
       await _load();
@@ -154,6 +160,13 @@ class _DiaryScreenState extends State<DiaryScreen> {
             await _load();
             if (_searched) await _runSearch();
           },
+          onEdit: (loaded) {
+            Navigator.of(sheetContext).pop();
+            setState(() {
+              _editingId = loaded.id;
+              _editorController.text = loaded.content;
+            });
+          },
         ),
       ),
     );
@@ -225,7 +238,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
             SectionCard(
-              title: t('diary.new_entry'),
+              title: _editingId != null ? t('common.edit') : t('diary.new_entry'),
               icon: Icons.edit_note,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -351,12 +364,17 @@ class _DiaryDetail extends StatefulWidget {
     required this.entryId,
     required this.scrollController,
     required this.onDeleted,
+    this.onEdit,
   });
 
   final DiaryService service;
   final int entryId;
   final ScrollController scrollController;
   final Future<void> Function() onDeleted;
+
+  /// Loads the entry into the screen's editor (content update path:
+  /// saving regenerates tags + embedding via `DiaryService.updateEntry`).
+  final void Function(DiaryEntry entry)? onEdit;
 
   @override
   State<_DiaryDetail> createState() => _DiaryDetailState();
@@ -513,13 +531,25 @@ class _DiaryDetailState extends State<_DiaryDetail> {
               ),
             ),
         const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: _delete,
-          icon: const Icon(Icons.delete_outline),
-          label: Text(t('diary.delete')),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: theme.colorScheme.error,
-          ),
+        Row(
+          children: [
+            OutlinedButton.icon(
+              onPressed: widget.onEdit == null
+                  ? null
+                  : () => widget.onEdit!(entry),
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(t('common.edit')),
+            ),
+            const SizedBox(width: 12),
+            OutlinedButton.icon(
+              onPressed: _delete,
+              icon: const Icon(Icons.delete_outline),
+              label: Text(t('diary.delete')),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: theme.colorScheme.error,
+              ),
+            ),
+          ],
         ),
       ],
     );

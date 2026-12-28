@@ -1,5 +1,25 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liveflow/core/db/app_database.dart';
 import 'package:liveflow/core/services/kids_progress.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// KV adapter over the real user database, mirroring the wiring used by
+/// the kids screen (`AppDatabase.getUpdateState/setUpdateState`).
+class _DbKidsProgressKv implements KidsProgressKv {
+  _DbKidsProgressKv(this._db);
+
+  final AppDatabase _db;
+
+  @override
+  Future<String?> read(String key) => _db.getUpdateState(key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _db.setUpdateState(key, value);
+}
 
 void main() {
   group('applyKidsRecord (Python KidsMode.record_progress)', () {
@@ -182,6 +202,66 @@ void main() {
       );
       expect(result.ok, isFalse);
       expect(kv.store, isEmpty);
+    });
+  });
+
+  group('user-database persistence (update_state in liveflow.db)', () {
+    test('progress survives closing and reopening the database', () async {
+      sqfliteFfiInit();
+      final temp = await Directory.systemTemp.createTemp('liveflow_kids_');
+      final path = p.join(temp.path, 'liveflow.db');
+      try {
+        var db = await AppDatabase.open(
+          path: path,
+          factory: databaseFactoryFfi,
+        );
+        final service = KidsProgressService(_DbKidsProgressKv(db));
+        await service.recordProgress(
+          kidProfileId: 1,
+          activityType: 'vocab_repeat',
+          itemKey: 'animal_dog',
+          starsEarned: 2,
+        );
+        await service.recordProgress(
+          kidProfileId: 1,
+          activityType: 'vocab_repeat',
+          itemKey: 'animal_dog',
+          starsEarned: 3,
+        );
+        await service.recordProgress(
+          kidProfileId: 1,
+          activityType: 'alphabet_trace',
+          itemKey: 'B',
+          starsEarned: 1,
+        );
+        // The document really landed in the user DB's update_state table.
+        final raw = await db.getUpdateState(kidsProgressKvKey);
+        expect(raw, isNotNull);
+        expect(raw, contains('animal_dog'));
+        await db.close();
+
+        // Reopen the same database file: a fresh service over a fresh
+        // connection must see the persisted progress (no session state).
+        db = await AppDatabase.open(
+          path: path,
+          factory: databaseFactoryFfi,
+        );
+        final reloaded = KidsProgressService(_DbKidsProgressKv(db));
+        expect(await reloaded.totalStars(1), 4);
+        final progress = await reloaded.getProgress(1);
+        expect(progress, hasLength(2));
+        final dog = progress.firstWhere((e) => e.itemKey == 'animal_dog');
+        expect(dog.stars, 3); // MAX rule persisted
+        expect(dog.attempts, 2);
+        await db.close();
+      } finally {
+        try {
+          if (temp.existsSync()) temp.deleteSync(recursive: true);
+        } catch (_) {
+          // A failed test may leave the database open; never mask the
+          // real error.
+        }
+      }
     });
   });
 }
