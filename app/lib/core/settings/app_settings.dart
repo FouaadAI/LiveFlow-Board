@@ -25,6 +25,7 @@ class AppSettings {
     this.speechRateFactor = TtsSpeechRate.defaultFactor,
     this.blindMode = false,
     this.captionsEnabled = true,
+    this.seniorMode = false,
     this.readingRuler = false,
     this.showTransliteration = false,
     this.onboardingDone = false,
@@ -55,6 +56,12 @@ class AppSettings {
   final double speechRateFactor;
   final bool blindMode;
   final bool captionsEnabled;
+
+  /// Senior start screen: when on, the app starts on the reduced,
+  /// extra-large senior home (medication confirm, emergency, daily
+  /// routine, prayer times) instead of the full module grid — the
+  /// Python core's senior mode as the app's start mode (change-set 8).
+  final bool seniorMode;
   final bool readingRuler;
 
   /// Mushaf: show the per-ayah transliteration under the Arabic text.
@@ -107,6 +114,7 @@ class AppSettings {
     double? speechRateFactor,
     bool? blindMode,
     bool? captionsEnabled,
+    bool? seniorMode,
     bool? readingRuler,
     bool? showTransliteration,
     bool? onboardingDone,
@@ -129,6 +137,7 @@ class AppSettings {
           : TtsSpeechRate.clampFactor(speechRateFactor),
       blindMode: blindMode ?? this.blindMode,
       captionsEnabled: captionsEnabled ?? this.captionsEnabled,
+      seniorMode: seniorMode ?? this.seniorMode,
       readingRuler: readingRuler ?? this.readingRuler,
       showTransliteration: showTransliteration ?? this.showTransliteration,
       onboardingDone: onboardingDone ?? this.onboardingDone,
@@ -158,6 +167,7 @@ class AppSettings {
         'speech_rate_factor': speechRateFactor.toString(),
         'blind_mode': blindMode.toString(),
         'captions_enabled': captionsEnabled.toString(),
+        'senior_mode': seniorMode.toString(),
         'reading_ruler': readingRuler.toString(),
         'show_transliteration': showTransliteration.toString(),
         'onboarding_done': onboardingDone.toString(),
@@ -195,6 +205,7 @@ class AppSettings {
       ),
       blindMode: flag('blind_mode', false),
       captionsEnabled: flag('captions_enabled', true),
+      seniorMode: flag('senior_mode', false),
       readingRuler: flag('reading_ruler', false),
       showTransliteration: flag('show_transliteration', false),
       onboardingDone: flag('onboarding_done', false),
@@ -274,6 +285,9 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setCaptions(bool enabled) =>
       update(_value.copyWith(captionsEnabled: enabled));
+
+  Future<void> setSeniorMode(bool enabled) =>
+      update(_value.copyWith(seniorMode: enabled));
 
   Future<void> setReadingRuler(bool enabled) =>
       update(_value.copyWith(readingRuler: enabled));

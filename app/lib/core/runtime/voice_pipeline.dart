@@ -50,6 +50,20 @@ abstract class TtsBackend {
   void setRateFactor(double factor) {}
 }
 
+/// Optional surface of a [TtsBackend] that reports utterance boundaries:
+/// [onSpeakStart] fires with the text when an utterance begins,
+/// [onSpeakEnd] with the same text when it completes (or is cut short by
+/// an error). The composition root hooks the live-captions mirror into
+/// the ONE shared backend through this surface — the Python core does
+/// the same by wrapping `AccessibilityVoiceEngine.announce` in its
+/// VisualAlertEngine, so every spoken line also appears as a caption.
+/// Inner backends of a composite keep the callbacks unset, so an
+/// utterance is reported exactly once, by the outermost backend.
+abstract class TtsUtteranceReporter {
+  void Function(String text)? onSpeakStart;
+  void Function(String text)? onSpeakEnd;
+}
+
 /// Which engine produced an utterance: the local Piper voice from the
 /// installed voice pack or the device (OS) speech engine. Surfaced so
 /// the UI can state honestly which voice spoke — the offline voice is
@@ -120,7 +134,7 @@ abstract class SttBackend {
 
 /// OS TTS fallback via `flutter_tts`. Used when the native Piper runtime is
 /// not available.
-class FlutterTtsBackend implements TtsBackend {
+class FlutterTtsBackend implements TtsBackend, TtsUtteranceReporter {
   FlutterTtsBackend({FlutterTts? tts, double rateFactor = TtsSpeechRate.defaultFactor})
       : _tts = tts ?? FlutterTts(),
         _rateFactor = TtsSpeechRate.clampFactor(rateFactor);
@@ -128,6 +142,12 @@ class FlutterTtsBackend implements TtsBackend {
   final FlutterTts _tts;
   bool _configured = false;
   double _rateFactor;
+
+  @override
+  void Function(String text)? onSpeakStart;
+
+  @override
+  void Function(String text)? onSpeakEnd;
 
   /// The currently applied global speed factor.
   double get rateFactor => _rateFactor;
@@ -156,8 +176,13 @@ class FlutterTtsBackend implements TtsBackend {
 
   @override
   Future<void> speak(String text, {String? lang}) async {
-    await _configure(lang);
-    await _tts.speak(text);
+    onSpeakStart?.call(text);
+    try {
+      await _configure(lang);
+      await _tts.speak(text);
+    } finally {
+      onSpeakEnd?.call(text);
+    }
   }
 
   @override
@@ -283,14 +308,22 @@ class SpeechToTextBackend implements SttBackend {
   }
 }
 
-class FakeTtsBackend implements TtsBackend {
+class FakeTtsBackend implements TtsBackend, TtsUtteranceReporter {
   final List<String> spoken = [];
   final List<double> rateFactors = [];
   int stopCount = 0;
 
   @override
+  void Function(String text)? onSpeakStart;
+
+  @override
+  void Function(String text)? onSpeakEnd;
+
+  @override
   Future<void> speak(String text, {String? lang}) async {
+    onSpeakStart?.call(text);
     spoken.add(text);
+    onSpeakEnd?.call(text);
   }
 
   @override

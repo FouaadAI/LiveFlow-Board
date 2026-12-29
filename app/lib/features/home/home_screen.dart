@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
@@ -84,6 +86,26 @@ class _HomeScreenState extends State<HomeScreen> {
       services.guestSession
           .canAccess(_guestAliases[moduleId] ?? moduleId);
 
+  /// Module id -> the i18n key of its spoken name. In blind-first
+  /// mode, opening a module is confirmed by voice (the Python
+  /// accessibility engine's contract: every central action gets a
+  /// spoken response). With blind mode off the announcer is a no-op.
+  static const Map<String, String> _moduleTitleKeys = {
+    'recipes': 'recipes.title',
+    'mushaf': 'mushaf.title',
+    'adhkar': 'adhkar.title',
+    'kids': 'kids.title',
+    'scribe': 'scribe.title',
+    'emergency': 'emergency.title',
+    'briefing': 'briefing.today',
+    'diary': 'diary.title',
+    'flashcards': 'flashcards.title',
+    'health': 'health.title',
+    'chat': 'chat.title',
+    'prayer': 'prayer.title',
+    'reader': 'reader.title',
+  };
+
   Future<void> _openModule(String moduleId, WidgetBuilder builder) async {
     final services = AppScope.of(context);
     // Guest-mode enforcement point for module navigation: while the
@@ -92,6 +114,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!_guestAllows(services, moduleId)) {
       showAppSnack(context, context.tr('guest.locked_module'));
       return;
+    }
+    final titleKey = _moduleTitleKeys[moduleId];
+    if (titleKey != null) {
+      unawaited(services.announceBlind(context.tr(titleKey)));
     }
     await services.onModuleChanged(moduleId);
     if (!mounted) return;

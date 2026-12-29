@@ -1,9 +1,16 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/runtime/voice_pipeline.dart'
     show TtsEngine, TtsEngineReporter, TtsSpeechRate;
+import '../../core/services/accessibility.dart';
+import '../../core/services/user_backup.dart';
 import '../common/widgets.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -94,6 +101,203 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showAppSnack(context, t('settings.saved'));
   }
 
+  /// Blind-first toggle: the mode confirms ITSELF by voice — turning
+  /// it on speaks the confirmation in the now-active mode; turning it
+  /// off speaks first (while the mode is still on) and then flips.
+  Future<void> _setBlindMode(bool value) async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    if (value) {
+      await services.settingsController.setBlindMode(true);
+      await services.announceBlind(t('a11y.blind_on'), force: true);
+    } else {
+      await services.announceBlind(t('a11y.blind_off'), force: true);
+      await services.settingsController.setBlindMode(false);
+    }
+  }
+
+  /// Captions toggle: enabling shows the caption bar once with its
+  /// own label, so the effect is visible before anything is spoken.
+  Future<void> _setCaptions(bool value) async {
+    final services = AppScope.of(context);
+    final label = context.tr('settings.captions');
+    await services.settingsController.setCaptions(value);
+    if (value) {
+      services.captions.show(label, source: CaptionSource.speech);
+      Future<void>.delayed(const Duration(seconds: 3), () {
+        services.captions.clearSpeech(label);
+      });
+    }
+  }
+
+  // --- User-data backup (change-set 8) --------------------------------
+
+  Future<void> _exportBackup() async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    try {
+      final bytes = await services.exportUserBackup();
+      final now = DateTime.now();
+      String two(int v) => v.toString().padLeft(2, '0');
+      final name =
+          'liveflow-backup-${now.year}${two(now.month)}${two(now.day)}.zip';
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: t('backup.title'),
+        fileName: name,
+        bytes: bytes,
+      );
+      if (!mounted) return;
+      if (path != null) showAppSnack(context, t('backup.export_done'));
+    } catch (_) {
+      if (mounted) showAppSnack(context, t('backup.failed'));
+    }
+  }
+
+  Future<void> _importBackup() async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['zip'],
+      withData: true,
+    );
+    if (!mounted) return;
+    final file = picked?.files.singleOrNull;
+    if (file == null) return;
+    Uint8List? bytes = file.bytes;
+    if (bytes == null && file.path != null) {
+      try {
+        bytes = await File(file.path!).readAsBytes();
+      } catch (_) {
+        bytes = null;
+      }
+    }
+    if (!mounted) return;
+    if (bytes == null) {
+      showAppSnack(context, t('backup.invalid_file'));
+      return;
+    }
+    final BackupInspection inspection;
+    try {
+      inspection = services.inspectUserBackup(bytes);
+    } on BackupException catch (error) {
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        t(switch (error.error) {
+          BackupError.unsupportedVersion => 'backup.unsupported_version',
+          BackupError.checksumMismatch ||
+          BackupError.missingTableData =>
+            'backup.checksum_failed',
+          _ => 'backup.invalid_file',
+        }),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final mode = await _chooseImportMode(inspection);
+    if (mode == null || !mounted) return;
+    if (mode == BackupImportMode.replace) {
+      // Replace deletes the current data first: a second, explicit
+      // confirmation stands between the choice and the deed.
+      final confirmed = await _confirmReplace();
+      if (confirmed != true || !mounted) return;
+    }
+    try {
+      final report = await services.importUserBackup(bytes, mode);
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        mode == BackupImportMode.replace
+            ? t('backup.import_replaced',
+                args: {'rows': '${report.insertedRows}'})
+            : t('backup.import_merged', args: {
+                'added': '${report.insertedRows}',
+                'skipped': '${report.skippedRows}',
+              }),
+      );
+    } catch (_) {
+      if (mounted) showAppSnack(context, t('backup.failed'));
+    }
+  }
+
+  Future<BackupImportMode?> _chooseImportMode(
+    BackupInspection inspection,
+  ) {
+    final t = context.tr;
+    final created = inspection.createdAt?.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final dateText = created == null
+        ? '—'
+        : '${two(created.day)}.${two(created.month)}.${created.year} '
+            '${two(created.hour)}:${two(created.minute)}';
+    return showDialog<BackupImportMode>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t('backup.import_title')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(t('backup.import_info', args: {
+              'date': dateText,
+              'tables': '${inspection.tableCount}',
+              'rows': '${inspection.totalRows}',
+            })),
+            const SizedBox(height: 12),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.merge_type_outlined),
+              title: Text(t('backup.merge')),
+              subtitle: Text(t('backup.merge_hint')),
+              onTap: () =>
+                  Navigator.of(context).pop(BackupImportMode.merge),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.restart_alt),
+              title: Text(t('backup.replace')),
+              subtitle: Text(t('backup.replace_hint')),
+              onTap: () =>
+                  Navigator.of(context).pop(BackupImportMode.replace),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(t('common.cancel')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<bool?> _confirmReplace() {
+    final t = context.tr;
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t('backup.replace_confirm_title')),
+        content: Text(t('backup.replace_confirm_body')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(t('common.cancel')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(t('backup.replace_confirm_action')),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _saveAudio() async {
     final services = AppScope.of(context);
     final t = context.tr;
@@ -175,13 +379,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: Text(t('settings.blind_mode')),
                 value: settings.blindMode,
-                onChanged: (value) => services.settingsController.setBlindMode(value),
+                onChanged: _setBlindMode,
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(t('settings.captions')),
                 value: settings.captionsEnabled,
-                onChanged: (value) => services.settingsController.setCaptions(value),
+                onChanged: _setCaptions,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(t('settings.senior_mode')),
+                value: settings.seniorMode,
+                onChanged: (value) =>
+                    services.settingsController.setSeniorMode(value),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -333,6 +544,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onPressed: _saveAudio,
                 icon: const Icon(Icons.save_outlined),
                 label: Text(t('settings.save')),
+              ),
+            ],
+          ),
+        ),
+        SectionCard(
+          title: t('backup.title'),
+          icon: Icons.save_alt_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t('backup.about'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _exportBackup,
+                    icon: const Icon(Icons.upload_file_outlined),
+                    label: Text(t('backup.export')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _importBackup,
+                    icon: const Icon(Icons.file_download_outlined),
+                    label: Text(t('backup.import')),
+                  ),
+                ],
               ),
             ],
           ),

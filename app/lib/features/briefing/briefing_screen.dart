@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/services/app_services.dart';
+import '../../core/services/briefing_composer.dart';
+import '../../core/services/prayer_service.dart';
+import '../../core/services/senior_mode.dart';
 import '../common/widgets.dart';
 
 class BriefingScreen extends StatefulWidget {
@@ -175,6 +179,16 @@ class _BriefingScreenState extends State<BriefingScreen> {
   List<Map<String, Object?>> _tasks = const [];
   bool _loading = true;
 
+  // Inputs of the composed briefing (change-set 8), loaded with the
+  // rest of the screen's data; the composition itself happens in
+  // build (cheap and pure), so the timer lines stay current.
+  PrayerTimes? _todayTimes;
+  PrayerTimes? _tomorrowTimes;
+  List<({String title, DateTime startAt})> _todaysEvents = const [];
+  int _openTaskCount = 0;
+  List<String> _dueMeds = const [];
+  bool _medsConfirmedToday = false;
+
   @override
   void initState() {
     super.initState();
@@ -190,14 +204,132 @@ class _BriefingScreenState extends State<BriefingScreen> {
 
   Future<void> _load() async {
     final services = AppScope.of(context);
-    final events = await services.db.listUpcomingEvents();
+    final events = await services.db.listUpcomingEvents(limit: 50);
     final tasks = await services.db.listOpenTasks();
+    final openTaskCount = await services.db.countOpenTasks();
+    final now = DateTime.now();
+
+    // Today's appointments for the composed briefing (the events
+    // section below keeps showing the full upcoming list).
+    final todaysEvents = <({String title, DateTime startAt})>[];
+    for (final event in events) {
+      final parsed = DateTime.tryParse((event['start_at'] as String?) ?? '');
+      if (parsed == null) continue;
+      final local = parsed.toLocal();
+      if (local.year == now.year &&
+          local.month == now.month &&
+          local.day == now.day) {
+        todaysEvents.add((
+          title: (event['title'] as String?) ?? '',
+          startAt: local,
+        ));
+      }
+    }
+    todaysEvents.sort((a, b) => a.startAt.compareTo(b.startAt));
+
+    // Prayer times for today/tomorrow; the polar edge (StateError)
+    // honestly drops the prayer section instead of inventing times.
+    PrayerTimes? todayTimes;
+    PrayerTimes? tomorrowTimes;
+    try {
+      final effective = await services.resolvePrayerSettings();
+      const prayerService = PrayerService();
+      final offset = now.timeZoneOffset.inMinutes / 60.0;
+      try {
+        todayTimes = prayerService.prayerTimes(
+          date: now,
+          latitude: effective.latitude,
+          longitude: effective.longitude,
+          method: effective.method,
+          asr: effective.asrJuristic,
+          tzOffsetHours: offset,
+        );
+      } on StateError {
+        todayTimes = null;
+      }
+      try {
+        tomorrowTimes = prayerService.prayerTimes(
+          date: now.add(const Duration(days: 1)),
+          latitude: effective.latitude,
+          longitude: effective.longitude,
+          method: effective.method,
+          asr: effective.asrJuristic,
+          tzOffsetHours: offset,
+        );
+      } on StateError {
+        tomorrowTimes = null;
+      }
+    } catch (_) {
+      todayTimes = null;
+      tomorrowTimes = null;
+    }
+
+    // Medication state from the senior plan (same KV document the
+    // health screen and the alert planner read).
+    var dueMeds = const <String>[];
+    var medsConfirmedToday = false;
+    try {
+      final senior = SeniorModeService(
+        read: services.db.getUpdateState,
+        write: services.db.setUpdateState,
+      );
+      await senior.load();
+      final today = SeniorModeService.dayKey(now);
+      dueMeds = senior.dueMeds(nowHour: now.hour, today: today);
+      medsConfirmedToday = senior.medications.isNotEmpty &&
+          dueMeds.isEmpty &&
+          senior.medications.any(
+            (m) => m.atHour <= now.hour && m.lastConfirmedDay == today,
+          );
+    } catch (_) {
+      dueMeds = const <String>[];
+      medsConfirmedToday = false;
+    }
+
     if (!mounted) return;
     setState(() {
       _events = events;
       _tasks = tasks;
       _loading = false;
+      _todayTimes = todayTimes;
+      _tomorrowTimes = tomorrowTimes;
+      _todaysEvents = todaysEvents;
+      _openTaskCount = openTaskCount;
+      _dueMeds = dueMeds;
+      _medsConfirmedToday = medsConfirmedToday;
     });
+  }
+
+  /// The composed briefing over the loaded inputs + the live timer
+  /// state (change-set 8): real data only, no weather, no model.
+  ComposedBriefing _compose(AppServices services) {
+    final lang = services.settings.lang;
+    final timers = services.timers;
+    return BriefingComposer.compose(
+      BriefingInput(
+        now: DateTime.now(),
+        todayTimes: _todayTimes,
+        tomorrowTimes: _tomorrowTimes,
+        todaysEvents: _todaysEvents,
+        openTaskCount: _openTaskCount,
+        dueMeds: _dueMeds,
+        medsConfirmedToday: _medsConfirmedToday,
+        countdownRemaining:
+            timers.countdownActive ? timers.countdownRemaining : null,
+        sleepRemaining: timers.sleepActive ? timers.sleepRemaining : null,
+      ),
+      resolve: (key, [args]) => services.i18n.resolve(key, lang, args: args),
+      lang: lang,
+    );
+  }
+
+  Future<void> _speakBriefing() async {
+    final services = AppScope.of(context);
+    final composed = _compose(services);
+    await services.tts.speak(
+      composed.spokenText,
+      lang: services.settings.lang,
+    );
   }
 
   Future<void> _addTask() async {
@@ -267,7 +399,6 @@ class _BriefingScreenState extends State<BriefingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  InfoRow(label: t('briefing.weather_offline'), value: t('common.offline')),
                   InfoRow(
                     label: t('common.language'),
                     value: services.i18n.languageName(lang),
@@ -277,6 +408,43 @@ class _BriefingScreenState extends State<BriefingScreen> {
                     value: t('common.offline_ready'),
                   ),
                 ],
+              ),
+            ),
+            // The composed briefing (change-set 8): next prayer,
+            // today's appointments, open tasks, due medications and
+            // running timers — real local data, read-aloud included.
+            // (No weather line: offline there is no weather source,
+            // and the old static placeholder pretended otherwise.)
+            SectionCard(
+              title: t('briefing.today'),
+              icon: Icons.today_outlined,
+              child: ListenableBuilder(
+                listenable: services.timers,
+                builder: (context, _) {
+                  final composed = _compose(services);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_loading)
+                        const LinearProgressIndicator(minHeight: 2)
+                      else
+                        for (final line in composed.lines)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Text(
+                              line,
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                          ),
+                      const SizedBox(height: 6),
+                      FilledButton.icon(
+                        onPressed: _loading ? null : _speakBriefing,
+                        icon: const Icon(Icons.volume_up_outlined),
+                        label: Text(t('briefing.listen')),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
             SectionCard(
@@ -364,10 +532,40 @@ class _BriefingScreenState extends State<BriefingScreen> {
             SectionCard(
               title: t('briefing.prayer'),
               icon: Icons.mosque_outlined,
-              child: Text(
-                t('briefing.offline_note'),
-                style: theme.textTheme.bodySmall,
-              ),
+              child: _loading
+                  ? const LinearProgressIndicator(minHeight: 2)
+                  : _todayTimes == null
+                      ? Text(
+                          t('briefing.prayer_unavailable'),
+                          style: theme.textTheme.bodyMedium,
+                        )
+                      : ListenableBuilder(
+                          listenable: services.timers,
+                          builder: (context, _) {
+                            final composed = _compose(services);
+                            final times = _todayTimes!;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (composed.nextPrayerName != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Text(
+                                      '${t('prayer.next')}: '
+                                      '${composed.nextPrayerName} · '
+                                      '${composed.nextPrayerClock}',
+                                      style: theme.textTheme.titleSmall,
+                                    ),
+                                  ),
+                                for (final name in PrayerTimes.order)
+                                  InfoRow(
+                                    label: t('prayer.$name'),
+                                    value: times.clockForLang(name, lang),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
             ),
           ],
         ),

@@ -325,7 +325,8 @@ class PiperTtsBackend implements TtsBackend {
 /// engine spoke is stamped on every finished utterance (see
 /// [TtsEngineReporter]) so the UI never credits Piper for the device
 /// voice or the other way round.
-class CompositeTtsBackend implements TtsBackend, TtsEngineReporter {
+class CompositeTtsBackend
+    implements TtsBackend, TtsEngineReporter, TtsUtteranceReporter {
   CompositeTtsBackend({required this.primary, required this.fallback});
 
   /// The local Piper backend.
@@ -333,6 +334,16 @@ class CompositeTtsBackend implements TtsBackend, TtsEngineReporter {
 
   /// The device (OS) TTS backend.
   final TtsBackend fallback;
+
+  // Utterance boundaries are reported HERE, once per utterance, not by
+  // the inner backends: the Piper backend can bail out to the fallback
+  // before speaking a single segment, and a caption must mirror the one
+  // utterance the user hears, whichever engine produces it.
+  @override
+  void Function(String text)? onSpeakStart;
+
+  @override
+  void Function(String text)? onSpeakEnd;
 
   TtsEngine? _lastSpokenEngine;
   final StreamController<TtsEngine> _engines =
@@ -352,12 +363,15 @@ class CompositeTtsBackend implements TtsBackend, TtsEngineReporter {
   @override
   Future<void> speak(String text, {String? lang}) async {
     if (text.trim().isEmpty) return;
+    onSpeakStart?.call(text);
     try {
       await primary.speak(text, lang: lang);
       _stamp(TtsEngine.piper);
     } on PiperUnavailableException {
       await fallback.speak(text, lang: lang);
       _stamp(TtsEngine.device);
+    } finally {
+      onSpeakEnd?.call(text);
     }
   }
 

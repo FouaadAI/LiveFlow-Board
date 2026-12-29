@@ -238,6 +238,34 @@ app/lib/
 | Notfall | `liveflow.db` (`emergency_card`) | Karte offline; Anruf/SMS via `url_launcher`-ähnlichem Intent (bewusst nicht als Plugin gebunden; UI zeigt Nummer + Copy) |
 | Sprache | FastRouter + VoicePipeline | OS-STT/TTS-Fallback; LLM nur wenn Modell aktiv + RAM-kompatibel; sonst klare Meldung |
 
+### 4.5 Barrierefreiheit, Backup, Senior-Start, Briefing (Change-Set 8)
+
+- **Untertitel (`captionsEnabled`):** optionale Fläche `TtsUtteranceReporter`
+  an den TTS-Backends; der Composite meldet Start/Ende genau einmal pro
+  Äußerung, `AppServices` verdrahtet die Callbacks auf den
+  `CaptionController` (Einstellungsgate in der Verdrahtung). Die
+  `CaptionBar` hängt im `MaterialApp.builder` über dem Shell-Inhalt.
+  Mushaf-Rezitation meldet über `showRecitationCaption` (eigene Quelle).
+- **Blind-First (`blindMode`):** `BlindAnnouncer` (spricht nur bei
+  aktivem Modus über den gemeinsamen TTS; `force` nur für die
+  Selbstbestätigung des Schalters) + Darstellungseffekte in `app.dart`
+  (Textskalierung ×1,2, vergrößerte Mindestziele im Theme). Keine
+  Touch-Explore-/Earcon-Schicht (Kollision mit TalkBack).
+- **Backup (`core/services/user_backup.dart`):** ZIP, `manifest.json`
+  (Format-ID `liveflow-user-backup`, Format-Version 1, SHA-256 +
+  Zeilenzahl je Tabelle) + `tables/<tabelle>.json`; Ausschlüsse sind
+  im Code begründet und per Test gegen das Schema gewacht. Import:
+  volle Validierung vor dem Schreiben, eine Transaktion, Merge
+  (INSERT OR IGNORE) oder Replace (FK-sichere Reihenfolge).
+- **Senior-Start (`seniorMode`):** `AppShell` rendert bei aktivem
+  Modus `SeniorHomeScreen` als ersten Tab statt `HomeScreen`;
+  Medikamenten-Bestätigung nutzt dieselbe `SeniorModeService`-
+  Verdrahtung (KV + Health-Log + Debouncer) wie der Gesundheits-Screen.
+- **Briefing:** reiner `BriefingComposer` (Daten rein, Zeilen raus,
+  Resolver-Muster wie die Alert-Planner); der Screen sammelt Termine,
+  Aufgabenzahl, Gebetszeiten, Medikamenten- und Timer-Zustand aus den
+  bestehenden Diensten. Kein Wetter (offline nicht vorhanden).
+
 ---
 
 ## 5. Sicherheit, Datenschutz, Offline-Versprechen

@@ -70,6 +70,7 @@ class _MushafScreenState extends State<MushafScreen> {
     final services = _services;
     if (services != null) {
       services.mushafPlayer.removeListener(_onPlayerChanged);
+      services.clearRecitationCaption();
       unawaited(services.mushafPlayer.stop());
     }
     _scrollController.dispose();
@@ -357,8 +358,34 @@ class _MushafScreenState extends State<MushafScreen> {
   /// recitation runs ahead of the paged list, then scrolls the card into
   /// view. Without this the user had to scroll by hand and the translation
   /// of the ayah being heard was usually off-screen.
+  /// Live captions for the recitation (change-set 8): while the player
+  /// plays, the currently recited ayah's Arabic text is mirrored into
+  /// the caption bar; when playback ends, the recitation caption is
+  /// released. The caption service itself honors the captions switch.
+  void _syncRecitationCaption() {
+    final services = _services;
+    if (services == null) return;
+    final player = _player;
+    if (player.isPlaying) {
+      final key = player.currentAyahKey;
+      if (key == null) return;
+      for (final ayah in _ayahs) {
+        if (ayah.ayahKey == key) {
+          services.showRecitationCaption(ayah.textUthmani);
+          return;
+        }
+      }
+    } else if (player.state == MushafAudioState.idle ||
+        player.state == MushafAudioState.error ||
+        player.state == MushafAudioState.unavailable ||
+        player.state == MushafAudioState.missing) {
+      services.clearRecitationCaption();
+    }
+  }
+
   void _onPlayerChanged() {
     final player = _player;
+    _syncRecitationCaption();
     // Audio focus: recitation starting silences any running TTS utterance
     // (Arabic or translation) — the two voices must never talk over each
     // other. The reverse direction (a speak button pausing the
@@ -398,6 +425,7 @@ class _MushafScreenState extends State<MushafScreen> {
       }
       if (!mounted) return;
       _followedAyahKey = ayahKey;
+      _syncRecitationCaption();
       _scrollToward(ayahKey, 160);
     } finally {
       _following = false;

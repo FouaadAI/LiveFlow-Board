@@ -109,6 +109,16 @@ void main() {
           .evaluate()
           .isNotEmpty,
     );
+    // The no-events text is visible from the first frame, before the
+    // screen's load finishes; the load indicators (briefing summary,
+    // tasks, prayer cards) animate until then and would starve any
+    // pumpAndSettle in the test body. Wait for the load to complete —
+    // the interactions below start from a settled screen, like on a
+    // real device where the load takes milliseconds.
+    await settleUntil(
+      tester,
+      () => find.byType(LinearProgressIndicator).evaluate().isEmpty,
+    );
   }
 
   setUp(() async {

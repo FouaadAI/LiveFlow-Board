@@ -32,6 +32,7 @@ import '../runtime/whisper_stt.dart';
 import '../settings/app_settings.dart';
 import '../settings/token_store.dart';
 import '../update/update_engine.dart';
+import 'accessibility.dart';
 import 'alert_planner.dart';
 import 'chat_history.dart';
 import 'guest_session.dart';
@@ -42,6 +43,7 @@ import 'prayer_service.dart';
 import 'senior_mode.dart';
 import 'step_session.dart';
 import 'timer_service.dart';
+import 'user_backup.dart';
 
 class StorageUsage {
   const StorageUsage({
@@ -126,6 +128,9 @@ class AppServices {
     required this.notifications,
     required this.scheduler,
     required this.timers,
+    required this.captions,
+    required this.announcer,
+    required this.backup,
     required PackManifest bundledManifest,
     PackManifest? remoteManifest,
     required this.sessionId,
@@ -177,6 +182,17 @@ class AppServices {
 
   /// Voice countdown + sleep timer state (display mirror + effects).
   final TimerService timers;
+
+  /// Live-caption bar state: the text currently being spoken (or
+  /// recited), mirrored while `captionsEnabled` is on (change-set 8).
+  final CaptionController captions;
+
+  /// Blind-first spoken confirmations for central actions; a no-op
+  /// while `blindMode` is off (change-set 8).
+  final BlindAnnouncer announcer;
+
+  /// User-data backup (export/import of the user DB, change-set 8).
+  final UserBackupService backup;
 
   /// Last error seen while deriving alert plans, if any. Planning is
   /// best-effort infrastructure: a failure degrades to "no alerts
@@ -327,6 +343,27 @@ class AppServices {
     // Diary, Senior, Emergency, Mushaf, voice answers) uses the same,
     // deliberately slower tempo.
     ttsBackend.setRateFactor(settingsController.value.speechRateFactor);
+    // Live captions (change-set 8): the shared backend reports its
+    // utterance boundaries; while captions are enabled, the spoken text
+    // is mirrored into the caption bar — the Python core's
+    // VisualAlertEngine wrapping announce(), on the app's TTS path.
+    final captions = CaptionController();
+    if (ttsBackend is TtsUtteranceReporter) {
+      final reporter = ttsBackend as TtsUtteranceReporter;
+      reporter.onSpeakStart = (text) {
+        if (settingsController.value.captionsEnabled) {
+          captions.show(text, source: CaptionSource.speech);
+        }
+      };
+      reporter.onSpeakEnd = captions.clearSpeech;
+    }
+    // Blind-first spoken confirmations (change-set 8), gated on the
+    // persisted blindMode flag at call time.
+    final announcer = BlindAnnouncer(
+      tts: ttsBackend,
+      enabled: () => settingsController.value.blindMode,
+      lang: () => settingsController.value.lang,
+    );
     // One shared speech-to-text service for the whole app (voice sheet,
     // Scribe dictation, chat input): the local Whisper model when its
     // pack is installed, the device recognizer as the honest fallback.
@@ -481,6 +518,9 @@ class AppServices {
       notifications: notifications,
       scheduler: scheduler,
       timers: timers,
+      captions: captions,
+      announcer: announcer,
+      backup: UserBackupService(db),
       bundledManifest: bundledManifest,
       remoteManifest: remoteManifest,
       sessionId: sessionId,
@@ -1019,6 +1059,50 @@ class AppServices {
     tts.setRateFactor(settings.speechRateFactor);
   }
 
+  /// Blind-first spoken confirmation of a central action (change-set
+  /// 8). A strict no-op while blind mode is off, so call sites never
+  /// branch on the setting; [force] is for the blind-mode toggle
+  /// itself, whose on/off confirmations must be heard either way.
+  Future<void> announceBlind(String text, {bool force = false}) =>
+      announcer.announce(text, force: force);
+
+  /// Publishes a recitation caption (the ayah currently being played),
+  /// honoring the persisted captions switch. Speech captions do not go
+  /// through here — they are wired to the TTS backend's utterance
+  /// callbacks in [bootstrap].
+  void showRecitationCaption(String text) {
+    if (!settings.captionsEnabled) return;
+    captions.show(text, source: CaptionSource.recitation);
+  }
+
+  /// Ends the recitation caption (playback stopped / screen left).
+  void clearRecitationCaption() =>
+      captions.clearSource(CaptionSource.recitation);
+
+  /// Builds the user-data backup file (ZIP bytes) for saving/sharing.
+  Future<Uint8List> exportUserBackup() => backup.buildArchive();
+
+  /// Verifies a backup file and reports its content, without changing
+  /// anything. Throws [BackupException] with the precise reason.
+  BackupInspection inspectUserBackup(Uint8List bytes) =>
+      backup.inspect(bytes);
+
+  /// Imports a verified backup (merge or replace — see
+  /// [UserBackupService]) and then re-reads everything the import may
+  /// have changed: settings, the guest-session lock state and the
+  /// derived alert plans (prayer/medication/calendar).
+  Future<BackupImportReport> importUserBackup(
+    Uint8List bytes,
+    BackupImportMode mode,
+  ) async {
+    final report = await backup.import(bytes, mode: mode);
+    await settingsController.load();
+    await syncVoiceSettings();
+    await guestSession.restore();
+    await refreshScheduledAlerts();
+    return report;
+  }
+
   Future<StorageUsage> storageUsage() async {
     final installedRows = await db.listInstalledPacks();
     var packBytes = 0;
@@ -1086,6 +1170,7 @@ class AppServices {
   }
 
   Future<void> shutdown() async {
+    captions.clear();
     guestSession.dispose();
     await lifecycleCoordinator.onShutdown();
     try {

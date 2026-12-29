@@ -6,6 +6,84 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Change-Set 8: Ehrlichkeit & Start (tote Schalter belebt, Daten-Backup, Senior-Start, echtes Morgen-Briefing) – 2026-12-29:
+
+- **Blind-First-Modus wirkt jetzt:** Der bisher nur gespeicherte
+  Schalter `blindMode` hat echtes Verhalten entlang der Kern-Semantik
+  (Blind-First / `AccessibilityVoiceEngine`): zentrale Aktionen werden
+  über den gemeinsamen TTS-Dienst zusätzlich gesprochen bestätigt
+  (Modulöffnungen auf dem Start-Screen, Medikamenten-Bestätigung im
+  Senior-Start, der Schalter selbst beim Ein-/Ausschalten), und die
+  Darstellung wird vergrößert (Textskalierung ×1,2 zusätzlich,
+  Mindest-Berührungsziele 56–64 px). Neuer `BlindAnnouncer` im
+  Kompositions-Root; Ankündigungen sind best-effort und nie
+  funktionsblockierend. Die vollständige Touch-Explore-/Earcon-Schicht
+  des Kerns wird bewusst NICHT nachgebaut (sie würde mit TalkBack /
+  dem Framework kollidieren) — ehrliche Teilmenge, per Widget-Test
+  bewiesen (Skalierung, Zielgrößen, gesprochene Titel; ohne den Modus
+  bleibt alles stumm).
+- **Untertitel wirken jetzt:** `captionsEnabled` zeigt während jeder
+  Sprachausgabe (Reader/Mushaf/Adhkar/Voice — alles läuft über den
+  einen TTS-Dienst) den aktuell gesprochenen Text als sichtbare
+  Untertitel-Zeile am unteren Bildschirmrand (Kern-Semantik:
+  `VisualAlertEngine.bind_voice`). Technisch als optionale
+  Reporter-Fläche (`TtsUtteranceReporter`) an den Backends — der
+  Composite meldet genau einmal pro Äußerung, das Piper-Backend
+  meldet als inneres Backend bewusst nicht selbst. Rezitation im
+  Mushaf läuft über dieselbe Zeile (eigene Quelle, arabischer
+  Ayah-Text, folgt der Wiedergabe). Beim Einschalten in den
+  Einstellungen zeigt die Zeile einmal ihre eigene Beschriftung als
+  Sichtprobe.
+- **Nutzerdaten-Backup (Export + Import):** Eine Datei (ZIP mit
+  versioniertem `manifest.json` — Format-ID `liveflow-user-backup`,
+  Format-Version 1, App-Schema-Version, pro Tabelle Zeilenzahl +
+  SHA-256 — und einem JSON-Dokument pro Tabelle; BLOBs base64).
+  Exportiert wird der gesamte Nutzerdaten-Bestand (Tagebuch inkl.
+  Embeddings, Listen, Lesezeichen, Chat-Verlauf, Einstellungen,
+  Fortschritte u. a.); dokumentiert ausgenommen sind nur
+  Installations-/Download-Zustand, Laufzeit-Logs/Telemetrie und
+  abgeleitete Seed-Daten (Packs/Modelle sind erneut ladbar) — ein
+  Test wacht darüber, dass JEDE Schema-Tabelle exportiert oder
+  ausdrücklich ausgenommen ist. Import validiert vollständig VOR
+  jedem Schreiben (Archivform, Manifest, Formatversion — neuere
+  wird abgelehnt —, Prüfsummen und Zeilenzahlen) und schreibt in
+  EINER Transaktion. Zusammenführen (Standard: INSERT OR IGNORE,
+  Bestehendes gewinnt, exakte Zählung im Ergebnis) oder Ersetzen
+  (nur nach zweiter, ausdrücklicher Bestätigung; FK-sichere
+  Reihenfolge). Unbekannte Tabellen aus älteren Backups werden
+  übersprungen und berichtet, nie erfunden. 100 % offline; Export
+  über den System-Speichern-Dialog, Import über den Dateiwähler.
+  Roundtrip-Test: Export → frische DB → Import → Dokumente
+  identisch (inkl. BLOB).
+- **Senior-Start-Screen:** Neue Einstellung `seniorMode`: Ist sie
+  aktiv, startet die App auf einem ruhigen Senior-Start (große
+  Medikamenten-Karte mit der ECHTEN Bestätigungsstrecke — derselbe
+  Dienst, dieselbe Health-Log-Verdrahtung, derselbe
+  CalmTouch-Debouncer wie im Gesundheits-Screen — plus XL-Kacheln
+  für Notfall, Tagesroutine und Gebetszeiten mit nächstem Gebet).
+  Ohne Senior-Modus bleibt der bisherige Start unverändert; die
+  Bottom-Navigation bleibt in beiden Fällen gleich, die
+  Einstellungen zum Ausschalten also erreichbar. Im Gast-Modus
+  bleiben Medikamenten-Karte und Routine-Kachel verborgen
+  (persönliche Daten), Notfall und Gebetszeiten bleiben. Per Test
+  bewiesen, dass der Start vom Schalter abhängt.
+- **Echtes Morgen-Briefing:** Der Briefing-Screen stellt den Tag aus
+  lokalen Daten zusammen (reiner `BriefingComposer`, Vorlagen in der
+  App-Sprache): nächstes Gebet (gleiche Regel wie der Gebets-Screen,
+  inkl. Fajr morgen), heutige Kalender-Termine, exakte Zahl offener
+  Aufgaben, fällige bzw. bestätigte Medikamente, laufende Timer —
+  als Karten-Zeilen und per Button vorgelesen (gesprochener Text =
+  exakt die zusammengestellten Zeilen). Abschnitte ohne Daten werden
+  übersprungen statt erfunden. Die bisherige statische Wetter-Zeile
+  ist entfernt: Offline gibt es keine Wetterquelle, und die Zeile
+  tat so, als gäbe es eine. Abweichung vom Kern-Briefing
+  dokumentiert: Scribe-Tagesimpuls und Gerätezustand sind nicht Teil
+  dieses Sets (Gerätezustand steht bereits auf dem Start-Screen).
+- **i18n:** 36 neue Keys × 40 Sprachen (u. a. `backup.*`,
+  `briefing.*`-Zeilenvorlagen, `a11y.blind_on/off`,
+  `settings.senior_mode`, `senior.next_medication/med_confirmed`),
+  Paritäts-Test grün.
+
 Change-Set 7: Inhalte II (Rezept-Kategorien + Einkaufsliste, Reader-Dateiimport) – 2026-12-29:
 
 - **Rezept-Filter nach Küche und Kategorie:** Der Rezepte-Screen filtert

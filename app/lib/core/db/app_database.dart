@@ -815,6 +815,16 @@ class AppDatabase {
         limit: limit,
       );
 
+  /// The exact number of open (not-done) list items — the briefing's
+  /// task line must state the real count, not the length of a
+  /// display-limited list.
+  Future<int> countOpenTasks() async {
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) AS c FROM lists_items WHERE is_done = 0',
+    );
+    return (rows.first['c'] as num).toInt();
+  }
+
   Future<int> addTask({
     required String title,
     String listType = 'todo',

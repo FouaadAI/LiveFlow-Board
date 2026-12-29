@@ -6,6 +6,7 @@ import '../../core/services/guest_session.dart';
 import '../common/widgets.dart';
 import '../home/home_screen.dart';
 import '../models/models_screen.dart';
+import '../senior/senior_home_screen.dart';
 import '../settings/settings_screen.dart';
 import '../storage/storage_screen.dart';
 import '../updates/updates_screen.dart';
@@ -84,7 +85,12 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final t = context.tr;
-    final guest = AppScope.of(context).guestSession;
+    final scope = AppScope.of(context);
+    final guest = scope.guestSession;
+    // Senior start screen (change-set 8): with the senior mode on,
+    // the home tab IS the reduced senior home; the full module grid
+    // returns the moment the mode is switched off in the settings.
+    final seniorMode = scope.settings.seniorMode;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -124,7 +130,9 @@ class _AppShellState extends State<AppShell> {
               child: IndexedStack(
                 index: _index,
                 children: [
-                  HomeScreen(onOpenTab: _select),
+                  seniorMode
+                      ? SeniorHomeScreen(onOpenTab: _select)
+                      : HomeScreen(onOpenTab: _select),
                   const ModelsScreen(),
                   const UpdatesScreen(),
                   const StorageScreen(),
