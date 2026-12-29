@@ -48,6 +48,12 @@ dependencies:
   flutter_local_notifications: 18.0.1
   timezone: 0.10.1
   flutter_timezone: ^4.1.0
+  # Reader file import (change-set 7): the system file picker (Android
+  # document picker, no storage permission, fully offline) and a real XML
+  # parser for the EPUB container/OPF metadata. EPUB chapter text itself
+  # is extracted by the app's own XHTML-to-text converter.
+  file_picker: 8.3.7
+  xml: 7.0.1
 
 dev_dependencies:
   flutter_test:

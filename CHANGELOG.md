@@ -6,6 +6,60 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Change-Set 7: Inhalte II (Rezept-Kategorien + Einkaufsliste, Reader-Dateiimport) – 2026-12-29:
+
+- **Rezept-Filter nach Küche und Kategorie:** Der Rezepte-Screen filtert
+  jetzt zusätzlich zur Sprache (Stufe 0) nach `cuisine` und `category`.
+  Datenlage am echten Bestand gemessen (86.970 Rezepte): `cuisine` ist
+  zu 100 % gefüllt (39 Werte — international/turkish/italian u. a.) und
+  ist die primäre Dimension; ihre Labels laufen über i18n-Keys
+  (`recipes.cuisine_<slug>`, alle 39 Werte × 40 Sprachen). `category`
+  ist nur zu 17,8 % gefüllt (324 quellsprachliche Folksonomie-Werte,
+  v. a. italienischer und türkischer Korpus; englischer Korpus 0,8 %) —
+  die Werte werden ehrlich als gespeicherte Datenwerte gezeigt, nicht
+  übersetzt. Filter wirken auf JEDEM Suchpfad identisch (Blättern,
+  FTS5, LIKE-Fallback, Alias-Treffer), Trefferzahl (`countRecipes`) und
+  Paginierung folgen denselben Filtern — Suche und Zählung können
+  nicht auseinanderlaufen. Facetten-Listen (`listRecipeCuisines` /
+  `listRecipeCategories`) liefern Werte mit Trefferzahlen, sprach- und
+  küchenabhängig eingeschränkt.
+- **Rezept → Einkaufsliste:** Im Rezept-Detail übernimmt ein Button
+  alle Zutaten mit den Mengen der gewählten Portionszahl (Skalierung
+  des Detail-Sheets) in die eine Einkaufsliste der App — dasselbe
+  `lists_items`-Modell (`list_type='shopping'`), das auch der
+  Voice-Intent `lists_add` und der Briefing-Screen nutzen (neuer
+  Dienst `recipe_shopping.dart`). Gleiche Zutat (titelgleich,
+  groß-/kleinschreibungsunabhängig) mit gleicher Einheit wird
+  zusammengeführt (Mengen addiert, nie still überschrieben);
+  einheitenlose Duplikate zählen als zusammengeführt ohne
+  Mengenänderung; nicht summierbare Fälle (andere Einheit, erledigte
+  Zeile) werden als neue Position übernommen — nichts geht verloren.
+  Bestätigung nennt die Zahl der übernommenen Positionen (plus
+  Zusammenführungen). `AppDatabase.addTask` schreibt jetzt die
+  übergebene Sprachkennung statt hartkodiert `'en'`.
+- **Reader-Dateiimport:** Neuer Import im Reader-Screen über
+  `file_picker` (8.3.7, MIT, reiner Plattform-Picker ohne
+  Netzfunktion): **TXT** (UTF-8, BOM-tolerant), **Markdown** (ATX-
+  Überschriften-Marker entfernt) und **EPUB** (echtes Parsing in
+  reinem Dart: ZIP via `archive`, Container/OPF via `xml` 7.0.1,
+  Spine-Reihenfolge, Kapitel aus den XHTML-Dokumenten mit eigener
+  Textkonvertierung inkl. Entity-Dekodierung; Metadaten
+  Titel/Autor/Sprache aus dem Dublin Core). Importierte Bücher sind
+  normale Bibliotheks-Bücher: Satz-Split, Positionspersistenz,
+  Vorlesen und Clips funktionieren unverändert. Nicht persistiert
+  werden Kapitel-Titel (die Satz-Tabelle hat keine Titel-Spalte; nur
+  der Kapitel-Split wird gespeichert).
+- **PDF ehrlich korrigiert:** `ReaderService.bookFormats` versprach
+  bisher `pdf`, ohne dass je ein Extraktionsweg existierte. Es gibt
+  keinen sauberen offline-fähigen Open-Source-Weg in reinem Dart;
+  der einzige realistische Kandidat (`syncfusion_flutter_pdf`,
+  kommerziell, Community License ausstehend) ist als
+  Betreiber-Entscheidung in `docs/licenses_and_sources.md` vermerkt.
+  `bookFormats` ist auf `['txt', 'epub', 'md']` korrigiert.
+- **i18n:** 50 neue Keys × 40 Sprachen (gesamt 1.053 Keys), darunter
+  die 39 Küchen-Labels und alle Filter-/Import-Texte; Paritäts-Test
+  grün. Küchen-Adjektive sind nicht muttersprachlich korrekturgelesen.
+
 CI-Fix zu Change-Set 6 – 2026-12-29:
 
 - **Veraltete Test-Erwartung korrigiert:** Der Fresh-Open-Test in

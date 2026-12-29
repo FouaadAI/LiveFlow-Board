@@ -43,6 +43,81 @@ class RecipeSummary {
       );
 }
 
+/// One value of a recipe filter dimension (cuisine or category) with the
+/// number of recipes carrying it in the queried scope.
+class RecipeFacet {
+  const RecipeFacet({required this.value, required this.count});
+
+  final String value;
+  final int count;
+}
+
+/// The recipe scope restrictions shared by search/count: the language
+/// scope from `_recipeSource` plus the optional cuisine/category filter
+/// (change-set 7). Builds the SQL fragments for plain `recipes` queries
+/// and for queries where the table is joined as `r`, so every query path
+/// applies exactly the same restrictions in the same argument order
+/// (language, cuisine, category).
+class _RecipeFilter {
+  const _RecipeFilter({
+    required this.filtered,
+    required this.filterLang,
+    this.cuisine,
+    this.category,
+  });
+
+  final bool filtered;
+  final String? filterLang;
+  final String? cuisine;
+  final String? category;
+
+  /// All restriction values in SQL order.
+  List<Object?> get args => [
+        if (filtered) filterLang,
+        if (cuisine != null) cuisine,
+        if (category != null) category,
+      ];
+
+  /// Only the cuisine/category values (no language) — for queries whose
+  /// rows are already language-scoped by construction (alias id lookup).
+  List<Object?> get dimensionArgs => [
+        if (cuisine != null) cuisine,
+        if (category != null) category,
+      ];
+
+  List<String> get _plainConditions => [
+        if (filtered) 'lang_code = ?',
+        if (cuisine != null) 'cuisine = ?',
+        if (category != null) 'category = ?',
+      ];
+
+  List<String> get _joinedConditions => [
+        if (filtered) 'r.lang_code = ?',
+        if (cuisine != null) 'r.cuisine = ?',
+        if (category != null) 'r.category = ?',
+      ];
+
+  /// Full condition list for a bare `WHERE` on `recipes` ('' when empty).
+  String get plainWhere => _plainConditions.join(' AND ');
+
+  /// ' AND ...' suffix for plain queries that already carry a condition.
+  String get plainAnd =>
+      _plainConditions.isEmpty ? '' : ' AND ${_plainConditions.join(' AND ')}';
+
+  /// ' AND ...' suffix for queries where `recipes` is joined as `r`.
+  String get joinedAnd =>
+      _joinedConditions.isEmpty ? '' : ' AND ${_joinedConditions.join(' AND ')}';
+
+  /// ' AND ...' suffix with only the cuisine/category conditions.
+  String get dimensionPlainAnd {
+    final conditions = [
+      if (cuisine != null) 'cuisine = ?',
+      if (category != null) 'category = ?',
+    ];
+    return conditions.isEmpty ? '' : ' AND ${conditions.join(' AND ')}';
+  }
+}
+
 class RecipeDetail {
   const RecipeDetail({
     required this.summary,
@@ -578,21 +653,41 @@ class ContentRepository {
     String query, {
     required bool filtered,
     String? filterLang,
+    String? cuisine,
+    String? category,
   }) async {
     try {
       final like = '%$query%';
-      final rows = filtered
-          ? await db.rawQuery(
-              'SELECT DISTINCT a.recipe_id AS id FROM recipe_aliases a '
-              'JOIN recipes r ON r.id = a.recipe_id '
-              'WHERE a.alias_title LIKE ? AND r.lang_code = ?',
-              [like, filterLang],
-            )
-          : await db.rawQuery(
-              'SELECT DISTINCT recipe_id AS id FROM recipe_aliases '
-              'WHERE alias_title LIKE ?',
-              [like],
-            );
+      // The join variant applies whenever any recipe-side restriction
+      // (language scope, cuisine, category) must hold for the alias hit.
+      if (filtered || cuisine != null || category != null) {
+        final conditions = <String>['a.alias_title LIKE ?'];
+        final args = <Object?>[like];
+        if (filtered) {
+          conditions.add('r.lang_code = ?');
+          args.add(filterLang);
+        }
+        if (cuisine != null) {
+          conditions.add('r.cuisine = ?');
+          args.add(cuisine);
+        }
+        if (category != null) {
+          conditions.add('r.category = ?');
+          args.add(category);
+        }
+        final rows = await db.rawQuery(
+          'SELECT DISTINCT a.recipe_id AS id FROM recipe_aliases a '
+          'JOIN recipes r ON r.id = a.recipe_id '
+          'WHERE ${conditions.join(' AND ')}',
+          args,
+        );
+        return rows.map((r) => (r['id'] as num).toInt()).toList();
+      }
+      final rows = await db.rawQuery(
+        'SELECT DISTINCT recipe_id AS id FROM recipe_aliases '
+        'WHERE alias_title LIKE ?',
+        [like],
+      );
       return rows.map((r) => (r['id'] as num).toInt()).toList();
     } catch (_) {
       return const [];
@@ -610,9 +705,16 @@ class ContentRepository {
   /// installed language pack serves them, otherwise the base stock is
   /// filtered (`lang_code = ?`, Python parity). Alias titles from
   /// `recipe_aliases` are merged into the first page of a search.
+  ///
+  /// [cuisine]/[category] (change-set 7) restrict to one value of the
+  /// respective stock dimension; they combine with the query and the
+  /// language scope and apply to every path below (browse, FTS, LIKE
+  /// fallback, alias merge) exactly as in [countRecipes].
   Future<List<RecipeSummary>> searchRecipes(
     String query, {
     String? langCode,
+    String? cuisine,
+    String? category,
     int limit = recipePageSize,
     int offset = 0,
   }) async {
@@ -620,57 +722,43 @@ class ContentRepository {
     final db = source.db;
     if (db == null) return const [];
     final q = query.trim();
+    final filter = _RecipeFilter(
+      cuisine: cuisine,
+      category: category,
+      filtered: source.filtered,
+      filterLang: source.filterLang,
+    );
     if (q.isEmpty) {
-      final rows = source.filtered
-          ? await db.rawQuery(
-              'SELECT $_recipeColumns FROM recipes WHERE lang_code = ? '
-              'ORDER BY id LIMIT ? OFFSET ?',
-              [source.filterLang, limit, offset],
-            )
-          : await db.rawQuery(
-              'SELECT $_recipeColumns FROM recipes '
-              'ORDER BY id LIMIT ? OFFSET ?',
-              [limit, offset],
-            );
+      final where = filter.plainWhere;
+      final rows = await db.rawQuery(
+        'SELECT $_recipeColumns FROM recipes'
+        '${where.isEmpty ? '' : ' WHERE $where'} '
+        'ORDER BY id LIMIT ? OFFSET ?',
+        [...filter.args, limit, offset],
+      );
       return rows.map(RecipeSummary.fromRow).toList();
     }
     final terms = _ftsTerms(q);
     List<RecipeSummary> main;
     try {
-      final rows = source.filtered
-          ? await db.rawQuery(
-              'SELECT r.id, r.title, r.summary, r.cuisine, r.category, '
-              'r.prep_minutes, r.cook_minutes, r.servings, r.difficulty, '
-              'r.lang_code FROM recipes_fts '
-              'JOIN recipes r ON r.id = recipes_fts.recipe_id '
-              'WHERE recipes_fts MATCH ? AND r.lang_code = ? '
-              'ORDER BY rank, r.id LIMIT ? OFFSET ?',
-              [terms, source.filterLang, limit, offset],
-            )
-          : await db.rawQuery(
-              'SELECT r.id, r.title, r.summary, r.cuisine, r.category, '
-              'r.prep_minutes, r.cook_minutes, r.servings, r.difficulty, '
-              'r.lang_code FROM recipes_fts '
-              'JOIN recipes r ON r.id = recipes_fts.recipe_id '
-              'WHERE recipes_fts MATCH ? ORDER BY rank, r.id LIMIT ? OFFSET ?',
-              [terms, limit, offset],
-            );
+      final rows = await db.rawQuery(
+        'SELECT r.id, r.title, r.summary, r.cuisine, r.category, '
+        'r.prep_minutes, r.cook_minutes, r.servings, r.difficulty, '
+        'r.lang_code FROM recipes_fts '
+        'JOIN recipes r ON r.id = recipes_fts.recipe_id '
+        'WHERE recipes_fts MATCH ?${filter.joinedAnd} '
+        'ORDER BY rank, r.id LIMIT ? OFFSET ?',
+        [terms, ...filter.args, limit, offset],
+      );
       main = rows.map(RecipeSummary.fromRow).toList();
     } catch (_) {
       final like = '%$q%';
-      final rows = source.filtered
-          ? await db.rawQuery(
-              'SELECT $_recipeColumns FROM recipes '
-              'WHERE (title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ?) '
-              'AND lang_code = ? ORDER BY id LIMIT ? OFFSET ?',
-              [like, like, like, source.filterLang, limit, offset],
-            )
-          : await db.rawQuery(
-              'SELECT $_recipeColumns FROM recipes '
-              'WHERE title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ? '
-              'ORDER BY id LIMIT ? OFFSET ?',
-              [like, like, like, limit, offset],
-            );
+      final rows = await db.rawQuery(
+        'SELECT $_recipeColumns FROM recipes '
+        'WHERE (title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ?)'
+        '${filter.plainAnd} ORDER BY id LIMIT ? OFFSET ?',
+        [like, like, like, ...filter.args, limit, offset],
+      );
       main = rows.map(RecipeSummary.fromRow).toList();
     }
     if (offset == 0) {
@@ -679,15 +767,17 @@ class ContentRepository {
         q,
         filtered: source.filtered,
         filterLang: source.filterLang,
+        cuisine: cuisine,
+        category: category,
       );
       final seen = main.map((r) => r.id).toSet();
       final missing = aliasIds.where((id) => !seen.contains(id)).toList();
       if (missing.isNotEmpty) {
         final placeholders = List.filled(missing.length, '?').join(',');
         final rows = await db.rawQuery(
-          'SELECT $_recipeColumns FROM recipes WHERE id IN ($placeholders) '
-          'ORDER BY id',
-          missing,
+          'SELECT $_recipeColumns FROM recipes WHERE id IN ($placeholders)'
+          '${filter.dimensionPlainAnd} ORDER BY id',
+          [...missing, ...filter.dimensionArgs],
         );
         main = [...main, ...rows.map(RecipeSummary.fromRow)];
       }
@@ -697,52 +787,52 @@ class ContentRepository {
 
   /// Total number of recipes matching [query] across the whole stock —
   /// the same search space as [searchRecipes] (including alias-only
-  /// matches), never capped.
-  Future<int> countRecipes(String query, {String? langCode}) async {
+  /// matches), never capped. [cuisine]/[category] restrict exactly as in
+  /// [searchRecipes].
+  Future<int> countRecipes(
+    String query, {
+    String? langCode,
+    String? cuisine,
+    String? category,
+  }) async {
     final source = _recipeSource(langCode);
     final db = source.db;
     if (db == null) return 0;
     final q = query.trim();
+    final filter = _RecipeFilter(
+      cuisine: cuisine,
+      category: category,
+      filtered: source.filtered,
+      filterLang: source.filterLang,
+    );
     if (q.isEmpty) {
-      final rows = source.filtered
-          ? await db.rawQuery(
-              'SELECT COUNT(*) AS c FROM recipes WHERE lang_code = ?',
-              [source.filterLang],
-            )
-          : await db.rawQuery('SELECT COUNT(*) AS c FROM recipes');
+      final where = filter.plainWhere;
+      final rows = await db.rawQuery(
+        'SELECT COUNT(*) AS c FROM recipes'
+        '${where.isEmpty ? '' : ' WHERE $where'}',
+        filter.args,
+      );
       return (rows.first['c'] as int?) ?? 0;
     }
     final like = '%$q%';
     var mainCount = 0;
     var ftsOk = true;
     try {
-      final rows = source.filtered
-          ? await db.rawQuery(
-              'SELECT COUNT(*) AS c FROM recipes_fts '
-              'JOIN recipes r ON r.id = recipes_fts.recipe_id '
-              'WHERE recipes_fts MATCH ? AND r.lang_code = ?',
-              [_ftsTerms(q), source.filterLang],
-            )
-          : await db.rawQuery(
-              'SELECT COUNT(*) AS c FROM recipes_fts '
-              'WHERE recipes_fts MATCH ?',
-              [_ftsTerms(q)],
-            );
+      final rows = await db.rawQuery(
+        'SELECT COUNT(*) AS c FROM recipes_fts '
+        'JOIN recipes r ON r.id = recipes_fts.recipe_id '
+        'WHERE recipes_fts MATCH ?${filter.joinedAnd}',
+        [_ftsTerms(q), ...filter.args],
+      );
       mainCount = (rows.first['c'] as int?) ?? 0;
     } catch (_) {
       ftsOk = false;
-      final rows = source.filtered
-          ? await db.rawQuery(
-              'SELECT COUNT(*) AS c FROM recipes '
-              'WHERE (title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ?) '
-              'AND lang_code = ?',
-              [like, like, like, source.filterLang],
-            )
-          : await db.rawQuery(
-              'SELECT COUNT(*) AS c FROM recipes '
-              'WHERE title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ?',
-              [like, like, like],
-            );
+      final rows = await db.rawQuery(
+        'SELECT COUNT(*) AS c FROM recipes '
+        'WHERE (title LIKE ? OR summary LIKE ? OR ingredients_json LIKE ?)'
+        '${filter.plainAnd}',
+        [like, like, like, ...filter.args],
+      );
       mainCount = (rows.first['c'] as int?) ?? 0;
     }
     // Alias-only matches: alias hits whose recipe the main search missed.
@@ -756,13 +846,12 @@ class ContentRepository {
       final args = <Object?>[
         like,
         if (ftsOk) _ftsTerms(q) else ...[like, like, like],
-        if (source.filtered) source.filterLang,
+        ...filter.args,
       ];
       final rows = await db.rawQuery(
         'SELECT COUNT(*) AS c FROM recipe_aliases a '
         'JOIN recipes r ON r.id = a.recipe_id '
-        'WHERE a.alias_title LIKE ? AND $notIn'
-        '${source.filtered ? ' AND r.lang_code = ?' : ''}',
+        'WHERE a.alias_title LIKE ? AND $notIn${filter.joinedAnd}',
         args,
       );
       aliasOnly = (rows.first['c'] as int?) ?? 0;
@@ -770,6 +859,90 @@ class ContentRepository {
       aliasOnly = 0;
     }
     return mainCount + aliasOnly;
+  }
+
+  /// The cuisine values present in the recipe scope for [langCode], each
+  /// with its recipe count, most frequent first. Measured on the shipped
+  /// stock (2026-12-29): `cuisine` is filled for 100% of the 86,970
+  /// recipes with 39 distinct values — a complete filter dimension.
+  /// Returns an empty list when the database lacks the column.
+  Future<List<RecipeFacet>> listRecipeCuisines({String? langCode}) async {
+    final source = _recipeSource(langCode);
+    final db = source.db;
+    if (db == null) return const [];
+    try {
+      final rows = source.filtered
+          ? await db.rawQuery(
+              'SELECT cuisine AS v, COUNT(*) AS c FROM recipes '
+              'WHERE lang_code = ? AND cuisine IS NOT NULL '
+              "AND TRIM(cuisine) <> '' "
+              'GROUP BY cuisine ORDER BY c DESC, v ASC',
+              [source.filterLang],
+            )
+          : await db.rawQuery(
+              'SELECT cuisine AS v, COUNT(*) AS c FROM recipes '
+              'WHERE cuisine IS NOT NULL '
+              "AND TRIM(cuisine) <> '' "
+              'GROUP BY cuisine ORDER BY c DESC, v ASC',
+            );
+      return rows
+          .map((r) => RecipeFacet(
+                value: (r['v'] as String?) ?? '',
+                count: (r['c'] as num?)?.toInt() ?? 0,
+              ))
+          .where((f) => f.value.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The category values present in the recipe scope for [langCode] (and
+  /// [cuisine], when set), each with its recipe count, most frequent
+  /// first. Measured on the shipped stock (2026-12-29): `category` is
+  /// filled for only 15,440 of 86,970 recipes (17.8%) with 324 distinct
+  /// source-language values (Italian corpus 99.97% filled / 13 values,
+  /// Turkish 96.8% / 286 values, English 0.8% / 31 values) — the values
+  /// are a source folksonomy and are shown as data, not translated.
+  /// Recipes without a category simply never match a category filter.
+  /// Returns an empty list when the database lacks the column.
+  Future<List<RecipeFacet>> listRecipeCategories({
+    String? langCode,
+    String? cuisine,
+  }) async {
+    final source = _recipeSource(langCode);
+    final db = source.db;
+    if (db == null) return const [];
+    try {
+      final conditions = <String>[
+        'category IS NOT NULL',
+        "TRIM(category) <> ''",
+      ];
+      final args = <Object?>[];
+      if (source.filtered) {
+        conditions.add('lang_code = ?');
+        args.add(source.filterLang);
+      }
+      if (cuisine != null) {
+        conditions.add('cuisine = ?');
+        args.add(cuisine);
+      }
+      final rows = await db.rawQuery(
+        'SELECT category AS v, COUNT(*) AS c FROM recipes '
+        'WHERE ${conditions.join(' AND ')} '
+        'GROUP BY category ORDER BY c DESC, v ASC',
+        args,
+      );
+      return rows
+          .map((r) => RecipeFacet(
+                value: (r['v'] as String?) ?? '',
+                count: (r['c'] as num?)?.toInt() ?? 0,
+              ))
+          .where((f) => f.value.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<RecipeDetail?> getRecipe(int id, {String? langCode}) async {

@@ -8,6 +8,7 @@ import '../../core/i18n/i18n.dart';
 import '../../core/i18n/number_format.dart';
 import '../../core/services/app_services.dart';
 import '../../core/services/recipe_scaling.dart';
+import '../../core/services/recipe_shopping.dart';
 import '../../core/services/step_session.dart';
 import '../common/widgets.dart';
 import '../voice/voice_sheet.dart';
@@ -37,6 +38,16 @@ class _RecipesScreenState extends State<RecipesScreen> {
   /// filtered). "All languages" is the user's explicit choice, never a
   /// silent fallback.
   bool _onlyMyLang = true;
+
+  /// Change-set 7: cuisine/category filters over the stock's own
+  /// dimensions (measured data situation in `listRecipeCuisines` /
+  /// `listRecipeCategories`). Both combine with the search text and the
+  /// language scope; changing the cuisine resets the category, whose
+  /// value set depends on the cuisine scope.
+  String? _cuisine;
+  String? _category;
+  List<RecipeFacet> _cuisineFacets = const [];
+  List<RecipeFacet> _categoryFacets = const [];
 
   String? _effectiveLangCode(AppServices services) =>
       _onlyMyLang ? services.settings.lang : null;
@@ -69,9 +80,18 @@ class _RecipesScreenState extends State<RecipesScreen> {
     if (!mounted) return;
     setState(() => _loading = true);
     final langCode = _effectiveLangCode(services);
-    final total = await services.content.countRecipes(query, langCode: langCode);
-    final results =
-        await services.content.searchRecipes(query, langCode: langCode);
+    final total = await services.content.countRecipes(
+      query,
+      langCode: langCode,
+      cuisine: _cuisine,
+      category: _category,
+    );
+    final results = await services.content.searchRecipes(
+      query,
+      langCode: langCode,
+      cuisine: _cuisine,
+      category: _category,
+    );
     if (!mounted) return;
     setState(() {
       _query = query;
@@ -79,12 +99,142 @@ class _RecipesScreenState extends State<RecipesScreen> {
       _results = results;
       _loading = false;
     });
+    unawaited(_loadFacets());
+  }
+
+  /// Reloads the filter dimensions for the current language scope (and
+  /// the current cuisine, for the category list).
+  Future<void> _loadFacets() async {
+    final services = AppScope.of(context);
+    final langCode = _effectiveLangCode(services);
+    final cuisines =
+        await services.content.listRecipeCuisines(langCode: langCode);
+    final categories = await services.content.listRecipeCategories(
+      langCode: langCode,
+      cuisine: _cuisine,
+    );
+    if (!mounted) return;
+    setState(() {
+      _cuisineFacets = cuisines;
+      _categoryFacets = categories;
+    });
   }
 
   Future<void> _setOnlyMyLang(bool value) async {
     if (value == _onlyMyLang) return;
     setState(() => _onlyMyLang = value);
     await _search(_query);
+  }
+
+  Future<void> _setCuisine(String? value) async {
+    if (value == _cuisine) return;
+    setState(() {
+      _cuisine = value;
+      _category = null;
+    });
+    await _search(_query);
+  }
+
+  Future<void> _setCategory(String? value) async {
+    if (value == _category) return;
+    setState(() => _category = value);
+    await _search(_query);
+  }
+
+  /// Localized label for a cuisine value: the stock's 39 cuisine keys
+  /// are a closed set and carry i18n entries; an unknown future value
+  /// falls back to the data value itself (never to a raw key).
+  String _cuisineLabel(String value) {
+    final slug = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    final key = 'recipes.cuisine_$slug';
+    final label = context.tr(key);
+    return label == key ? value : label;
+  }
+
+  /// Bottom-sheet picker over one filter dimension: an "All" entry plus
+  /// every value with its count in the current scope, filterable by a
+  /// search field (the Turkish category folksonomy alone has 286
+  /// values). Calls [onPick] only when the user actually picks.
+  Future<void> _pickFacet({
+    required String title,
+    required List<RecipeFacet> facets,
+    required String? current,
+    required String Function(RecipeFacet facet) labelOf,
+    required void Function(String? value) onPick,
+  }) async {
+    final t = context.tr;
+    var filterText = '';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final needle = filterText.trim().toLowerCase();
+          final visible = needle.isEmpty
+              ? facets
+              : facets
+                  .where((f) =>
+                      f.value.toLowerCase().contains(needle) ||
+                      labelOf(f).toLowerCase().contains(needle))
+                  .toList();
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(sheetContext).size.height * 0.7,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Text(
+                      title,
+                      style: Theme.of(sheetContext).textTheme.titleMedium,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: TextField(
+                      decoration: InputDecoration(
+                        hintText: t('recipes.search_hint'),
+                        prefixIcon: const Icon(Icons.search),
+                        isDense: true,
+                      ),
+                      onChanged: (value) =>
+                          setSheetState(() => filterText = value),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.clear_all),
+                          title: Text(t('recipes.filter_all')),
+                          selected: current == null,
+                          onTap: () {
+                            Navigator.of(sheetContext).pop();
+                            onPick(null);
+                          },
+                        ),
+                        for (final facet in visible)
+                          ListTile(
+                            title: Text(labelOf(facet)),
+                            trailing: Text(formatIntForLang(
+                                facet.count, sheetContext.lang)),
+                            selected: current == facet.value,
+                            onTap: () {
+                              Navigator.of(sheetContext).pop();
+                              onPick(facet.value);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   /// Pages through the whole stock while scrolling — the list is a window
@@ -103,6 +253,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final page = await services.content.searchRecipes(
       _query,
       langCode: _effectiveLangCode(services),
+      cuisine: _cuisine,
+      category: _category,
       offset: _results.length,
     );
     if (!mounted) return;
@@ -188,6 +340,65 @@ class _RecipesScreenState extends State<RecipesScreen> {
               showSelectedIcon: false,
             ),
           ),
+          if (_cuisineFacets.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ActionChip(
+                      avatar: const Icon(Icons.restaurant_menu, size: 18),
+                      label: Text(
+                        '${t('recipes.cuisine')}: '
+                        '${_cuisine == null ? t('recipes.filter_all') : _cuisineLabel(_cuisine!)}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onPressed: () => _pickFacet(
+                        title: t('recipes.cuisine'),
+                        facets: _cuisineFacets,
+                        current: _cuisine,
+                        labelOf: (facet) => _cuisineLabel(facet.value),
+                        onPick: _setCuisine,
+                      ),
+                    ),
+                  ),
+                  if (_categoryFacets.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ActionChip(
+                        avatar: const Icon(Icons.category_outlined, size: 18),
+                        label: Text(
+                          '${t('recipes.category')}: '
+                          '${_category ?? t('recipes.filter_all')}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onPressed: () => _pickFacet(
+                          title: t('recipes.category'),
+                          facets: _categoryFacets,
+                          current: _category,
+                          // Category values are source-language data
+                          // (folksonomy) and are shown as stored.
+                          labelOf: (facet) => facet.value,
+                          onPick: _setCategory,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (_cuisine != null || _category != null)
+                    IconButton(
+                      tooltip: t('recipes.filter_all'),
+                      icon: const Icon(Icons.filter_alt_off_outlined),
+                      onPressed: () async {
+                        setState(() {
+                          _cuisine = null;
+                          _category = null;
+                        });
+                        await _search(_query);
+                      },
+                    ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Align(
@@ -278,6 +489,7 @@ class _RecipeDetailSheet extends StatefulWidget {
 class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
   RecipeDetail? _detail;
   bool _loaded = false;
+  bool _addingToList = false;
 
   /// Current scaling factor; bounded by recipeScaleMin..recipeScaleMax.
   double _factor = 1.0;
@@ -317,6 +529,37 @@ class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
     if (base == null || target == null) return;
     final next = (target + delta).clamp(1, 999).toDouble();
     _setFactor(next / base);
+  }
+
+  /// Change-set 7: puts the ingredients — scaled by the servings
+  /// stepper's current factor — onto the shopping list (the shared
+  /// `lists_items` model; duplicates with matching unit are combined,
+  /// see recipe_shopping.dart) and confirms with the number of
+  /// positions taken over.
+  Future<void> _addToShoppingList() async {
+    final detail = _detail;
+    if (detail == null || _addingToList) return;
+    final t = context.tr;
+    setState(() => _addingToList = true);
+    try {
+      final result = await addRecipeIngredientsToShoppingList(
+        widget.services.db,
+        scaleIngredients(detail.ingredients, _factor),
+        langCode: detail.summary.langCode ?? widget.services.settings.lang,
+      );
+      if (!mounted) return;
+      var message = t('recipes.shopping_added', args: {
+        'count': formatIntForLang(result.total, context.lang),
+      });
+      if (result.merged > 0) {
+        message += ' ${t('recipes.shopping_merged_note', args: {
+              'count': formatIntForLang(result.merged, context.lang),
+            })}';
+      }
+      showAppSnack(context, message);
+    } finally {
+      if (mounted) setState(() => _addingToList = false);
+    }
   }
 
   void _openCookMode(RecipeDetail detail) {
@@ -443,6 +686,17 @@ class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
               child: Text(t('recipes.scale_reset')),
             ),
           ],
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton.tonalIcon(
+            onPressed: detail.ingredients.isEmpty || _addingToList
+                ? null
+                : _addToShoppingList,
+            icon: const Icon(Icons.shopping_cart_outlined),
+            label: Text(t('recipes.add_to_shopping')),
+          ),
         ),
         const SizedBox(height: 8),
         Text(t('recipes.ingredients'), style: Theme.of(context).textTheme.titleMedium),

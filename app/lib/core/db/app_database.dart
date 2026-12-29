@@ -819,6 +819,7 @@ class AppDatabase {
     required String title,
     String listType = 'todo',
     String? quantity,
+    String langCode = 'en',
   }) {
     final now = DateTime.now().toUtc().toIso8601String();
     return db.insert('lists_items', {
@@ -827,10 +828,33 @@ class AppDatabase {
       'quantity': ?quantity,
       'is_done': 0,
       'priority': 0,
-      'lang_code': 'en',
+      'lang_code': langCode,
       'created_at': now,
       'updated_at': now,
     });
+  }
+
+  /// Open (not-done) shopping-list rows, oldest first — the merge base
+  /// for the recipe → shopping list transfer (change-set 7).
+  Future<List<Map<String, Object?>>> listOpenShoppingItems() => db.query(
+        'lists_items',
+        where: "list_type = 'shopping' AND is_done = 0",
+        orderBy: 'id ASC',
+      );
+
+  /// Rewrites the quantity text of one list row (used when a recipe
+  /// transfer merges into an existing shopping item: the amounts are
+  /// summed into the row, never silently overwritten by the new value).
+  Future<void> updateListItemQuantity(int id, String? quantity) async {
+    await db.update(
+      'lists_items',
+      {
+        'quantity': quantity,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<void> setTaskDone(int id, bool done) async {

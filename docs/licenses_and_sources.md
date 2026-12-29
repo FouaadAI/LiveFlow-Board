@@ -11,6 +11,9 @@ dieser Datei ist eine Rechtsberatung.
 |---|---|---|
 | Flutter / Dart SDK | BSD-3-Clause | Verifiziert (SDK-Lizenz) |
 | Pub-Pakete (`sqflite`, `path_provider`, `crypto`, `http`, `archive`, `flutter_tts`, `speech_to_text`, `cupertino_icons` u. a.) | BSD/MIT/Apache-2.0 je Paket | Zu prüfen: finale `LICENSE`-Liste aus der gebauten App generieren und beilegen |
+| `file_picker` 8.3.7 (Reader-Dateiimport, seit Change-Set 7) | MIT | Gepinnt in `app/pubspec.yaml`; reiner Plattform-Picker, keine Netzfunktion |
+| `xml` 7.0.1 (EPUB-Container/OPF-Parsing, seit Change-Set 7) | BSD-3-Clause | Gepinnt in `app/pubspec.yaml`; reines Dart, offline |
+| **PDF-Import: bewusst NICHT umgesetzt (Entscheidung Change-Set 7, 2026-12-29)** | — | Es gibt keinen sauberen, offline-fähigen Open-Source-Weg zur PDF-Textextraktion in reinem Dart, der zum Projekt passt; ein handgeschriebener Minimal-Parser wurde ausgeschlossen. Einziger realistischer Kandidat ist `syncfusion_flutter_pdf` (kommerziell; Community License müsste beantragt werden — selbst in UmzugTresor steht das noch aus). Ob diese Komponente in ein zweites, öffentlich verteiltes Projekt übernommen wird, ist eine **Lizenz-Entscheidung des Inhabers**, keine Implementierungsentscheidung. Bis dahin verspricht `ReaderService.bookFormats` ehrlich nur txt/epub/md. |
 | llama.cpp (Pin `v1.2.0`, siehe `docs/flutter_native_ai.md`) | MIT | **Verifiziert** 2026-12-27: `LICENSE` des gepinnten Tags gelesen (ggml authors) |
 | whisper.cpp (Pin `v1.9.6`) | MIT | **Verifiziert** 2026-12-27: `LICENSE` des gepinnten Tags gelesen (ggml authors) |
 | Piper (TTS-Engine) | MIT (Projektangabe rhasspy/piper) | Zu prüfen: Piper ist derzeit **nicht** in die App eingebunden (TTS-Fallback ist OS-TTS/`flutter_tts`); erst bei Einbindung final prüfen |

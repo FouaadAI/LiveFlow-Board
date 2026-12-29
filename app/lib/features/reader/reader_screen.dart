@@ -1,7 +1,9 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/services/book_import.dart';
 import '../../core/services/reader_service.dart';
 import '../common/widgets.dart';
 
@@ -115,6 +117,57 @@ class _ReaderScreenState extends State<ReaderScreen> {
       if (!mounted) return;
       showAppSnack(context, t('reader.added'));
       await _load();
+    } catch (error) {
+      if (mounted) showAppSnack(context, '$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Change-set 7: imports a book from a device file (TXT/EPUB/MD via
+  /// the system document picker — no storage permission, fully
+  /// offline). The parsed chapters go through [ReaderService.importBook],
+  /// so the imported book is a normal library book. A cancelled picker
+  /// is silent; a file that cannot be read gets the honest failure
+  /// message, never a half-imported book.
+  Future<void> _importFile() async {
+    final t = context.tr;
+    if (_busy) return;
+    FilePickerResult? picked;
+    try {
+      picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: BookImport.supportedExtensions,
+        withData: true,
+      );
+    } catch (_) {
+      if (mounted) showAppSnack(context, t('reader.import_failed'));
+      return;
+    }
+    final file = picked?.files.single;
+    final bytes = file?.bytes;
+    if (file == null || bytes == null) return;
+    if (!mounted) return;
+    final service = _service(context);
+    final services = AppScope.of(context);
+    setState(() => _busy = true);
+    try {
+      final data = BookImport.parse(file.name, bytes);
+      final lang = data.langCode ?? services.settings.lang;
+      await service.importBook(
+        title: data.title,
+        author: data.author ?? t('reader.unknown_author'),
+        langCode: lang,
+        textDir: services.i18n.isRtl(lang) ? 'rtl' : 'ltr',
+        fileFormat: data.format,
+        filePath: file.name,
+        chapters: data.chapters,
+      );
+      if (!mounted) return;
+      showAppSnack(context, t('reader.imported'));
+      await _load();
+    } on FormatException {
+      if (mounted) showAppSnack(context, t('reader.import_failed'));
     } catch (error) {
       if (mounted) showAppSnack(context, '$error');
     } finally {
@@ -321,6 +374,27 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   onPressed: _busy ? null : _addBook,
                   icon: const Icon(Icons.add),
                   label: Text(t('reader.add')),
+                ),
+              ],
+            ),
+          ),
+          SectionCard(
+            title: t('reader.import_file'),
+            icon: Icons.file_open_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  t('reader.import_hint'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _importFile,
+                  icon: const Icon(Icons.folder_open_outlined),
+                  label: Text(t('reader.import_file')),
                 ),
               ],
             ),

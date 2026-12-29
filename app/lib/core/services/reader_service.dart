@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:sqflite/sqflite.dart';
 
 import '../db/app_database.dart';
+import 'book_import.dart';
 
 /// E-book + clip reader over the writable user database; a Dart port of the
 /// Python reference (`modules/reader.py`) over the `books_library`,
@@ -254,7 +255,13 @@ class ReaderService {
 
   static const int defaultSentenceLimit = 1;
   static const int maxSentenceChars = 600;
-  static const List<String> bookFormats = ['txt', 'epub', 'pdf', 'md'];
+
+  /// The formats the reader can actually import. Until change-set 7
+  /// this list also promised 'pdf', which no code path could read — an
+  /// honesty bug (audit finding ⑧). PDF stays out until the owner
+  /// decides on the commercial extractor (`syncfusion_flutter_pdf`);
+  /// see `docs/licenses_and_sources.md` and `book_import.dart`.
+  static const List<String> bookFormats = ['txt', 'epub', 'md'];
 
   static String _utcNowIso() => DateTime.now().toUtc().toIso8601String();
 
@@ -473,6 +480,45 @@ class ReaderService {
       limit: 1,
     );
     return rows.isEmpty ? null : ReaderBook.fromRow(rows.first);
+  }
+
+  /// Imports a parsed book file (change-set 7, see [BookImport]): one
+  /// `books_library` row plus the sentences of every chapter, in order,
+  /// through the same [addBook]/[importSentences] path pasted-text
+  /// books take — so position persistence, read-aloud and clips work
+  /// unchanged. Chapters whose text yields no sentences are skipped;
+  /// a book with no readable chapter at all is rejected BEFORE the row
+  /// is created, so a failed import leaves no empty book behind.
+  Future<({int bookId, int chapters, int totalSentences})> importBook({
+    required String title,
+    required String author,
+    required String langCode,
+    required String textDir,
+    required String fileFormat,
+    required String filePath,
+    required List<ImportedChapter> chapters,
+  }) async {
+    final readable = [
+      for (final chapter in chapters)
+        if (splitSentences(chapter.text).isNotEmpty) chapter,
+    ];
+    if (readable.isEmpty) {
+      throw ArgumentError('the file contains no readable sentences');
+    }
+    final bookId = await addBook(
+      title: title,
+      author: author,
+      langCode: langCode,
+      textDir: textDir,
+      fileFormat: fileFormat,
+      filePath: filePath,
+    );
+    var total = 0;
+    for (var i = 0; i < readable.length; i++) {
+      final result = await importSentences(bookId, i, readable[i].text);
+      total = result.totalSentences;
+    }
+    return (bookId: bookId, chapters: readable.length, totalSentences: total);
   }
 
   // ---------------------------------------------------------------------
