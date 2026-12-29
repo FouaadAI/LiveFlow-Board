@@ -20,11 +20,14 @@ import '../briefing/briefing_screen.dart';
 import '../chat/chat_screen.dart';
 import '../diary/diary_screen.dart';
 import '../emergency/emergency_screen.dart';
+import '../finder/finder_screen.dart';
 import '../flashcards/flashcards_screen.dart';
 import '../health/health_screen.dart';
 import '../kids/kids_screen.dart';
 import '../mushaf/mushaf_screen.dart';
 import '../prayer/prayer_screen.dart';
+import '../quick_notes_calc/calculator_screen.dart';
+import '../quick_notes_calc/quick_notes_screen.dart';
 import '../reader/reader_screen.dart';
 import '../recipes/recipes_screen.dart';
 import '../scribe/scribe_screen.dart';
@@ -102,6 +105,9 @@ class AppIntentNavigator implements IntentNavigator {
         'briefing' => (_) => const BriefingScreen(),
         'emergency' => (_) => const EmergencyScreen(),
         'chat' => (_) => const ChatScreen(),
+        'finder' => (_) => const FinderScreen(),
+        'quick_notes' => (_) => const QuickNotesScreen(),
+        'calculator' => (_) => const CalculatorScreen(),
         _ => null,
       };
 

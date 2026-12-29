@@ -14,7 +14,7 @@ class AppDatabase {
   final Database db;
   final String path;
 
-  static const int schemaVersion = 5;
+  static const int schemaVersion = 6;
 
   static Future<AppDatabase> open({
     required String path,
@@ -31,7 +31,7 @@ class AppDatabase {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: (db, version) async {
-          await _createV5Schema(db);
+          await _createV6Schema(db);
           await _seed(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
@@ -46,6 +46,9 @@ class AppDatabase {
           }
           if (oldVersion < 5) {
             await _migrateV4ToV5(db);
+          }
+          if (oldVersion < 6) {
+            await _migrateV5ToV6(db);
           }
         },
       ),
@@ -540,6 +543,73 @@ class AppDatabase {
   /// existing user data is touched.
   static Future<void> _migrateV4ToV5(DatabaseExecutor db) async {
     await _createV5Additions(db);
+  }
+
+  /// Test helper: creates the complete v5 schema (WITHOUT the v6
+  /// additions) so migration tests can build a genuine v5 database file.
+  static Future<void> createV5SchemaForTest(DatabaseExecutor db) async {
+    await _createV5Schema(db);
+  }
+
+  /// Fresh-create path for schema v6: the complete v5 schema plus the v6
+  /// additions, so a fresh database and a migrated one are identical.
+  static Future<void> _createV6Schema(DatabaseExecutor db) async {
+    await _createV5Schema(db);
+    await _createV6Additions(db);
+  }
+
+  /// Schema v6 additions (change-set 9): the two Phase-8 core modules
+  /// that still had no app storage.
+  ///
+  /// * `finder_items` — the QuickFinder's remembered locations (Python:
+  ///   the module's own `quickfinder.db`). `item_key` is the normalized
+  ///   lookup key (casefolded, article-stripped); its UNIQUE index is
+  ///   what makes `remember` an upsert: one row per item.
+  /// * `quick_notes` — the dictation quick notes of `quick_notes_calc`
+  ///   (Python: the module's own `quick_notes.db`), strictly separate
+  ///   from `diary_entries` and from the Scribe board's `scribe_notes`.
+  ///   `read_count` is the core's read-aloud counter (Vorlese-Zähler).
+  ///
+  /// Both live in the user DB (the app's established pattern for
+  /// module-owned runtime tables, cf. `quran_bookmarks` in v5) and are
+  /// covered by the user-data backup like every non-excluded table.
+  /// IF NOT EXISTS throughout, so the fresh-create path and the
+  /// v5 -> v6 migration can share it.
+  static Future<void> _createV6Additions(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS finder_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        item TEXT NOT NULL,
+        place TEXT NOT NULL,
+        item_key TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_finder_items_item_key
+        ON finder_items(item_key)
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS quick_notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        text TEXT NOT NULL,
+        lang_code TEXT NOT NULL DEFAULT 'en',
+        read_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_quick_notes_id
+        ON quick_notes(id)
+    ''');
+  }
+
+  /// Migration 5 -> 6: add the finder and quick-notes tables. Purely
+  /// additive; no existing user data is touched.
+  static Future<void> _migrateV5ToV6(DatabaseExecutor db) async {
+    await _createV6Additions(db);
   }
 
   /// Test helper: creates the v1 baseline schema (core tables only).

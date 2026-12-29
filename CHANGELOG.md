@@ -6,6 +6,55 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Change-Set 9: QuickFinder + Schnell-Notizen & Offline-Rechner (die letzten zwei Kern-Module, Phase 8) – 2026-12-29:
+
+- **QuickFinder (neu):** „Merk dir, wo etwas ist" + „Wo ist …?" als
+  eigener Screen mit Home-Kachel. Eintragen und Abfragen per Satz
+  (Tippen oder Diktat über den gemeinsamen STT-Dienst) oder über die
+  Felder Gegenstand/Ort; die Satz-Muster des Kerns (de/en/ar) parsen
+  Merken- und Wo-Fragen, das Ergebnis ist drei-wertig (exakt /
+  unscharf / unbekannt — unscharfe Treffer werden als solche markiert),
+  gefundene Antworten werden über den gemeinsamen TTS-Dienst
+  vorgelesen. `remember` ist ein Upsert (eine Zeile pro Gegenstand);
+  Liste mit Bearbeiten/Löschen. Eigene Tabelle `finder_items` in der
+  User-DB (Schema v6; der Kern führt dafür seine eigene
+  `quickfinder.db`).
+- **Schnell-Notizen (neu):** eigener Screen mit Home-Kachel —
+  Diktat-Notizen strikt getrennt vom Tagebuch und vom Scribe-Board
+  (eigene Tabelle `quick_notes`, Schema v6), mit dem Vorlese-Zähler
+  des Kerns (jedes Vorlesen zählt +1 und wird an der Notiz gezeigt).
+  Platzierung als eigenes Modul, weil der Kern die Schnellnotizen
+  bewusst als eigenen Datenbestand führt.
+- **Offline-Rechner (neu):** ein Eingabefeld für Grundrechenarten
+  (mit Klammern und Dezimalkomma), Koch-Einheiten (g/kg/mg, ml/l,
+  Tasse/EL/TL — „200 g in Tassen"), Prozent („20 % von 80") und
+  Währungen über MANUELL pflegbare Faktoren mit EUR-Pivot (die 10
+  Währungen des Kerns: EUR, USD, GBP, CHF, TRY, AED, SAR, EGP, JPY,
+  CNY). Die Faktoren sind Nutzerdaten (in den Einstellungen des
+  Rechners pflegbar, mit Setz-Datum gespeichert, Teil des
+  Nutzerdaten-Backups) — die UI sagt ehrlich „manuelle Kurse, keine
+  Live-Kurse"; Startwerte sind als Standardwerte gekennzeichnet.
+  Zahlenausgabe im Stufe-0-Zahlenformat der App-Sprache.
+- **Gast-Allowlist bereinigt (Audit-Befund ⑮):** `travel` entfernt
+  (kein Kern-Modul, kein App-Gegenstück — toter Eintrag);
+  `calculator` zeigt jetzt auf den echten Rechner (gast-sichtbar wie
+  im Kern vorgesehen). Ein Test sichert ab, dass jeder
+  Allowlist-Eintrag zu einem existierenden Modul auflöst. Finder und
+  Schnell-Notizen sind persönliche Module und bleiben Gästen
+  verborgen.
+- **Voice-Andockung geprüft:** Der FastRouter des Kerns kennt keine
+  Finder-/Rechner-Intents (die 38 Intents sind unverändert; die
+  Executor-Coverage bleibt 28 ausgeführt / 10 ehrlich nicht
+  verfügbar). Das Finder-Sprachparsing ist Modul-Sache des Kerns und
+  läuft deshalb im Finder-Screen selbst — keine erfundenen Intents.
+- **i18n:** 41 neue Keys × 40 Sprachen (1.089 → 1.130), Paritäts-Test
+  grün. Das Finder-Satzparsing bleibt kern-treu de/en/ar.
+- **Schema v6** (additiv, Migration v5 → v6 ohne Datenberührung):
+  `finder_items` (mit UNIQUE-Index auf dem normalisierten
+  `item_key` — das macht `remember` zum Upsert) und `quick_notes`
+  (mit `read_count`). Beide Tabellen sind automatisch Teil des
+  Nutzerdaten-Backups (dynamische Tabellen-Erfassung aus CS8).
+
 Change-Set 8: Ehrlichkeit & Start (tote Schalter belebt, Daten-Backup, Senior-Start, echtes Morgen-Briefing) – 2026-12-29:
 
 - **Blind-First-Modus wirkt jetzt:** Der bisher nur gespeicherte

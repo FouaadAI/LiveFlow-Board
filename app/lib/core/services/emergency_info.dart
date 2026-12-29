@@ -16,7 +16,15 @@ library;
 /// may access; everything personal stays hidden. 'adhkar' is an app-side
 /// addition of the same read-only class as 'mushaf' (supplications from
 /// the same content pack, no user data); the Python constant predates
-/// the Adhkar screen and is not touched by this change-set.
+/// the Adhkar screen.
+///
+/// Change-set 9 cleanup (audit finding ⑮): every entry must resolve to
+/// a module the app actually has — a test enforces this. 'calculator'
+/// now resolves to the real calculator module (`quick_notes_calc`).
+/// 'travel' is REMOVED: the Python travel module (IANA zone switching +
+/// travel context) has no app counterpart, so the entry was a dead
+/// promise; the offline currency converter that guests used under it
+/// lives in 'calculator'.
 const Set<String> guestModules = {
   'mushaf',
   'adhkar',
@@ -24,7 +32,6 @@ const Set<String> guestModules = {
   'reader',
   'prayer_times',
   'calculator',
-  'travel',
   'emergency',
 };
 

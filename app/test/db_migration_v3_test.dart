@@ -76,8 +76,8 @@ void main() {
       path: p.join(temp.path, 'liveflow.db'),
       factory: factory,
     );
-    expect(AppDatabase.schemaVersion, 5);
-    expect(await db.db.getVersion(), 5);
+    expect(AppDatabase.schemaVersion, 6);
+    expect(await db.db.getVersion(), 6);
 
     final kids = await tableInfo(db.db, 'kids_progress');
     expect(
@@ -137,7 +137,7 @@ void main() {
       where: 'key = ?',
       whereArgs: ['schema_version'],
     );
-    expect(meta.single['value'], '5');
+    expect(meta.single['value'], '6');
     await db.close();
   });
 
@@ -204,7 +204,7 @@ void main() {
     );
 
     final db = await AppDatabase.open(path: path, factory: factory);
-    expect(await db.db.getVersion(), 5);
+    expect(await db.db.getVersion(), 6);
 
     // Pre-existing data is intact.
     final diary = await db.db.query('diary_entries');
@@ -270,7 +270,7 @@ void main() {
     await v1.close();
 
     final db = await AppDatabase.open(path: path, factory: factory);
-    expect(await db.db.getVersion(), 5);
+    expect(await db.db.getVersion(), 6);
     final tables = await db.db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     );
@@ -327,7 +327,7 @@ void main() {
     await raw.close();
 
     final second = await AppDatabase.open(path: path, factory: factory);
-    expect(await second.db.getVersion(), 5);
+    expect(await second.db.getVersion(), 6);
     final secondRows = await second.db.query('kids_progress');
     expect(secondRows, firstRows);
     expect(await second.getUpdateState(kidsProgressKvKey), kidsJson);
@@ -352,7 +352,7 @@ void main() {
     );
 
     final db = await AppDatabase.open(path: path, factory: factory);
-    expect(await db.db.getVersion(), 5);
+    expect(await db.db.getVersion(), 6);
     expect(await db.db.query('kids_progress'), isEmpty);
     final diary = await db.db.query('diary_entries');
     expect(diary.single['content'], 'Bleibt erhalten');
@@ -366,7 +366,7 @@ void main() {
     await buildV2File(path);
 
     final db = await AppDatabase.open(path: path, factory: factory);
-    expect(await db.db.getVersion(), 5);
+    expect(await db.db.getVersion(), 6);
     expect(await db.db.query('kids_progress'), isEmpty);
     expect(await db.db.query('scribe_pins'), isEmpty);
     expect(await indexNames(db.db), containsAll(expectedIndices));

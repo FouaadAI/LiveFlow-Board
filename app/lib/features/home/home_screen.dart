@@ -12,11 +12,14 @@ import '../common/timer_status.dart';
 import '../common/widgets.dart';
 import '../diary/diary_screen.dart';
 import '../emergency/emergency_screen.dart';
+import '../finder/finder_screen.dart';
 import '../flashcards/flashcards_screen.dart';
 import '../health/health_screen.dart';
 import '../kids/kids_screen.dart';
 import '../mushaf/mushaf_screen.dart';
 import '../prayer/prayer_screen.dart';
+import '../quick_notes_calc/calculator_screen.dart';
+import '../quick_notes_calc/quick_notes_screen.dart';
 import '../reader/reader_screen.dart';
 import '../recipes/recipes_screen.dart';
 import '../scribe/scribe_screen.dart';
@@ -104,6 +107,9 @@ class _HomeScreenState extends State<HomeScreen> {
     'chat': 'chat.title',
     'prayer': 'prayer.title',
     'reader': 'reader.title',
+    'finder': 'finder.title',
+    'quick_notes': 'quicknotes.title',
+    'calculator': 'calc.title',
   };
 
   Future<void> _openModule(String moduleId, WidgetBuilder builder) async {
@@ -366,6 +372,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.import_contacts,
                 label: t('reader.title'),
                 onTap: () => _openModule('reader', (_) => const ReaderScreen()),
+              ),
+              if (!guestActive)
+              _ModuleTile(
+                icon: Icons.find_in_page_outlined,
+                label: t('finder.title'),
+                onTap: () => _openModule('finder', (_) => const FinderScreen()),
+              ),
+              if (!guestActive)
+              _ModuleTile(
+                icon: Icons.sticky_note_2_outlined,
+                label: t('quicknotes.title'),
+                onTap: () =>
+                    _openModule('quick_notes', (_) => const QuickNotesScreen()),
+              ),
+              // The calculator is on the guest allowlist (the core's
+              // offline converter for guests), so its tile stays
+              // visible in guest mode too.
+              _ModuleTile(
+                icon: Icons.calculate_outlined,
+                label: t('calc.title'),
+                onTap: () =>
+                    _openModule('calculator', (_) => const CalculatorScreen()),
               ),
             ],
           ),

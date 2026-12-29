@@ -122,7 +122,6 @@ void main() {
         'reader',
         'prayer_times',
         'calculator',
-        'travel',
         'emergency',
         'Emergency', // case-insensitive, Python parity
       ]) {
@@ -138,6 +137,13 @@ void main() {
         'models',
         'storage',
         'updates',
+        // Change-set 9: 'travel' left the allowlist — the app has no
+        // travel module (audit finding ⑮); the guest converter lives
+        // in 'calculator'.
+        'travel',
+        // Personal modules of change-set 9 stay guest-locked too.
+        'finder',
+        'quick_notes',
       ]) {
         expect(controller.canAccess(module), isFalse, reason: module);
       }
