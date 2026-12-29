@@ -6,6 +6,42 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Phase 1 (Vollausbau): Stimmen, Alphabet & Sprach-UX – 2026-12-29:
+
+- **Engine-Auswahl pro Sprache:** In den Einstellungen (neue Karte
+  „Stimme je Sprache") wählt der Nutzer pro Sprache die Geräte-Stimme
+  oder die Piper-Offline-Stimme; die Wahl ist persistiert
+  (`tts_engine_overrides`) und wirkt live auf den gemeinsamen
+  Composite-TTS-Dienst (Standard bleibt: Offline-Stimme zuerst, wo
+  sie dienen kann; der ehrliche Geräte-Fallback und die
+  Zuletzt-gesprochen-Anzeige bleiben unverändert).
+- **ja/zh ehrlich gepinnt:** Japanisch und Chinesisch werden VOR
+  Probe, Laden und Phonemizer-Gate auf die Geräte-Stimme gepinnt —
+  ihre Pack-Stimmen scheitern am nicht gebündelten
+  Aussprache-Wörterbuch (g2pW/OpenJTalk, ~107 MB); die Liste sagt das
+  offen. hr/ms zeigen ebenso offen „keine Offline-Stimme im Pack".
+- **Kids-Alphabet spricht den Buchstaben-Namen:** `_practiceLetter`
+  nutzt jetzt `sound_value` aus `kids_learn.db` (ar `alif/ba/tha`,
+  de `a/be/tse`) statt der rohen Glyphe; nur ein leerer Lautwert
+  fällt auf die Glyphe zurück. Der Kids-Screen bezeichnet die
+  gewählte Sprache jetzt ausdrücklich als **Lernsprache** (Titel der
+  Auswahl + Badge an der Übungsfläche) — keine Verwechslung mehr mit
+  der UI-Sprache.
+- **Abdeckungs-Badges:** Sprachauswahl (Einstellungen) und
+  Onboarding-Sprachschritt zeigen pro Sprache offen ihre echte
+  Abdeckung als Badges (UI / Quran / Adhkar / Kids / Rezepte),
+  abgeleitet aus denselben Quellen, die die App nutzt (i18n-Bundle +
+  Inhalts-Datenbanken inkl. installierter Sprach-Packs; neue
+  Coverage-Probes im ContentRepository — Transliterationen und leere
+  Texte zählen nicht als Übersetzung, kein Englisch-Fallback).
+- **Sherpa-ONNX nur evaluiert** (Bericht
+  `liveflow-phase1-stimmen-alphabet.md`): als alternative
+  Offline-Engine für ja/zh/hr/ms machbar (Apache-2.0-Runtime,
+  Kokoro-/VITS-Modelle), aber NICHT eingebaut — eigener nativer
+  Stack, eigener Change-Set, falls ostasiatische Offline-Stimmen
+  Priorität bekommen.
+- i18n: 13 neue Keys × 40 Sprachen (1.175 → 1.188), Parität grün.
+
 Abschluss-Set: Funde des finalen Screen-Audits behoben (A1–A14) – 2026-12-29:
 
 - **A1 Leselineal nach Spezifikation:** Position in 5-%-Schritten

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../runtime/voice_pipeline.dart' show TtsSpeechRate;
@@ -23,6 +25,7 @@ class AppSettings {
     this.themeMode = 'auto',
     this.fontScale = 'normal',
     this.speechRateFactor = TtsSpeechRate.defaultFactor,
+    this.ttsEngineOverrides = const {},
     this.blindMode = false,
     this.captionsEnabled = true,
     this.seniorMode = false,
@@ -56,6 +59,16 @@ class AppSettings {
   /// Defaults to [TtsSpeechRate.defaultFactor] (0.8 — noticeably slower
   /// than the OS default, which users found too fast in all languages).
   final double speechRateFactor;
+
+  /// Per-language speech-engine choice (Phase 1): language code ->
+  /// `piper` (offline voice first) or `device` (device voice always).
+  /// Only languages the user explicitly chose appear here; absence
+  /// means the default (offline voice first, where it can serve).
+  /// Languages without a pack voice (hr/ms) and the pinned languages
+  /// (ja/zh, phonemizer dictionary not bundled) never gain an entry —
+  /// the settings UI offers no choice for them and the composite
+  /// resolves them to the device voice regardless.
+  final Map<String, String> ttsEngineOverrides;
   final bool blindMode;
   final bool captionsEnabled;
 
@@ -140,6 +153,7 @@ class AppSettings {
     String? themeMode,
     String? fontScale,
     double? speechRateFactor,
+    Map<String, String>? ttsEngineOverrides,
     bool? blindMode,
     bool? captionsEnabled,
     bool? seniorMode,
@@ -165,6 +179,7 @@ class AppSettings {
       speechRateFactor: speechRateFactor == null
           ? this.speechRateFactor
           : TtsSpeechRate.clampFactor(speechRateFactor),
+      ttsEngineOverrides: ttsEngineOverrides ?? this.ttsEngineOverrides,
       blindMode: blindMode ?? this.blindMode,
       captionsEnabled: captionsEnabled ?? this.captionsEnabled,
       seniorMode: seniorMode ?? this.seniorMode,
@@ -199,6 +214,7 @@ class AppSettings {
         'theme_mode': themeMode,
         'font_scale': fontScale,
         'speech_rate_factor': speechRateFactor.toString(),
+        'tts_engine_overrides': jsonEncode(ttsEngineOverrides),
         'blind_mode': blindMode.toString(),
         'captions_enabled': captionsEnabled.toString(),
         'senior_mode': seniorMode.toString(),
@@ -218,6 +234,29 @@ class AppSettings {
         'last_update_check': ?lastUpdateCheck,
         'last_manifest_etag': ?lastManifestEtag,
       };
+
+  /// Decodes the persisted per-language engine overrides. Defensive
+  /// by design: a corrupt or foreign value yields no overrides rather
+  /// than breaking settings loading; only the two known engine values
+  /// survive.
+  static Map<String, String> _decodeEngineOverrides(String? raw) {
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return const {};
+      final result = <String, String>{};
+      decoded.forEach((key, value) {
+        if (key is String &&
+            key.isNotEmpty &&
+            (value == 'piper' || value == 'device')) {
+          result[key] = value as String;
+        }
+      });
+      return Map.unmodifiable(result);
+    } catch (_) {
+      return const {};
+    }
+  }
 
   factory AppSettings.fromMap(Map<String, String> map) {
     bool flag(String key, bool fallback) {
@@ -239,6 +278,7 @@ class AppSettings {
         double.tryParse(map['speech_rate_factor'] ?? '') ??
             TtsSpeechRate.defaultFactor,
       ),
+      ttsEngineOverrides: _decodeEngineOverrides(map['tts_engine_overrides']),
       blindMode: flag('blind_mode', false),
       captionsEnabled: flag('captions_enabled', true),
       seniorMode: flag('senior_mode', false),
@@ -319,6 +359,24 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setSpeechRateFactor(double factor) =>
       update(_value.copyWith(speechRateFactor: factor));
+
+  /// Sets (or, with a null [engine], clears) the user's speech-engine
+  /// choice for one language. Only `piper`/`device` are stored; the
+  /// composite reads the map live on every utterance, so no further
+  /// sync is needed after this returns.
+  Future<void> setTtsEngineOverride(String lang, String? engine) {
+    final next = {..._value.ttsEngineOverrides};
+    if (engine == null) {
+      next.remove(lang);
+    } else if (engine == 'piper' || engine == 'device') {
+      next[lang] = engine;
+    } else {
+      return Future<void>.value();
+    }
+    return update(
+      _value.copyWith(ttsEngineOverrides: Map.unmodifiable(next)),
+    );
+  }
 
   Future<void> setBlindMode(bool enabled) =>
       update(_value.copyWith(blindMode: enabled));

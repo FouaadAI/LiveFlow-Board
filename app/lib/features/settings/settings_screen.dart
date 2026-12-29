@@ -8,10 +8,14 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/i18n/number_format.dart';
+import '../../core/runtime/piper_tts.dart'
+    show piperPinnedToDevice, piperVoiceDirFor, ttsEngineOverrideFor;
 import '../../core/runtime/voice_pipeline.dart'
     show TtsEngine, TtsEngineReporter, TtsSpeechRate;
 import '../../core/services/accessibility.dart';
+import '../../core/services/app_services.dart';
 import '../../core/services/user_backup.dart';
+import '../common/coverage_badges.dart';
 import '../common/widgets.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -52,6 +56,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _pickLanguage() async {
     final services = AppScope.of(context);
     final i18n = services.i18n;
+    // Coverage badges (Phase 1): what each language really carries on
+    // this device, derived from the content databases — loaded before
+    // the dialog opens so the rows never flash a guessed state.
+    final coverage = await services.languageCoverage();
+    if (!mounted) return;
     final languages = [...i18n.languages]
       ..sort((a, b) => i18n.languageName(a).compareTo(i18n.languageName(b)));
     final selected = await showDialog<String>(
@@ -65,10 +74,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
             itemCount: languages.length,
             itemBuilder: (context, index) {
               final lang = languages[index];
+              final langCoverage = coverage[lang];
               return ListTile(
                 dense: true,
                 title: Text(i18n.languageName(lang)),
-                subtitle: Text(lang),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(lang),
+                    if (langCoverage != null) ...[
+                      const SizedBox(height: 4),
+                      LanguageCoverageBadges(coverage: langCoverage),
+                    ],
+                  ],
+                ),
                 trailing: services.settings.lang == lang ? const Icon(Icons.check) : null,
                 onTap: () => Navigator.of(context).pop(lang),
               );
@@ -87,6 +107,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await services.settingsController.setLanguage(selected);
       await services.syncVoiceSettings();
     }
+  }
+
+  /// Opens the per-language voice-engine list (Phase 1): every
+  /// language shows its real state — a choice where an offline voice
+  /// exists, an honest "device voice only" where the pack carries
+  /// none (hr/ms), and the pinned note where the phonemizer dictionary
+  /// is not bundled (ja/zh).
+  Future<void> _pickVoiceEngines() async {
+    final services = AppScope.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (context) => _VoiceEnginesDialog(services: services),
+    );
   }
 
   Future<void> _saveNetwork() async {
@@ -505,6 +538,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         SectionCard(
+          title: t('settings.voice_engines'),
+          icon: Icons.record_voice_over_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t('settings.voice_fallback_note'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _pickVoiceEngines,
+                icon: const Icon(Icons.tune),
+                label: Text(t('settings.voice_engines')),
+              ),
+            ],
+          ),
+        ),
+        SectionCard(
           title: t('settings.privacy'),
           icon: Icons.privacy_tip_outlined,
           child: Column(
@@ -653,6 +705,157 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The per-language voice-engine list (Phase 1). One row per app
+/// language, each showing the language's REAL state:
+///
+/// - a stored/default engine choice where the voice pack carries an
+///   offline voice — tapping opens the two-option choice;
+/// - "device voice only" where the pack carries NO voice (hr/ms) —
+///   no choice is offered, because there is nothing to choose;
+/// - the pinned note where the voice exists but its phonemizer
+///   dictionary is not bundled (ja/zh) — speech is pinned to the
+///   device voice before the gate, and the row says why.
+///
+/// The list rebuilds from the settings controller, so a choice made
+/// in the sub-dialog is visible as soon as it is stored.
+class _VoiceEnginesDialog extends StatefulWidget {
+  const _VoiceEnginesDialog({required this.services});
+
+  final AppServices services;
+
+  @override
+  State<_VoiceEnginesDialog> createState() => _VoiceEnginesDialogState();
+}
+
+class _VoiceEnginesDialogState extends State<_VoiceEnginesDialog> {
+  @override
+  void initState() {
+    super.initState();
+    widget.services.settingsController.addListener(_onSettingsChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.services.settingsController.removeListener(_onSettingsChanged);
+    super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _choose(String lang) async {
+    final services = widget.services;
+    final t = context.tr;
+    final current = ttsEngineOverrideFor(
+          lang,
+          services.settings.ttsEngineOverrides,
+        ) ??
+        TtsEngine.piper;
+    final chosen = await showDialog<TtsEngine>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(services.i18n.languageName(lang)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final engine in TtsEngine.values)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  engine == current
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                ),
+                title: Text(
+                  t(engine == TtsEngine.piper
+                      ? 'settings.voice_engine_piper'
+                      : 'settings.voice_engine_device'),
+                ),
+                onTap: () => Navigator.of(context).pop(engine),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              t('settings.voice_fallback_note'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(t('common.cancel')),
+          ),
+        ],
+      ),
+    );
+    if (chosen != null) {
+      await services.settingsController
+          .setTtsEngineOverride(lang, chosen.name);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = widget.services;
+    final i18n = services.i18n;
+    final t = context.tr;
+    final languages = [...i18n.languages]
+      ..sort((a, b) => i18n.languageName(a).compareTo(i18n.languageName(b)));
+    return AlertDialog(
+      title: Text(t('settings.voice_engines')),
+      content: SizedBox(
+        width: double.maxFinite,
+        height: 420,
+        child: ListView.builder(
+          itemCount: languages.length,
+          itemBuilder: (context, index) {
+            final lang = languages[index];
+            final pinned = piperPinnedToDevice(lang);
+            final hasVoice = piperVoiceDirFor(lang) != null;
+            final String subtitle;
+            final bool choosable;
+            if (pinned) {
+              subtitle = t('settings.voice_pinned');
+              choosable = false;
+            } else if (!hasVoice) {
+              subtitle = t('settings.voice_no_offline');
+              choosable = false;
+            } else {
+              final choice = ttsEngineOverrideFor(
+                    lang,
+                    services.settings.ttsEngineOverrides,
+                  ) ??
+                  TtsEngine.piper;
+              subtitle = t(choice == TtsEngine.piper
+                  ? 'settings.voice_engine_piper'
+                  : 'settings.voice_engine_device');
+              choosable = true;
+            }
+            return ListTile(
+              dense: true,
+              title: Text(i18n.languageName(lang)),
+              subtitle: Text(subtitle),
+              trailing: Icon(
+                choosable ? Icons.edit_outlined : Icons.phone_android,
+                size: 18,
+              ),
+              onTap: choosable ? () => _choose(lang) : null,
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t('common.done')),
         ),
       ],
     );

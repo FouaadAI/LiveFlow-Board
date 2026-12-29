@@ -1203,6 +1203,132 @@ class ContentRepository {
     return false;
   }
 
+  // --- language coverage probes (Phase 1) --------------------------------
+  //
+  // The language pickers show per-language coverage badges (UI / Quran /
+  // Adhkar / Kids / Recipes). These probes are the ONLY source for the
+  // Quran/Adhkar/Recipes badges: they report what the device's databases
+  // actually contain — never the English-fallback chain of
+  // [getTranslation] and never a hardcoded list that could drift from
+  // the data.
+
+  /// Languages (normalized codes) that carry at least one real Quran
+  /// translation — a `kind = 'translation'` row with non-empty text —
+  /// in the base database or in any installed `quran.<lang>` pack.
+  /// Transliteration rows never count: they are a different kind.
+  Future<Set<String>> quranTranslationLanguages() async {
+    final found = <String>{};
+    Future<void> collect(Database? db) async {
+      if (db == null) return;
+      try {
+        final hasKind = await _translationsHaveKind(db);
+        final rows = await db.rawQuery(
+          hasKind
+              ? "SELECT DISTINCT lang_code FROM quran_translations "
+                  "WHERE kind = 'translation' AND text_translated IS NOT NULL "
+                  "AND text_translated != ''"
+              : 'SELECT DISTINCT lang_code FROM quran_translations '
+                  "WHERE text_translated IS NOT NULL AND text_translated != ''",
+        );
+        for (final row in rows) {
+          final code = row['lang_code'] as String?;
+          if (code != null && code.isNotEmpty) {
+            found.add(_normalizeLang(code));
+          }
+        }
+      } catch (_) {
+        // Table missing in this database: nothing to collect.
+      }
+    }
+
+    await collect(_sacred);
+    for (final entry in _langDbs.entries) {
+      if (entry.key.startsWith('quran.')) await collect(entry.value);
+    }
+    return found;
+  }
+
+  /// Languages (normalized codes) that carry at least one real Adhkar
+  /// translation: a non-empty value in a base item's `translations_json`
+  /// (the shipped base carries only null entries there) or a non-empty
+  /// row in an installed `adhkar.<lang>` pack.
+  Future<Set<String>> adhkarTranslationLanguages() async {
+    final found = <String>{};
+    final db = _sacred;
+    if (db != null) {
+      try {
+        final rows = await db.rawQuery(
+          'SELECT translations_json FROM adhkar_items',
+        );
+        for (final row in rows) {
+          final raw = row['translations_json'] as String?;
+          if (raw == null || raw.isEmpty) continue;
+          try {
+            final decoded = jsonDecode(raw);
+            if (decoded is Map) {
+              decoded.forEach((key, value) {
+                if (value is String && value.trim().isNotEmpty) {
+                  found.add(_normalizeLang(key.toString()));
+                }
+              });
+            }
+          } catch (_) {
+            // One malformed row must not hide the rest of the stock.
+          }
+        }
+      } catch (_) {
+        // Table missing: nothing to collect.
+      }
+    }
+    for (final entry in _langDbs.entries) {
+      if (!entry.key.startsWith('adhkar.')) continue;
+      try {
+        final rows = await entry.value.rawQuery(
+          'SELECT DISTINCT lang_code FROM adhkar_translations '
+          "WHERE text IS NOT NULL AND text != ''",
+        );
+        for (final row in rows) {
+          final code = row['lang_code'] as String?;
+          if (code != null && code.isNotEmpty) {
+            found.add(_normalizeLang(code));
+          }
+        }
+      } catch (_) {
+        // Pack without the translations table: nothing to collect.
+      }
+    }
+    return found;
+  }
+
+  /// Languages (normalized codes) the recipe corpus actually contains:
+  /// the base stock's `lang_code` values plus every installed
+  /// `recipes.<lang>` pack's rows.
+  Future<Set<String>> recipeLanguages() async {
+    final found = <String>{};
+    Future<void> collect(Database? db) async {
+      if (db == null) return;
+      try {
+        final rows = await db.rawQuery(
+          'SELECT DISTINCT lang_code FROM recipes',
+        );
+        for (final row in rows) {
+          final code = row['lang_code'] as String?;
+          if (code != null && code.isNotEmpty) {
+            found.add(_normalizeLang(code));
+          }
+        }
+      } catch (_) {
+        // Table missing in this database: nothing to collect.
+      }
+    }
+
+    await collect(_recipes);
+    for (final entry in _langDbs.entries) {
+      if (entry.key.startsWith('recipes.')) await collect(entry.value);
+    }
+    return found;
+  }
+
   /// The adhkar categories in display order. Column-defensive like the
   /// translation kind probe: the shipped table carries `title_ar` and
   /// `titles_json`, older fixtures only `id`/`slug` — the probe selects

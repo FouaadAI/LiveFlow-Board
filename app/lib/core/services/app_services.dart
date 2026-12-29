@@ -17,6 +17,7 @@ import '../download/download_manager.dart';
 import '../download/pack_installer.dart';
 import '../download/pack_manifest.dart';
 import '../i18n/i18n.dart';
+import '../i18n/language_coverage.dart';
 import '../lifecycle/lifecycle_coordinator.dart';
 import '../models/model_compatibility.dart';
 import '../models/model_registry.dart';
@@ -208,6 +209,12 @@ class AppServices {
   /// planned" (visible in the prayer screen), never to a broken app.
   Object? lastScheduleRefreshError;
 
+  /// Cached per-language coverage (Phase 1 badges). Computed lazily
+  /// from the content databases; invalidated whenever the content is
+  /// re-opened ([refreshContent]), so a freshly installed language
+  /// pack shows up in the pickers without an app restart.
+  Future<Map<String, LanguageCoverage>>? _languageCoverage;
+
   /// UI-registered navigator for the voice executor. The home screen
   /// registers its adapter while it is alive and clears it on dispose;
   /// null means voice navigation answers honestly "not available".
@@ -351,6 +358,14 @@ class AppServices {
       ttsBackend = CompositeTtsBackend(
         primary: piperBackend,
         fallback: FlutterTtsBackend(),
+        // Per-language engine choice (Phase 1): the composite reads
+        // the persisted overrides live on every utterance, so a change
+        // in the settings takes effect without a re-wiring.
+        langProvider: () => settingsController.value.lang,
+        preferenceProvider: (lang) => ttsEngineOverrideFor(
+          lang,
+          settingsController.value.ttsEngineOverrides,
+        ),
       );
     }
     // The shared backend speaks for the whole app: push the persisted
@@ -634,6 +649,18 @@ class AppServices {
     content = await ContentRepository.open(
       contentDir: p.join(dataRoot, 'databases'),
       factory: _dbFactory,
+    );
+    _languageCoverage = null;
+  }
+
+  /// Per-language content coverage for the language pickers' badges
+  /// (Phase 1): derived from the device's real data — the i18n bundle
+  /// and the content databases — and cached until the content changes.
+  Future<Map<String, LanguageCoverage>> languageCoverage() {
+    return _languageCoverage ??= computeLanguageCoverage(
+      languages: i18n.languages,
+      uiLanguages: i18n.languages.toSet(),
+      content: content,
     );
   }
 

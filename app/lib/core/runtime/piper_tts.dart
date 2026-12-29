@@ -22,6 +22,53 @@ const Set<String> piperVoiceDirs = {
   'tr', 'uk', 'ur', 'vi', 'zh',
 };
 
+/// Languages whose pack voices exist but can never load in this build:
+/// their phonemizer dictionaries (g2pW for Chinese, OpenJTalk for
+/// Japanese, ~107 MB) are NOT bundled — they are upstream
+/// download-on-demand dictionaries (change-set 4b). The native load
+/// rejects such voices with PHONEMIZER_UNSUPPORTED. Speech for these
+/// languages is therefore pinned to the device voice UP FRONT — the
+/// decision is made here, before the native probe, the voice load and
+/// the phonemizer gate — and the settings UI labels it exactly that
+/// way instead of letting every utterance run into the gate first.
+const Set<String> piperPinnedToDeviceLanguages = {'ja', 'zh'};
+
+/// Whether speech for [appLang] is pinned to the device voice because
+/// its Piper voice's phonemizer dictionary is not bundled (see
+/// [piperPinnedToDeviceLanguages]). Base-language based: `ja-JP` and
+/// `zh-CN` pin exactly like `ja`/`zh`.
+bool piperPinnedToDevice(String appLang) {
+  final base =
+      appLang.trim().replaceAll('_', '-').split('-').first.toLowerCase();
+  return piperPinnedToDeviceLanguages.contains(base);
+}
+
+/// Resolves the user's persisted per-language engine override
+/// (`AppSettings.ttsEngineOverrides`, values `piper`/`device`) for
+/// [lang]: the exact normalized tag wins, then the base language —
+/// the same resolution the voice mapping itself uses. Returns null
+/// when the user never chose an engine for the language (the default
+/// applies: the offline voice first, where it can serve).
+TtsEngine? ttsEngineOverrideFor(String lang, Map<String, String> overrides) {
+  if (overrides.isEmpty) return null;
+  final normalized = lang.trim().replaceAll('_', '-');
+  if (normalized.isEmpty) return null;
+  final parts = normalized.split('-');
+  final base = parts.first.toLowerCase();
+  final candidates = <String>[
+    if (parts.length > 1)
+      '$base-${parts.sublist(1).join('-').toUpperCase()}',
+    base,
+    normalized,
+  ];
+  for (final candidate in candidates) {
+    final raw = overrides[candidate];
+    if (raw == 'piper') return TtsEngine.piper;
+    if (raw == 'device') return TtsEngine.device;
+  }
+  return null;
+}
+
 /// Maps an app language to the pack directory of its Piper voice, or
 /// null when the pack carries no voice for it. The exact shipped tag
 /// wins (`en-GB` has its own voice, distinct from `en`), then the base
@@ -209,6 +256,17 @@ class PiperTtsBackend implements TtsBackend {
     if (trimmed.isEmpty) return;
     _cancelled = false;
     final language = (lang == null || lang.isEmpty) ? langProvider() : lang;
+    // Pinned languages (ja/zh): their pack voices are rejected by the
+    // phonemizer gate because the dictionaries are not bundled. The
+    // pin decision is made HERE — before the voice lookup, the native
+    // probe and any load attempt — so the device voice takes over
+    // immediately instead of every utterance running into the gate.
+    if (piperPinnedToDevice(language)) {
+      throw PiperUnavailableException(
+        'piper pinned to device for $language '
+        '(phonemizer dictionary not bundled)',
+      );
+    }
     final voice = voiceLocator.locate(language);
     if (voice == null) {
       throw PiperUnavailableException('no piper voice for $language');
@@ -327,13 +385,32 @@ class PiperTtsBackend implements TtsBackend {
 /// voice or the other way round.
 class CompositeTtsBackend
     implements TtsBackend, TtsEngineReporter, TtsUtteranceReporter {
-  CompositeTtsBackend({required this.primary, required this.fallback});
+  CompositeTtsBackend({
+    required this.primary,
+    required this.fallback,
+    this.langProvider,
+    this.preferenceProvider,
+  });
 
   /// The local Piper backend.
   final PiperTtsBackend primary;
 
   /// The device (OS) TTS backend.
   final TtsBackend fallback;
+
+  /// Resolves the effective language when an utterance carries none —
+  /// the same provider the Piper backend uses (the app language).
+  final String Function()? langProvider;
+
+  /// The user's per-language engine choice for one utterance language
+  /// (Phase 1): [TtsEngine.device] routes the utterance straight to
+  /// the device voice without attempting the offline voice;
+  /// [TtsEngine.piper] or null keeps the default (offline voice first,
+  /// device voice as the honest fallback). A "piper" choice can never
+  /// conjure a voice that cannot serve — a missing pack, a missing
+  /// voice (hr/ms) or a pinned language (ja/zh) still ends with the
+  /// device voice, and the engine stamp says so.
+  final TtsEngine? Function(String lang)? preferenceProvider;
 
   // Utterance boundaries are reported HERE, once per utterance, not by
   // the inner backends: the Piper backend can bail out to the fallback
@@ -365,6 +442,20 @@ class CompositeTtsBackend
     if (text.trim().isEmpty) return;
     onSpeakStart?.call(text);
     try {
+      // Per-language engine choice (Phase 1): an explicit "device
+      // voice" choice for this utterance's language skips the offline
+      // voice entirely. Everything else keeps the default order.
+      final effectiveLang = (lang == null || lang.isEmpty)
+          ? langProvider?.call()
+          : lang;
+      final preference = (effectiveLang == null || effectiveLang.isEmpty)
+          ? null
+          : preferenceProvider?.call(effectiveLang);
+      if (preference == TtsEngine.device) {
+        await fallback.speak(text, lang: lang);
+        _stamp(TtsEngine.device);
+        return;
+      }
       await primary.speak(text, lang: lang);
       _stamp(TtsEngine.piper);
     } on PiperUnavailableException {

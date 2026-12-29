@@ -237,11 +237,23 @@ class _KidsScreenState extends State<KidsScreen> {
 
   /// Alphabet practice: speak the letter and record the attempt
   /// (activity `alphabet_trace`, 1 star — Python record_progress).
+  ///
+  /// What is spoken is the letter's SOUND VALUE from the database
+  /// (`sound_value`: ar `alif/ba/tha`, de `a/be/tse` — the letter's
+  /// name as a learner should hear it), not the raw glyph: a bare
+  /// glyph leaves the pronunciation entirely to the speech engine,
+  /// which phonemizes isolated letters inconsistently (the finding of
+  /// the 2026-12-29 voice audit). Only a letter whose sound value is
+  /// empty falls back to the glyph itself.
   Future<void> _practiceLetter(AlphabetLetter letter) async {
     final services = AppScope.of(context);
     unawaitedRecordLetter(services, letter);
+    final soundValue = letter.soundValue?.trim();
+    final spoken = (soundValue != null && soundValue.isNotEmpty)
+        ? soundValue
+        : letter.letter;
     try {
-      await services.tts.speak(letter.letter, lang: _lang);
+      await services.tts.speak(spoken, lang: _lang);
     } catch (_) {}
   }
 
@@ -344,7 +356,12 @@ class _KidsScreenState extends State<KidsScreen> {
                     children: [
                       if (_languages.length > 1)
                         SectionCard(
-                          title: t('settings.language'),
+                          // This selector chooses the LEARNING
+                          // language (the language of the words and
+                          // letters and of the voice that speaks them),
+                          // not the app's UI language — the title says
+                          // so, so the two are never confused (Phase 1).
+                          title: t('kids.learning_language'),
                           icon: Icons.language,
                           child: Wrap(
                             spacing: 8,
@@ -357,6 +374,20 @@ class _KidsScreenState extends State<KidsScreen> {
                                   onSelected: (_) => _selectLanguage(lang),
                                 ),
                             ],
+                          ),
+                        ),
+                      // The active learning language, badged at the
+                      // practice area itself (alphabet + vocabulary
+                      // below): what is practiced and spoken here is
+                      // in THIS language, whatever the UI language is.
+                      if (_lang != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: StatusPill(
+                            label:
+                                '${t('kids.learning_language')}: ${services.i18n.languageName(_lang!)}',
+                            color: theme.colorScheme.secondary,
+                            icon: Icons.school_outlined,
                           ),
                         ),
                       if (_alphabet.isNotEmpty)

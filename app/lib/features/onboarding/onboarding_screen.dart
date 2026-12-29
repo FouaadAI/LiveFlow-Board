@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/i18n/language_coverage.dart';
 import '../../core/services/app_services.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/update/language_pack_suggester.dart';
+import '../common/coverage_badges.dart';
 import '../common/widgets.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -27,6 +29,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _packsInstalling = false;
   bool _packsInstalled = false;
   String? _packsError;
+
+  /// Per-language coverage for the language step's badges (Phase 1):
+  /// what the selected language really carries on this device,
+  /// derived from the content databases. Null until loaded — the
+  /// panel appears only with real data, never with a guessed state.
+  Map<String, LanguageCoverage>? _coverage;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadCoverage());
+  }
+
+  Future<void> _loadCoverage() async {
+    final services = AppScope.of(context);
+    final coverage = await services.languageCoverage();
+    if (!mounted) return;
+    setState(() => _coverage = coverage);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +160,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
           ],
         ),
+        // Coverage of the SELECTED language (Phase 1): the five
+        // badges state openly what exists for it on this device —
+        // filled where content is really there, muted where it is
+        // not. Switching the chip above switches this panel with it.
+        if (_coverage?[settings.lang] != null) ...[
+          const SizedBox(height: 20),
+          SectionCard(
+            title:
+                '${t('coverage.title')}: ${i18n.languageName(settings.lang)}',
+            icon: Icons.fact_check_outlined,
+            child: LanguageCoverageBadges(
+              coverage: _coverage![settings.lang]!,
+            ),
+          ),
+        ],
       ],
     );
   }
