@@ -30,6 +30,15 @@ class _MushafScreenState extends State<MushafScreen> {
   List<Surah> _surahs = const [];
   final List<Ayah> _ayahs = [];
   final Map<String, TranslationResult?> _translations = {};
+  final Map<String, String?> _transliterations = {};
+
+  /// Ayah keys ('surah:ayah') the user bookmarked (user DB,
+  /// `quran_bookmarks`). Loaded at init, kept in sync by the toggle.
+  final Set<String> _bookmarkKeys = {};
+
+  /// Whether transliteration data exists for the app language at all —
+  /// the settings toggle is only rendered then (no dead switch).
+  bool _transliterationAvailable = false;
   final Map<String, GlobalKey> _ayahKeys = {};
   final ScrollController _scrollController = ScrollController();
   int? _selectedSurah;
@@ -72,11 +81,20 @@ class _MushafScreenState extends State<MushafScreen> {
     _services = services;
     services.mushafPlayer.addListener(_onPlayerChanged);
     final surahs = await services.content.listSurahs();
+    final bookmarkRows = await services.db.listQuranBookmarks();
+    final transliterationAvailable =
+        await services.content.hasTransliteration(services.settings.lang);
     if (!mounted) return;
     final initial = widget.initialSurah ?? (surahs.isNotEmpty ? surahs.first.number : null);
     setState(() {
       _surahs = surahs;
       _selectedSurah = initial;
+      _bookmarkKeys
+        ..clear()
+        ..addAll(bookmarkRows.map(
+          (row) => '${row['surah_number']}:${row['ayah_number']}',
+        ));
+      _transliterationAvailable = transliterationAvailable;
       _loading = false;
     });
     if (initial != null) {
@@ -96,8 +114,14 @@ class _MushafScreenState extends State<MushafScreen> {
     );
     final lang = services.settings.lang;
     final translations = <String, TranslationResult?>{};
+    final transliterations = <String, String?>{};
+    final wantTransliteration = services.settings.showTransliteration;
     for (final ayah in ayahs) {
       translations[ayah.ayahKey] = await services.content.getTranslation(ayah.ayahKey, lang);
+      if (wantTransliteration) {
+        transliterations[ayah.ayahKey] =
+            (await services.content.getTransliteration(ayah.ayahKey, lang))?.text;
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -109,8 +133,191 @@ class _MushafScreenState extends State<MushafScreen> {
           ..addAll(ayahs);
       }
       _translations.addAll(translations);
+      _transliterations.addAll(transliterations);
       _loadingMore = false;
     });
+  }
+
+  /// Fetches transliterations for all currently loaded ayahs (used when
+  /// the toggle is switched on after pages are already loaded).
+  Future<void> _loadTransliterations() async {
+    final services = _services;
+    if (services == null) return;
+    final lang = services.settings.lang;
+    final loaded = <String, String?>{};
+    for (final ayah in _ayahs) {
+      loaded[ayah.ayahKey] =
+          (await services.content.getTransliteration(ayah.ayahKey, lang))?.text;
+    }
+    if (!mounted) return;
+    setState(() => _transliterations.addAll(loaded));
+  }
+
+  Future<void> _toggleTransliteration(bool enabled) async {
+    final services = _services;
+    if (services == null) return;
+    await services.settingsController.setShowTransliteration(enabled);
+    if (!mounted) return;
+    setState(() {});
+    if (enabled) await _loadTransliterations();
+  }
+
+  /// Sets or removes the bookmark of one ayah (persisted in the user
+  /// DB's `quran_bookmarks` table).
+  Future<void> _toggleBookmark(Ayah ayah) async {
+    final services = _services;
+    if (services == null) return;
+    if (_bookmarkKeys.contains(ayah.ayahKey)) {
+      await services.db.removeQuranBookmark(
+        surahNumber: ayah.surahNumber,
+        ayahNumber: ayah.ayahNumber,
+      );
+      if (mounted) setState(() => _bookmarkKeys.remove(ayah.ayahKey));
+    } else {
+      await services.db.addQuranBookmark(
+        surahNumber: ayah.surahNumber,
+        ayahNumber: ayah.ayahNumber,
+        pageNumber: ayah.pageNumber,
+      );
+      if (mounted) setState(() => _bookmarkKeys.add(ayah.ayahKey));
+    }
+  }
+
+  /// The bookmark list: every bookmark with its surah name, a jump on
+  /// tap and a remove button. Shown as a modal sheet over the Mushaf.
+  Future<void> _showBookmarks() async {
+    final services = _services;
+    if (services == null) return;
+    final rows = await services.db.listQuranBookmarks();
+    if (!mounted) return;
+    final t = context.tr;
+    final target = await showModalBottomSheet<({int surah, int ayah})>(
+      context: context,
+      builder: (sheetContext) {
+        var sheetRows = rows;
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Text(
+                      t('mushaf.bookmarks'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  if (sheetRows.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      child: Text(t('mushaf.bookmarks_empty')),
+                    )
+                  else
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final row in sheetRows)
+                            ListTile(
+                              leading: const Icon(Icons.bookmark),
+                              title: Text(
+                                '${_surahName(row['surah_number'] as int)} · '
+                                '${t('mushaf.ayah')} ${row['surah_number']}:${row['ayah_number']}',
+                              ),
+                              trailing: IconButton(
+                                tooltip: t('mushaf.bookmark_remove'),
+                                icon: const Icon(Icons.bookmark_remove_outlined),
+                                onPressed: () async {
+                                  await services.db.removeQuranBookmark(
+                                    surahNumber: row['surah_number'] as int,
+                                    ayahNumber: row['ayah_number'] as int,
+                                  );
+                                  sheetRows = await services.db
+                                      .listQuranBookmarks();
+                                  if (mounted) {
+                                    setState(() => _bookmarkKeys.remove(
+                                          '${row['surah_number']}:${row['ayah_number']}',
+                                        ));
+                                  }
+                                  setSheetState(() {});
+                                },
+                              ),
+                              onTap: () => Navigator.of(sheetContext).pop((
+                                surah: row['surah_number'] as int,
+                                ayah: row['ayah_number'] as int,
+                              )),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (target != null) {
+      await _jumpToBookmark(target.surah, target.ayah);
+    }
+  }
+
+  String _surahName(int number) {
+    final surah = _surahs.where((s) => s.number == number).firstOrNull;
+    if (surah == null) return '$number';
+    return '${surah.number}. ${surah.nameSimple} — ${surah.nameAr}';
+  }
+
+  /// Jumps to a bookmarked ayah: switches the surah if needed, loads
+  /// pages until the ayah is in the list, then scrolls its card into
+  /// view (same lazy-list stepping as the playback follow, but driven
+  /// by the bookmark — not by the player's current ayah).
+  Future<void> _jumpToBookmark(int surah, int ayah) async {
+    if (surah != _selectedSurah) {
+      await _selectSurah(surah);
+    }
+    final key = '$surah:$ayah';
+    var guard = 0;
+    while (mounted && !_ayahs.any((a) => a.ayahKey == key)) {
+      if (guard++ > 40) return;
+      final total = _surahs
+          .where((s) => s.number == surah)
+          .firstOrNull
+          ?.ayahCount;
+      if (total != null && _ayahs.length >= total) return;
+      await _loadAyahs(surah, append: true);
+    }
+    if (!mounted) return;
+    _scrollToAyahCard(key, 160);
+  }
+
+  void _scrollToAyahCard(String ayahKey, int attemptsLeft) {
+    if (!mounted || attemptsLeft <= 0) return;
+    final target = _ayahKeys[ayahKey]?.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeInOut,
+        alignment: 0.18,
+      );
+      return;
+    }
+    if (_scrollController.hasClients) {
+      final position = _scrollController.position;
+      final step = position.viewportDimension * 1.5;
+      final next = (position.pixels + step)
+          .clamp(0.0, position.maxScrollExtent)
+          .toDouble();
+      if (next > position.pixels) {
+        _scrollController.jumpTo(next);
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _scrollToAyahCard(ayahKey, attemptsLeft - 1),
+    );
   }
 
   Future<void> _selectSurah(int surah) async {
@@ -119,6 +326,7 @@ class _MushafScreenState extends State<MushafScreen> {
       _selectedSurah = surah;
       _ayahs.clear();
       _translations.clear();
+      _transliterations.clear();
       _ayahKeys.clear();
       _followedAyahKey = null;
     });
@@ -319,7 +527,16 @@ class _MushafScreenState extends State<MushafScreen> {
     final selectedSurah = _surahs.where((s) => s.number == _selectedSurah).firstOrNull;
 
     return Scaffold(
-      appBar: AppBar(title: Text(t('mushaf.title'))),
+      appBar: AppBar(
+        title: Text(t('mushaf.title')),
+        actions: [
+          IconButton(
+            tooltip: t('mushaf.bookmarks'),
+            onPressed: () => unawaited(_showBookmarks()),
+            icon: const Icon(Icons.bookmarks_outlined),
+          ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListenableBuilder(
@@ -339,23 +556,39 @@ class _MushafScreenState extends State<MushafScreen> {
                       SectionCard(
                         title: t('mushaf.surahs'),
                         icon: Icons.menu_book_outlined,
-                        child: DropdownButtonFormField<int>(
-                          initialValue: _selectedSurah,
-                          isExpanded: true,
-                          decoration: InputDecoration(labelText: t('mushaf.surahs')),
-                          items: [
-                            for (final surah in _surahs)
-                              DropdownMenuItem(
-                                value: surah.number,
-                                child: Text(
-                                  '${surah.number}. ${surah.nameSimple} — ${surah.nameAr}',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            DropdownButtonFormField<int>(
+                              initialValue: _selectedSurah,
+                              isExpanded: true,
+                              decoration: InputDecoration(labelText: t('mushaf.surahs')),
+                              items: [
+                                for (final surah in _surahs)
+                                  DropdownMenuItem(
+                                    value: surah.number,
+                                    child: Text(
+                                      '${surah.number}. ${surah.nameSimple} — ${surah.nameAr}',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) _selectSurah(value);
+                              },
+                            ),
+                            // Only rendered when transliteration data
+                            // exists for the app language — no dead
+                            // switch for languages without data.
+                            if (_transliterationAvailable)
+                              SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(t('mushaf.show_transliteration')),
+                                value: services.settings.showTransliteration,
+                                onChanged: (value) =>
+                                    unawaited(_toggleTransliteration(value)),
                               ),
                           ],
-                          onChanged: (value) {
-                            if (value != null) _selectSurah(value);
-                          },
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -399,6 +632,12 @@ class _MushafScreenState extends State<MushafScreen> {
                             context,
                             _translations[ayah.ayahKey],
                           ),
+                          transliteration: services.settings.showTransliteration
+                              ? _transliterations[ayah.ayahKey]
+                              : null,
+                          bookmarked: _bookmarkKeys.contains(ayah.ayahKey),
+                          onToggleBookmark: () =>
+                              unawaited(_toggleBookmark(ayah)),
                           isSpeakingArabic: _speakingAyahId == ayah.id &&
                               _speakingTarget == _SpeakTarget.arabic,
                           isSpeakingTranslation: _speakingAyahId == ayah.id &&
@@ -567,6 +806,8 @@ class _MushafAudioPlayerCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 4),
+          _SleepTimerRow(services: services),
           if (player.state == MushafAudioState.downloading) ...[
             const SizedBox(height: 8),
             LinearProgressIndicator(value: player.downloadFraction.clamp(0.0, 1.0)),
@@ -671,6 +912,111 @@ class _MushafAudioPlayerCard extends StatelessWidget {
   }
 }
 
+/// Visible sleep-timer control for the Mushaf player (change-set 6):
+/// the sleep timer itself exists since the scheduler change-set (voice
+/// `sleep_timer` handler over the shared [TimerService]); this row is
+/// its on-screen face — pick 5/10/15/30 minutes or Off, watch the
+/// remaining time, cancel early. On expiry the TimerService's callback
+/// stops the recitation (and any TTS) — the same mechanism the voice
+/// handler uses, not a second timer.
+class _SleepTimerRow extends StatefulWidget {
+  const _SleepTimerRow({required this.services});
+
+  final AppServices services;
+
+  @override
+  State<_SleepTimerRow> createState() => _SleepTimerRowState();
+}
+
+class _SleepTimerRowState extends State<_SleepTimerRow> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  static String _remaining(Duration d) {
+    final totalSeconds = d.inSeconds;
+    final minutes = totalSeconds ~/ 60;
+    final seconds = totalSeconds % 60;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(minutes)}:${two(seconds)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tr;
+    final theme = Theme.of(context);
+    final timers = widget.services.timers;
+    return ListenableBuilder(
+      listenable: timers,
+      builder: (context, _) {
+        return Row(
+          children: [
+            Icon(
+              Icons.bedtime_outlined,
+              size: 20,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(width: 10),
+            Text(t('timer.sleep'), style: theme.textTheme.bodyMedium),
+            const SizedBox(width: 12),
+            Expanded(
+              child: timers.sleepActive
+                  ? Row(
+                      children: [
+                        Text(
+                          _remaining(timers.sleepRemaining ?? Duration.zero),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: () =>
+                              unawaited(timers.cancelSleepTimer()),
+                          child: Text(t('timer.off')),
+                        ),
+                      ],
+                    )
+                  : Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        for (final minutes in const [5, 10, 15, 30])
+                          ActionChip(
+                            label: Text(
+                              t('mushaf.sleep_minutes', args: {
+                                'minutes': '$minutes',
+                              }),
+                            ),
+                            onPressed: () => unawaited(
+                              timers.startSleepTimer(
+                                Duration(minutes: minutes),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _AyahCard extends StatelessWidget {
   const _AyahCard({
     super.key,
@@ -684,11 +1030,22 @@ class _AyahCard extends StatelessWidget {
     required this.onSpeak,
     required this.onSpeakTranslation,
     required this.onPlayAudio,
+    required this.bookmarked,
+    required this.onToggleBookmark,
     this.translationNote,
+    this.transliteration,
   });
 
   final Ayah ayah;
   final String? translation;
+
+  /// The ayah's transliteration in the app language, already gated by
+  /// the screen (setting on + data loaded); null hides the block.
+  final String? transliteration;
+
+  /// Whether this ayah carries a user bookmark (`quran_bookmarks`).
+  final bool bookmarked;
+  final VoidCallback onToggleBookmark;
 
   /// The language [translation] is actually in
   /// (`TranslationResult.actualLang`) — the language the listen button
@@ -748,6 +1105,16 @@ class _AyahCard extends StatelessWidget {
                 icon: Icon(isSpeakingArabic ? Icons.stop_circle_outlined : Icons.volume_up_outlined),
                 onPressed: onSpeak,
               ),
+              IconButton(
+                tooltip: bookmarked
+                    ? t('mushaf.bookmark_remove')
+                    : t('mushaf.bookmark_add'),
+                icon: Icon(
+                  bookmarked ? Icons.bookmark : Icons.bookmark_border,
+                  color: bookmarked ? theme.colorScheme.primary : null,
+                ),
+                onPressed: onToggleBookmark,
+              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -760,6 +1127,16 @@ class _AyahCard extends StatelessWidget {
               style: theme.textTheme.titleLarge?.copyWith(height: 1.9),
             ),
           ),
+          if (transliteration != null && transliteration!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              transliteration!,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontStyle: FontStyle.italic,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           if (translation != null && translation!.isNotEmpty) ...[
             const Divider(height: 20),
             // Listen button for the translation of THIS ayah, spoken in

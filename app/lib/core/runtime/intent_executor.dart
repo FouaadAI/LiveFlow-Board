@@ -8,7 +8,6 @@
 /// if something had happened.
 ///
 /// Docking points for later change-sets:
-///  * Adhkar screen: same pattern for `adhkar_open`.
 ///  * Volume service: same pattern for the five `volume_*` intents.
 ///  * Piper/Whisper change nothing here; they sit below the pipeline.
 ///
@@ -112,10 +111,10 @@ class ExecutionOutcome {
 
 /// UI port: the executor never touches widgets or routes itself.
 abstract class IntentNavigator {
-  /// Opens a top-level module screen ('mushaf', 'recipes', 'kids',
-  /// 'scribe', 'diary', 'flashcards', 'health', 'prayer', 'reader',
-  /// 'briefing', 'emergency') or a shell tab ('models', 'updates',
-  /// 'storage', 'settings').
+  /// Opens a top-level module screen ('mushaf', 'adhkar', 'recipes',
+  /// 'kids', 'scribe', 'diary', 'flashcards', 'health', 'prayer',
+  /// 'reader', 'briefing', 'emergency') or a shell tab ('models',
+  /// 'updates', 'storage', 'settings').
   Future<void> openModule(String moduleId);
 
   Future<void> openMushaf({int? surah, int? ayah});
@@ -273,8 +272,6 @@ class IntentExecutor {
   /// machine-readable reason. Removing an entry here REQUIRES a handler
   /// in [_handlers] — the coverage test enforces the pairing.
   static const Map<String, String> unavailableReasons = {
-    // No Adhkar screen exists yet (change-set 6).
-    'adhkar_open': 'screen_missing',
     // The Mushaf always shows translations; there is no toggle to flip.
     'afasy_translation': 'toggle_missing',
     // The healthy-recipes feature (categories, nutrition estimates) is
@@ -306,6 +303,7 @@ class IntentExecutor {
     'flashcard_quiz': _flashcardQuiz,
     'calendar_add': _calendarAdd,
     'scribe_open': _scribeOpen,
+    'adhkar_open': _adhkarOpen,
     'afasy_play': _afasyPlay,
     'afasy_status': _afasyStatus,
     'afasy_resume': _afasyResume,
@@ -758,6 +756,13 @@ class IntentExecutor {
     if (nav == null) return _navigationFailed();
     await nav.openModule('scribe');
     return ExecutionOutcome.executed('voice.scribe_opened');
+  }
+
+  Future<ExecutionOutcome> _adhkarOpen(IntentRequest req) async {
+    final nav = req.navigator;
+    if (nav == null) return _navigationFailed();
+    await nav.openModule('adhkar');
+    return ExecutionOutcome.executed('voice.adhkar_opened');
   }
 
   Future<ExecutionOutcome> _healthRoutine(IntentRequest req) async {

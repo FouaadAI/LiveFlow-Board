@@ -13,9 +13,13 @@
 library;
 
 /// Python: GUEST_MODULES in travel_emergency.py — modules a guest session
-/// may access; everything personal stays hidden.
+/// may access; everything personal stays hidden. 'adhkar' is an app-side
+/// addition of the same read-only class as 'mushaf' (supplications from
+/// the same content pack, no user data); the Python constant predates
+/// the Adhkar screen and is not touched by this change-set.
 const Set<String> guestModules = {
   'mushaf',
+  'adhkar',
   'recipes',
   'reader',
   'prayer_times',

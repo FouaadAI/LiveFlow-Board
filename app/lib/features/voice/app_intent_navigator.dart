@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import '../../core/runtime/intent_executor.dart';
 import '../../core/services/app_services.dart';
 import '../../core/services/health_service.dart';
+import '../adhkar/adhkar_screen.dart';
 import '../briefing/briefing_screen.dart';
 import '../chat/chat_screen.dart';
 import '../diary/diary_screen.dart';
@@ -89,6 +90,7 @@ class AppIntentNavigator implements IntentNavigator {
 
   WidgetBuilder? _screenBuilder(String moduleId) => switch (moduleId) {
         'mushaf' => (_) => const MushafScreen(),
+        'adhkar' => (_) => const AdhkarScreen(),
         'recipes' => (_) => const RecipesScreen(),
         'kids' => (_) => const KidsScreen(),
         'scribe' => (_) => const ScribeScreen(),

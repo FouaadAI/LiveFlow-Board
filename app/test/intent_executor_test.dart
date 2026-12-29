@@ -515,8 +515,8 @@ void main() {
           reason: 'an intent must not be both handled and unavailable');
       expect(handled.union(unavailable), routerIntents,
           reason: 'no intent may fall through the registry');
-      expect(handled, hasLength(27));
-      expect(unavailable, hasLength(11));
+      expect(handled, hasLength(28));
+      expect(unavailable, hasLength(10));
     });
 
     test('an intent without any registry entry answers honestly', () async {
@@ -545,7 +545,7 @@ void main() {
   });
 
   group('honesty: not-available intents never pretend', () {
-    test('all 11 unavailable intents answer voice.not_available with their reason', () async {
+    test('all 10 unavailable intents answer voice.not_available with their reason', () async {
       for (final entry in IntentExecutor.unavailableReasons.entries) {
         final outcome = await executor.execute(
           _decision(entry.key),
@@ -821,6 +821,17 @@ void main() {
       );
       expect(outcome.executed, isTrue);
       expect(nav.modules, ['scribe']);
+    });
+
+    test('adhkar_open opens the adhkar module (change-set 6)', () async {
+      final outcome = await executor.execute(
+        _decision('adhkar_open'),
+        utterance: 'open adhkar',
+        lang: 'en',
+      );
+      expect(outcome.executed, isTrue);
+      expect(outcome.responseKey, 'voice.adhkar_opened');
+      expect(nav.modules, ['adhkar']);
     });
 
     test('health_routine opens health and reports the real routine count', () async {

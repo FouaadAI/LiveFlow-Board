@@ -6,6 +6,49 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Change-Set 6: Inhalte I (Adhkar-Screen, Quran-Lesezeichen, Mushaf-Ergänzungen) – 2026-12-29:
+
+- **Adhkar-Screen (neu):** Die 267 Adhkar der heiligen Inhaltsdatenbank
+  haben jetzt einen eigenen Screen (Home-Kachel, gast-sichtbar wie der
+  Mushaf — gleicher Nur-Lese-Inhalt aus demselben Pack, keine
+  Nutzerdaten): Kategorien aus der DB (Titel ar/de/en aus
+  `titles_json`, Fallback ehrlich auf den arabischen Quelltitel, kein
+  Englisch-Schritt), arabischer Text, Transliteration wo die Daten eine
+  tragen, Übersetzung über das Stufe-0-Sprach-Routing (installiertes
+  `adhkar.<lang>`-Pack → Basis-DB). Wo keine Übersetzung in der
+  App-Sprache existiert, zeigt das Item ehrlich nur Arabisch plus
+  Hinweis — KEIN stiller Englisch-Ersatz. Wiederholungszähler per Tipp
+  auf die Karte mit Ziel aus den Daten (`repeat_count`), Fortschritt
+  pro Item, Zähler sind Session-Zustand (ein Dhikr-Durchgang ist eine
+  Aktivität des Moments; persistiert werden nur die Lesezeichen).
+  Vorlesen pro Dhikr über den gemeinsamen Sprachdienst, auf Arabisch.
+  `listAdhkar` lädt jetzt kategoriengeordnet und ohne Anzeige-Cap
+  (Limit parametrisierbar, null = Gesamtbestand).
+- **Voice-Intent angedockt:** `adhkar_open` öffnet den echten Screen
+  (ausgeführt 27 → 28, ehrlich zurückgestellt 11 → 10).
+- **Quran-Lesezeichen:** Pro Aya setz-/entfernbar (Lesezeichen-Icon an
+  der Aya-Karte), Lesezeichen-Liste über die Mushaf-AppBar mit Sprung
+  zur Aya (lädt Listenseiten nach und scrollt zur Karte) und Entfernen
+  direkt in der Liste. Persistenz in der neuen User-DB-Tabelle
+  `quran_bookmarks` (Schema v5, rein additive Migration; Spalten wie
+  im Python-Kern — mit einer dokumentierten Abweichung: `page_number`
+  ist nullable, weil die App über Sure/Aya navigiert und eine
+  gespeicherte 0 erfunden wäre). Die heiligen Inhalts-DBs bleiben
+  schreibgeschützt.
+- **Mushaf Sleep-Timer sichtbar:** Im Player eine eigene
+  Sleep-Timer-Zeile (5/10/15/30 Min. + Aus, Restzeit-Anzeige,
+  Abbrechen) über denselben `TimerService` wie der Voice-Handler aus
+  Change-Set 5 — Ablauf stoppt die Rezitation über denselben
+  Mechanismus, kein zweiter Timer.
+- **Mushaf-Transliteration:** Optional pro Aya unter dem arabischen
+  Text einblendbar (persistierter Schalter `show_transliteration` in
+  der Suren-Karte) — aber nur angeboten, wenn für die gewählte Sprache
+  Transliterations-Daten existieren (im Bestand en/ru/tr); sonst kein
+  leerer Schalter. Die Abfrage kennt bewusst keinen Englisch-Ersatz:
+  Transliteration ist sprachspezifisch.
+- **i18n:** 12 neue Keys × 40 Sprachen (991 → 1.003), Paritäts-Test
+  grün. Tests: 676/676 grün, flutter analyze 0.
+
 Change-Set 5: Scheduler (Gebets-Alarme, Erinnerungen, Timer) – 2026-12-29:
 
 - **Neuer Scheduler-Kern:** `NotificationBackend`-Port (Produktion:

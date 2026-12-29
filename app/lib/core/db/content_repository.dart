@@ -164,6 +164,64 @@ class AdhkarItem {
   }
 }
 
+/// One row of `adhkar_categories`: the group the Adhkar screen sections
+/// its items by. [titles] is the parsed `titles_json` map (the shipped
+/// data carries ar/de/en); [titleAr] is the canonical Arabic title
+/// column. Older fixtures may lack both — then only [slug] is known.
+class AdhkarCategory {
+  const AdhkarCategory({
+    required this.id,
+    required this.slug,
+    this.titleAr,
+    this.titles = const {},
+    this.sortOrder = 0,
+  });
+
+  final int id;
+  final String slug;
+  final String? titleAr;
+  final Map<String, String> titles;
+  final int sortOrder;
+
+  /// Display title for [langCode]: the titles map in the chain exact
+  /// code -> base language, then the canonical Arabic title (Arabic is
+  /// the corpus' own source language — the items themselves are Arabic),
+  /// then the slug. Deliberately NO English step: a German category
+  /// title must not silently appear for e.g. a French user.
+  String titleFor(String langCode) {
+    for (final candidate in ContentRepository._langChain(langCode)) {
+      final title = titles[candidate];
+      if (title != null && title.isNotEmpty) return title;
+    }
+    if (titleAr != null && titleAr!.isNotEmpty) return titleAr!;
+    return slug;
+  }
+
+  factory AdhkarCategory.fromRow(Map<String, Object?> row) {
+    final titles = <String, String>{};
+    final raw = row['titles_json'];
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          decoded.forEach((key, value) {
+            if (value is String && value.isNotEmpty) {
+              titles[key.toString()] = value;
+            }
+          });
+        }
+      } catch (_) {}
+    }
+    return AdhkarCategory(
+      id: (row['id'] as num).toInt(),
+      slug: (row['slug'] as String?) ?? '',
+      titleAr: row['title_ar'] as String?,
+      titles: titles,
+      sortOrder: (row['sort_order'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class Reciter {
   const Reciter({
     required this.reciterId,
@@ -818,16 +876,21 @@ class ContentRepository {
   Future<String?> _queryTranslation(
     Database db,
     String ayahKey,
-    String lang,
-  ) async {
+    String lang, {
+    String kind = 'translation',
+  }) async {
     try {
       final hasKind = await _translationsHaveKind(db);
+      // Without the kind column, translation and transliteration rows
+      // are indistinguishable — only plain translations may be served
+      // there, never a guessed transliteration.
+      if (!hasKind && kind != 'translation') return null;
       final rows = hasKind
           ? await db.query(
               'quran_translations',
               columns: ['text_translated'],
               where: 'ayah_key = ? AND lang_code = ? AND kind = ?',
-              whereArgs: [ayahKey, lang, 'translation'],
+              whereArgs: [ayahKey, lang, kind],
               limit: 1,
             )
           : await db.query(
@@ -889,20 +952,151 @@ class ContentRepository {
     return null;
   }
 
+  /// Transliteration of one ayah for [langCode] (`kind =
+  /// 'transliteration'` rows; the shipped data carries en/ru/tr), or
+  /// null when none exists. Unlike [getTranslation] the chain is only
+  /// exact code -> base language — NO English step: a transliteration
+  /// is a language-specific rendering, and the Mushaf only offers its
+  /// toggle when data exists for the chosen language
+  /// ([hasTransliteration]), so a silent foreign fallback would be a
+  /// lie about what the toggle promises.
+  Future<TranslationResult?> getTransliteration(
+    String ayahKey,
+    String langCode,
+  ) async {
+    final requestedBase = _normalizeLang(langCode).split('-').first;
+    for (final lang in _langChain(langCode)) {
+      final langDb = _langDbFor('quran', lang);
+      if (langDb != null) {
+        final text = await _queryTranslation(
+          langDb,
+          ayahKey,
+          lang,
+          kind: 'transliteration',
+        );
+        if (text != null) {
+          return TranslationResult(
+            text: text,
+            actualLang: lang,
+            isFallback: lang.split('-').first != requestedBase,
+          );
+        }
+      }
+      final db = _sacred;
+      if (db != null) {
+        final text = await _queryTranslation(
+          db,
+          ayahKey,
+          lang,
+          kind: 'transliteration',
+        );
+        if (text != null) {
+          return TranslationResult(
+            text: text,
+            actualLang: lang,
+            isFallback: lang.split('-').first != requestedBase,
+          );
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Whether any transliteration data exists for [langCode] (chain:
+  /// exact code -> base language) in an installed `quran.<lang>` pack
+  /// or the base database. The Mushaf renders its transliteration
+  /// toggle only when this is true — no dead switch for languages
+  /// without data.
+  Future<bool> hasTransliteration(String langCode) async {
+    Future<bool> probe(Database? db, String lang) async {
+      if (db == null) return false;
+      try {
+        if (!await _translationsHaveKind(db)) return false;
+        final rows = await db.rawQuery(
+          'SELECT 1 AS x FROM quran_translations '
+          'WHERE lang_code = ? AND kind = ? LIMIT 1',
+          [lang, 'transliteration'],
+        );
+        return rows.isNotEmpty;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    for (final lang in _langChain(langCode)) {
+      if (await probe(_langDbFor('quran', lang), lang)) return true;
+      if (await probe(_sacred, lang)) return true;
+    }
+    return false;
+  }
+
+  /// The adhkar categories in display order. Column-defensive like the
+  /// translation kind probe: the shipped table carries `title_ar` and
+  /// `titles_json`, older fixtures only `id`/`slug` — the probe selects
+  /// what exists instead of failing on a missing column.
+  Future<List<AdhkarCategory>> listAdhkarCategories() async {
+    final db = _sacred;
+    if (db == null) return const [];
+    var columns = 'id, slug';
+    try {
+      final info = await db.rawQuery('PRAGMA table_info(adhkar_categories)');
+      final names = info.map((row) => row['name'] as String?).toSet();
+      columns = [
+        'id',
+        'slug',
+        if (names.contains('title_ar')) 'title_ar',
+        if (names.contains('titles_json')) 'titles_json',
+        if (names.contains('sort_order')) 'sort_order',
+      ].join(', ');
+    } catch (_) {
+      // Probe failed: fall back to the minimal column set.
+    }
+    try {
+      final rows = await db.rawQuery(
+        'SELECT $columns FROM adhkar_categories '
+        'ORDER BY sort_order ASC, id ASC',
+      );
+      return rows.map(AdhkarCategory.fromRow).toList();
+    } catch (_) {
+      try {
+        final rows = await db.query('adhkar_categories', orderBy: 'id ASC');
+        return rows.map(AdhkarCategory.fromRow).toList();
+      } catch (_) {
+        return const [];
+      }
+    }
+  }
+
+  /// Adhkar items ordered by category, then by the item's sort order.
+  /// [limit] windows the result (null = the whole stock — the Adhkar
+  /// screen shows all 267, a display cap would hide content);
+  /// [categorySlug] restricts to one category. With [langCode],
+  /// translations from an installed `adhkar.<lang>` pack are overlaid
+  /// (see below).
   Future<List<AdhkarItem>> listAdhkar({
-    int limit = 50,
+    int? limit = 50,
     String? langCode,
+    String? categorySlug,
   }) async {
     final db = _sacred;
     if (db == null) return const [];
     List<AdhkarItem> items;
     try {
-      final rows = await db.rawQuery(
+      final sql = StringBuffer(
         'SELECT a.*, c.slug AS category_slug FROM adhkar_items a '
-        'LEFT JOIN adhkar_categories c ON c.id = a.category_id '
-        'ORDER BY a.sort_order ASC LIMIT ?',
-        [limit],
+        'LEFT JOIN adhkar_categories c ON c.id = a.category_id ',
       );
+      final args = <Object?>[];
+      if (categorySlug != null) {
+        sql.write('WHERE c.slug = ? ');
+        args.add(categorySlug);
+      }
+      sql.write('ORDER BY a.category_id ASC, a.sort_order ASC');
+      if (limit != null) {
+        sql.write(' LIMIT ?');
+        args.add(limit);
+      }
+      final rows = await db.rawQuery(sql.toString(), args);
       items = rows.map(AdhkarItem.fromRow).toList();
     } catch (_) {
       final rows = await db.query('adhkar_items', limit: limit);

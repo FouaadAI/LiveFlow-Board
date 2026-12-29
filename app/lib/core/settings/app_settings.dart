@@ -26,6 +26,7 @@ class AppSettings {
     this.blindMode = false,
     this.captionsEnabled = true,
     this.readingRuler = false,
+    this.showTransliteration = false,
     this.onboardingDone = false,
     this.activeModelId,
     this.cloudFallbackOptIn = false,
@@ -55,6 +56,12 @@ class AppSettings {
   final bool blindMode;
   final bool captionsEnabled;
   final bool readingRuler;
+
+  /// Mushaf: show the per-ayah transliteration under the Arabic text.
+  /// Only offered when transliteration data exists for the app language
+  /// (the Mushaf checks `ContentRepository.hasTransliteration`); the
+  /// flag itself is just the user's persisted choice.
+  final bool showTransliteration;
   final bool onboardingDone;
   final String? activeModelId;
   final bool cloudFallbackOptIn;
@@ -101,6 +108,7 @@ class AppSettings {
     bool? blindMode,
     bool? captionsEnabled,
     bool? readingRuler,
+    bool? showTransliteration,
     bool? onboardingDone,
     Object? activeModelId = _unset,
     bool? cloudFallbackOptIn,
@@ -122,6 +130,7 @@ class AppSettings {
       blindMode: blindMode ?? this.blindMode,
       captionsEnabled: captionsEnabled ?? this.captionsEnabled,
       readingRuler: readingRuler ?? this.readingRuler,
+      showTransliteration: showTransliteration ?? this.showTransliteration,
       onboardingDone: onboardingDone ?? this.onboardingDone,
       activeModelId: identical(activeModelId, _unset)
           ? this.activeModelId
@@ -150,6 +159,7 @@ class AppSettings {
         'blind_mode': blindMode.toString(),
         'captions_enabled': captionsEnabled.toString(),
         'reading_ruler': readingRuler.toString(),
+        'show_transliteration': showTransliteration.toString(),
         'onboarding_done': onboardingDone.toString(),
         'active_model_id': ?activeModelId,
         'cloud_fallback_opt_in': cloudFallbackOptIn.toString(),
@@ -186,6 +196,7 @@ class AppSettings {
       blindMode: flag('blind_mode', false),
       captionsEnabled: flag('captions_enabled', true),
       readingRuler: flag('reading_ruler', false),
+      showTransliteration: flag('show_transliteration', false),
       onboardingDone: flag('onboarding_done', false),
       activeModelId: map['active_model_id'],
       cloudFallbackOptIn: flag('cloud_fallback_opt_in', false),
@@ -266,6 +277,9 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setReadingRuler(bool enabled) =>
       update(_value.copyWith(readingRuler: enabled));
+
+  Future<void> setShowTransliteration(bool enabled) =>
+      update(_value.copyWith(showTransliteration: enabled));
 
   Future<void> setCloudFallback(bool enabled) =>
       update(_value.copyWith(cloudFallbackOptIn: enabled));

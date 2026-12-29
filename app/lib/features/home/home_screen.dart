@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/services/app_services.dart';
+import '../adhkar/adhkar_screen.dart';
 import '../briefing/briefing_screen.dart';
 import '../chat/chat_screen.dart';
 import '../common/timer_status.dart';
@@ -272,6 +273,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.menu_book,
                 label: t('mushaf.title'),
                 onTap: () => _openModule('mushaf', (_) => const MushafScreen()),
+              ),
+              _ModuleTile(
+                icon: Icons.self_improvement,
+                label: t('adhkar.title'),
+                onTap: () => _openModule('adhkar', (_) => const AdhkarScreen()),
               ),
               if (!guestActive)
               _ModuleTile(

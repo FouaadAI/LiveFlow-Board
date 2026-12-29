@@ -14,7 +14,7 @@ class AppDatabase {
   final Database db;
   final String path;
 
-  static const int schemaVersion = 4;
+  static const int schemaVersion = 5;
 
   static Future<AppDatabase> open({
     required String path,
@@ -31,7 +31,7 @@ class AppDatabase {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: (db, version) async {
-          await _createV4Schema(db);
+          await _createV5Schema(db);
           await _seed(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
@@ -43,6 +43,9 @@ class AppDatabase {
           }
           if (oldVersion < 4) {
             await _migrateV3ToV4(db);
+          }
+          if (oldVersion < 5) {
+            await _migrateV4ToV5(db);
           }
         },
       ),
@@ -493,6 +496,52 @@ class AppDatabase {
     await _createV4Additions(db);
   }
 
+  /// Test helper: creates the complete v4 schema (WITHOUT the v5
+  /// additions) so migration tests can build a genuine v4 database file.
+  static Future<void> createV4SchemaForTest(DatabaseExecutor db) async {
+    await _createV4Schema(db);
+  }
+
+  /// Fresh-create path for schema v5: the complete v4 schema plus the v5
+  /// additions, so a fresh database and a migrated one are identical.
+  static Future<void> _createV5Schema(DatabaseExecutor db) async {
+    await _createV4Schema(db);
+    await _createV5Additions(db);
+  }
+
+  /// Schema v5 additions: the `quran_bookmarks` table. The Python core
+  /// keeps bookmarks inside the sacred content DB (its only writable
+  /// table there); the app's content DBs are strictly read-only, so the
+  /// table lives in the user DB instead — same columns as the Python
+  /// DDL (`modules/sacred_islam.py`), with two deliberate deviations:
+  /// `page_number` is nullable (the app navigates by surah/ayah, and a
+  /// stored 0 would be invented data) and a (surah, ayah) index backs
+  /// the per-ayah toggle lookup. IF NOT EXISTS throughout, so the
+  /// fresh-create path and the v4 -> v5 migration can share it.
+  static Future<void> _createV5Additions(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS quran_bookmarks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        label TEXT NOT NULL DEFAULT 'default',
+        surah_number INTEGER NOT NULL,
+        ayah_number INTEGER NOT NULL,
+        page_number INTEGER,
+        reciter_id TEXT,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_quran_bookmarks_surah_ayah
+        ON quran_bookmarks(surah_number, ayah_number)
+    ''');
+  }
+
+  /// Migration 4 -> 5: add the bookmarks table. Purely additive; no
+  /// existing user data is touched.
+  static Future<void> _migrateV4ToV5(DatabaseExecutor db) async {
+    await _createV5Additions(db);
+  }
+
   /// Test helper: creates the v1 baseline schema (core tables only).
   static Future<void> createV1SchemaForTest(DatabaseExecutor db) async {
     await db.execute('''
@@ -817,6 +866,56 @@ class AppDatabase {
   /// "New conversation": removes every chat message.
   Future<void> clearChatMessages() async {
     await db.delete('chat_messages');
+  }
+
+  // --- quran bookmarks -----------------------------------------------------
+  /// All bookmarks under [label], ordered by surah then ayah — the
+  /// Mushaf's bookmark list. Rows are the raw table shape
+  /// (surah_number / ayah_number / page_number / updated_at).
+  Future<List<Map<String, Object?>>> listQuranBookmarks({
+    String label = 'default',
+  }) =>
+      db.query(
+        'quran_bookmarks',
+        where: 'label = ?',
+        whereArgs: [label],
+        orderBy: 'surah_number ASC, ayah_number ASC',
+      );
+
+  /// Adds the bookmark for (surah, ayah) under [label]; re-adding an
+  /// existing bookmark just refreshes its row (one row per ayah).
+  Future<void> addQuranBookmark({
+    required int surahNumber,
+    required int ayahNumber,
+    int? pageNumber,
+    String label = 'default',
+  }) async {
+    await db.transaction((txn) async {
+      await txn.delete(
+        'quran_bookmarks',
+        where: 'label = ? AND surah_number = ? AND ayah_number = ?',
+        whereArgs: [label, surahNumber, ayahNumber],
+      );
+      await txn.insert('quran_bookmarks', {
+        'label': label,
+        'surah_number': surahNumber,
+        'ayah_number': ayahNumber,
+        'page_number': pageNumber,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    });
+  }
+
+  Future<void> removeQuranBookmark({
+    required int surahNumber,
+    required int ayahNumber,
+    String label = 'default',
+  }) async {
+    await db.delete(
+      'quran_bookmarks',
+      where: 'label = ? AND surah_number = ? AND ayah_number = ?',
+      whereArgs: [label, surahNumber, ayahNumber],
+    );
   }
 
   // --- runtime events ------------------------------------------------------
