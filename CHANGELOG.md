@@ -6,6 +6,19 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+CI-Fix zu Change-Set 6 – 2026-12-29:
+
+- **Veraltete Test-Erwartung korrigiert:** Der Fresh-Open-Test in
+  `db_migration_v3_test.dart` erwartete für den Seed-Wert
+  `system_meta.schema_version` noch `'4'`; seit dem Schema-Bump auf
+  v5 (CS6) schreibt der Seed dynamisch die aktuelle Version (`'5'`).
+  Die Assertions zu `AppDatabase.schemaVersion`/`getVersion()` waren
+  auf 5 nachgezogen worden, die Seed-Assertion nicht — CI-Lauf #27
+  fiel mit genau diesem einen Test (666 bestanden, 1 fehlgeschlagen).
+  Erwartung auf `'5'` korrigiert; keine Assertion abgeschwächt oder
+  entfernt, kein Produktions-Code geändert. Volle Suite lokal
+  667/667 grün, `flutter analyze` ohne Befunde.
+
 Change-Set 6: Inhalte I (Adhkar-Screen, Quran-Lesezeichen, Mushaf-Ergänzungen) – 2026-12-29:
 
 - **Adhkar-Screen (neu):** Die 267 Adhkar der heiligen Inhaltsdatenbank

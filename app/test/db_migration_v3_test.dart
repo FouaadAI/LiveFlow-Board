@@ -137,7 +137,7 @@ void main() {
       where: 'key = ?',
       whereArgs: ['schema_version'],
     );
-    expect(meta.single['value'], '4');
+    expect(meta.single['value'], '5');
     await db.close();
   });
 
