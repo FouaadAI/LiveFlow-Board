@@ -159,7 +159,8 @@ void main() {
     await controller.setBlindMode(true);
     await controller.setCaptions(false);
     await controller.setReadingRuler(true);
-    await controller.setCloudFallback(true);
+    await controller.setReadingRulerPosition(65);
+    await controller.setReadingRulerDim(false);
     await controller.setActiveModel('gemma-4-e2b-q4_k_m');
     await controller.completeOnboarding();
     await controller.update(controller.value.copyWith(githubToken: 'tok', lastManifestEtag: 'W/"v1"'));
@@ -174,7 +175,8 @@ void main() {
     expect(s.blindMode, isTrue);
     expect(s.captionsEnabled, isFalse);
     expect(s.readingRuler, isTrue);
-    expect(s.cloudFallbackOptIn, isTrue);
+    expect(s.readingRulerPosition, 65);
+    expect(s.readingRulerDim, isFalse);
     expect(s.activeModelId, 'gemma-4-e2b-q4_k_m');
     expect(s.onboardingDone, isTrue);
     // The GitHub token must never be persisted to SQLite; it lives in the

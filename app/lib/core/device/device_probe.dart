@@ -137,3 +137,50 @@ class FakeDeviceProbe implements DeviceProbe {
   @override
   Future<DeviceSpecs> read() async => specs;
 }
+
+/// Opens the system dialer with a number prefilled (final screen
+/// audit A7). The native side fires an ACTION_DIAL intent — the
+/// system dialer shows the number and the USER presses call; the app
+/// itself never places a call and holds no CALL_PHONE permission.
+abstract class PhoneDialer {
+  /// Returns true when a dialer was opened, false when the platform
+  /// could not (no telephony app, channel failure) so the caller can
+  /// say so honestly instead of pretending a call started.
+  Future<bool> dial(String number);
+}
+
+class MethodChannelPhoneDialer implements PhoneDialer {
+  MethodChannelPhoneDialer({MethodChannel? channel})
+      : _channel =
+            channel ?? const MethodChannel('com.fouaadai.liveflow/device');
+
+  final MethodChannel _channel;
+
+  @override
+  Future<bool> dial(String number) async {
+    final trimmed = number.trim();
+    if (trimmed.isEmpty) return false;
+    try {
+      final ok =
+          await _channel.invokeMethod<bool>('dial', {'number': trimmed});
+      return ok ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+}
+
+class FakePhoneDialer implements PhoneDialer {
+  FakePhoneDialer({this.result = true});
+
+  bool result;
+  final List<String> dialed = [];
+
+  @override
+  Future<bool> dial(String number) async {
+    dialed.add(number);
+    return result;
+  }
+}

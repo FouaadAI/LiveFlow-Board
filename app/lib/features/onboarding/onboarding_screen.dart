@@ -4,6 +4,8 @@ import '../../app.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/services/app_services.dart';
 import '../../core/settings/app_settings.dart';
+import '../../core/update/language_pack_suggester.dart';
+import '../common/widgets.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -14,7 +16,17 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 0;
-  static const int _totalSteps = 4;
+  static const int _totalSteps = 5;
+
+  /// Language-pack step state (step 3, design §3.3 of the language-pack
+  /// architecture): the suggester's explained proposal, pre-checked.
+  /// Nothing is downloaded without the explicit install button, and
+  /// onboarding can always continue without installing.
+  Map<String, List<LangSuggestion>>? _suggestions;
+  Set<String> _packSelection = const {};
+  bool _packsInstalling = false;
+  bool _packsInstalled = false;
+  String? _packsError;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +68,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   0 => _languageStep(context, services, settings, i18n),
                   1 => _themeStep(context, services, settings),
                   2 => _blindStep(context, services, settings),
+                  3 => _packsStep(context, services),
                   _ => _finishStep(context),
                 },
               ),
@@ -75,6 +88,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     onPressed: () async {
                       if (_step < _totalSteps - 1) {
                         setState(() => _step++);
+                        if (_step == 3) _preparePackStep(services);
                       } else {
                         await services.settingsController.completeOnboarding();
                       }
@@ -198,6 +212,184 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           value: settings.readingRuler,
           onChanged: (value) => services.settingsController.setReadingRuler(value),
         ),
+      ],
+    );
+  }
+
+  /// Computes the suggester's proposal for the pack step (installed
+  /// packs are excluded by the suggester itself).
+  Future<void> _preparePackStep(AppServices services) async {
+    if (_suggestions != null) return;
+    final installed = await services.installedVersions();
+    final suggestions = const LanguagePackSuggester().suggest(
+      LangSuggestionInput(
+        appLang: services.settings.lang,
+        systemLang:
+            services.settings.systemLang.isEmpty
+                ? null
+                : services.settings.systemLang,
+        installedPackIds: installed.keys.toSet(),
+        availablePacks: services.manifest.packs,
+        freeStorageMb: services.deviceSpecs.freeStorageMb,
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _suggestions = suggestions;
+      _packSelection = {
+        for (final list in suggestions.values)
+          for (final s in list) s.pack.id,
+      };
+    });
+  }
+
+  Future<void> _installSelectedPacks(AppServices services) async {
+    final t = context.tr;
+    final selected = [
+      for (final list in _suggestions!.values)
+        for (final s in list)
+          if (_packSelection.contains(s.pack.id)) s.pack,
+    ];
+    if (selected.isEmpty || _packsInstalling) return;
+    setState(() {
+      _packsInstalling = true;
+      _packsError = null;
+    });
+    final result = await services.installPacks(selected);
+    if (!mounted) return;
+    setState(() {
+      _packsInstalling = false;
+      _packsInstalled = result.failures.isEmpty;
+      _packsError = result.failures.isEmpty
+          ? null
+          : t('onboarding.packs_failed',
+              args: {'count': '${result.failures.length}'});
+    });
+  }
+
+  /// Step 4: the language-pack proposal (language-pack architecture
+  /// §3.3). Pre-checked suggestions with a reason per pack; the user
+  /// can trim the selection ("only my language") and installs ONLY via
+  /// the explicit button — continuing without installing is always
+  /// possible, and failures are shown, not hidden.
+  Widget _packsStep(BuildContext context, AppServices services) {
+    final t = context.tr;
+    final theme = Theme.of(context);
+    final suggestions = _suggestions;
+    final allSuggestions = [
+      for (final list in suggestions?.values ?? const <List<LangSuggestion>>[])
+        ...list,
+    ];
+    final selectedPacks = [
+      for (final s in allSuggestions)
+        if (_packSelection.contains(s.pack.id)) s.pack,
+    ];
+    final totalBytes =
+        selectedPacks.fold<int>(0, (sum, p) => sum + p.sizeBytes);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.language, size: 44),
+        const SizedBox(height: 12),
+        Text(t('onboarding.packs_title'), style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 6),
+        Text(t('onboarding.packs_note'), style: theme.textTheme.bodyLarge),
+        const SizedBox(height: 16),
+        if (suggestions == null)
+          const LinearProgressIndicator(minHeight: 2)
+        else if (allSuggestions.isEmpty)
+          Text(t('onboarding.packs_none'), style: theme.textTheme.bodyMedium)
+        else ...[
+          for (final entry in suggestions.entries) ...[
+            Text(
+              t('packs.area.${entry.key}'),
+              style: theme.textTheme.titleSmall,
+            ),
+            for (final s in entry.value)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _packSelection.contains(s.pack.id),
+                onChanged: _packsInstalling || _packsInstalled
+                    ? null
+                    : (value) => setState(() {
+                          final next = {..._packSelection};
+                          if (value ?? false) {
+                            next.add(s.pack.id);
+                          } else {
+                            next.remove(s.pack.id);
+                          }
+                          _packSelection = next;
+                        }),
+                title: Text(services.i18n.languageName(s.pack.lang!)),
+                subtitle: Text(
+                  '${t('packs.reason.${s.reason.key}')} · '
+                  '${formatBytes(s.pack.sizeBytes)}',
+                ),
+              ),
+          ],
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _packsInstalling || _packsInstalled
+                    ? null
+                    : () => setState(() {
+                          _packSelection = {
+                            for (final s in allSuggestions)
+                              if (s.reason ==
+                                  SuggestionReason.chosenLanguage)
+                                s.pack.id,
+                          };
+                        }),
+                icon: const Icon(Icons.person_outline),
+                label: Text(t('onboarding.packs_only_mine')),
+              ),
+              FilledButton.icon(
+                onPressed: selectedPacks.isEmpty ||
+                        _packsInstalling ||
+                        _packsInstalled
+                    ? null
+                    : () => _installSelectedPacks(services),
+                icon: _packsInstalling
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.download),
+                label: Text(
+                  t('packs.install_selected',
+                      args: {'count': '${selectedPacks.length}'}),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            t('onboarding.packs_total',
+                args: {'size': formatBytes(totalBytes)}),
+            style: theme.textTheme.bodySmall,
+          ),
+          if (_packsInstalled) ...[
+            const SizedBox(height: 8),
+            Text(
+              t('onboarding.packs_done'),
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.primary),
+            ),
+          ],
+          if (_packsError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _packsError!,
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.error),
+            ),
+          ],
+        ],
       ],
     );
   }

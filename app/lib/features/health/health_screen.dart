@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/i18n/number_format.dart';
 import '../../core/services/health_service.dart';
 import '../../core/services/senior_mode.dart';
 import '../../core/services/step_session.dart';
@@ -166,6 +167,64 @@ class _HealthScreenState extends State<HealthScreen> {
     if (mounted) await _load();
   }
 
+  /// Edit dialog for an existing medication (name + hour, prefilled).
+  /// Until now a mistyped medication could not be corrected at all —
+  /// only a backup-replace or a full reset removed it (final screen
+  /// audit). Saving replans the reminder alerts immediately.
+  Future<void> _editMedication(SeniorMedication med) async {
+    final senior = _senior;
+    if (senior == null) return;
+    final t = context.tr;
+    final result = await showDialog<({String name, int hour})>(
+      context: context,
+      builder: (_) => _MedEditDialog(name: med.name, hour: med.atHour),
+    );
+    if (result == null || !mounted) return;
+    try {
+      await senior.updateMedication(
+        med.name,
+        newName: result.name,
+        newHour: result.hour,
+      );
+    } on ArgumentError {
+      if (mounted) showAppSnack(context, t('senior.med_invalid'));
+      return;
+    }
+    if (!mounted) return;
+    showAppSnack(context, t('senior.med_updated'));
+    await AppScope.of(context).refreshScheduledAlerts();
+    await _load();
+  }
+
+  Future<void> _deleteMedication(SeniorMedication med) async {
+    final senior = _senior;
+    if (senior == null) return;
+    final t = context.tr;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t('common.are_you_sure')),
+        content: Text(t('senior.med_delete_confirm', args: {'name': med.name})),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(t('common.no_keep')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(t('common.yes_delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await senior.removeMedication(med.name);
+    if (!mounted) return;
+    showAppSnack(context, t('senior.med_deleted'));
+    await AppScope.of(context).refreshScheduledAlerts();
+    await _load();
+  }
+
   Future<void> _logDrink() async {
     await _health.log(logType: 'water');
     if (mounted) await _load();
@@ -231,11 +290,11 @@ class _HealthScreenState extends State<HealthScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(t('health.title'))),
-      body: ReadingRulerOverlay(
-        enabled: services.settings.readingRuler,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
+      // No reading ruler here (final screen audit): health is a
+      // logging/confirm surface, not a reading screen.
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                 children: [
                   SectionCard(
@@ -293,14 +352,28 @@ class _HealthScreenState extends State<HealthScreen> {
                               subtitle: Text(
                                 '${med.atHour.toString().padLeft(2, '0')}:00',
                               ),
-                              trailing: med.lastConfirmedDay ==
-                                      SeniorModeService.dayKey(DateTime.now())
-                                  ? StatusPill(
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (med.lastConfirmedDay ==
+                                      SeniorModeService.dayKey(DateTime.now()))
+                                    StatusPill(
                                       label: t('senior.med_confirmed_today'),
                                       color: Colors.green,
                                       icon: Icons.check_circle,
-                                    )
-                                  : null,
+                                    ),
+                                  IconButton(
+                                    tooltip: t('common.edit'),
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: () => _editMedication(med),
+                                  ),
+                                  IconButton(
+                                    tooltip: t('common.delete'),
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: () => _deleteMedication(med),
+                                  ),
+                                ],
+                              ),
                             ),
                         if (_due != null) ...[
                           const SizedBox(height: 12),
@@ -512,14 +585,18 @@ class _HealthScreenState extends State<HealthScreen> {
                               leading: const Icon(Icons.fiber_manual_record,
                                   size: 12),
                               title: Text(_logValueLabel(context, entry)),
-                              subtitle: Text(entry.loggedAt),
+                              subtitle: Text(
+                                formatDateTimeForLang(
+                                  entry.loggedAt,
+                                  services.settings.lang,
+                                ),
+                              ),
                             ),
                       ],
                     ),
                   ),
                 ],
               ),
-      ),
     );
   }
 }
@@ -720,6 +797,81 @@ class _HealthSessionScreenState extends State<HealthSessionScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Medication edit dialog (name + hour, prefilled). Stateful so the
+/// text controller lives and dies with the dialog route itself.
+class _MedEditDialog extends StatefulWidget {
+  const _MedEditDialog({required this.name, required this.hour});
+
+  final String name;
+  final int hour;
+
+  @override
+  State<_MedEditDialog> createState() => _MedEditDialogState();
+}
+
+class _MedEditDialogState extends State<_MedEditDialog> {
+  late final TextEditingController _nameController;
+  late int _hour;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.name);
+    _hour = widget.hour;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tr;
+    return AlertDialog(
+      title: Text(t('common.edit')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _nameController,
+            decoration: InputDecoration(
+              labelText: t('senior.med_name_hint'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<int>(
+            initialValue: _hour,
+            decoration: InputDecoration(labelText: t('senior.med_hour')),
+            items: [
+              for (var h = 0; h < 24; h++)
+                DropdownMenuItem(
+                  value: h,
+                  child: Text('${h.toString().padLeft(2, '0')}:00'),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) _hour = value;
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t('common.cancel')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context)
+              .pop((name: _nameController.text, hour: _hour)),
+          child: Text(t('common.save')),
+        ),
+      ],
     );
   }
 }

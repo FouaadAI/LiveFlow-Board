@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/i18n/number_format.dart';
 
 /// Live status of the voice timers (scheduler change-set): the running
 /// countdown and/or sleep timer with remaining time and a stop button.
@@ -33,15 +34,10 @@ class _TimerStatusState extends State<TimerStatus> {
     super.dispose();
   }
 
-  static String _remaining(Duration d) {
-    final totalSeconds = d.inSeconds;
-    final hours = totalSeconds ~/ 3600;
-    final minutes = (totalSeconds % 3600) ~/ 60;
-    final seconds = totalSeconds % 60;
-    String two(int v) => v.toString().padLeft(2, '0');
-    if (hours > 0) return '${two(hours)}:${two(minutes)}:${two(seconds)}';
-    return '${two(minutes)}:${two(seconds)}';
-  }
+  /// Remaining time via the stage-0 number format (localized digits)
+  /// instead of hand-rolled Latin-only padding (final screen audit).
+  static String _remaining(Duration d, String lang) =>
+      formatTimerForLang(d, lang);
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +52,10 @@ class _TimerStatusState extends State<TimerStatus> {
           rows.add(_TimerRow(
             icon: Icons.timer_outlined,
             label: t('timer.countdown'),
-            remaining: _remaining(timers.countdownRemaining ?? Duration.zero),
+            remaining: _remaining(
+              timers.countdownRemaining ?? Duration.zero,
+              services.settings.lang,
+            ),
             stopTooltip: t('common.stop'),
             onStop: () => timers.cancelCountdown(),
           ));
@@ -65,7 +64,10 @@ class _TimerStatusState extends State<TimerStatus> {
           rows.add(_TimerRow(
             icon: Icons.bedtime_outlined,
             label: t('timer.sleep'),
-            remaining: _remaining(timers.sleepRemaining ?? Duration.zero),
+            remaining: _remaining(
+              timers.sleepRemaining ?? Duration.zero,
+              services.settings.lang,
+            ),
             stopTooltip: t('common.stop'),
             onStop: () => timers.cancelSleepTimer(),
           ));

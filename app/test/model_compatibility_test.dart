@@ -61,7 +61,6 @@ void main() {
     expect(compat.ramHeadroomMb, greaterThan(0));
     expect(compat.suggestedCtx, isNull);
     expect(compat.recommendedModel, isNull);
-    expect(compat.cloudFallbackHint, isFalse);
     expect(compat.statusKey, 'models.recommended');
   });
 
@@ -89,22 +88,17 @@ void main() {
     expect(compat.recommendedModel, isNotNull);
     expect(compat.recommendedModel!.tier, 'ultra_light');
     expect(compat.recommendedModel!.id, 'qwen3.5-0.8b-q4_k_m');
-    expect(compat.cloudFallbackHint, isFalse, reason: 'cloud hint requires opt-in');
   });
 
-  test('cloud fallback hint appears only when the user opted in', () {
+  test('a blocked verdict only ever suggests local alternatives — no cloud path exists', () {
     final model = registry.byId('gemma-4-e2b-q4_k_m')!;
     final device = testDevice(totalRamMb: 8192, availableRamMb: 1300, freeStorageMb: 20000);
-    final optedIn = engine.evaluate(model, device, cloudFallbackOptIn: true);
-    expect(optedIn.isBlocked, isTrue);
-    expect(optedIn.cloudFallbackHint, isTrue);
-    // A compatible model never shows the cloud hint.
-    final green = engine.evaluate(
-      registry.byId('qwen3.5-0.8b-q4_k_m')!,
-      testDevice(totalRamMb: 8192, availableRamMb: 6000),
-      cloudFallbackOptIn: true,
-    );
-    expect(green.cloudFallbackHint, isFalse);
+    final compat = engine.evaluate(model, device);
+    expect(compat.isBlocked, isTrue);
+    // The only way forward the engine offers is a smaller LOCAL model
+    // that itself evaluates as fitting on this device.
+    expect(compat.recommendedModel, isNotNull);
+    expect(engine.evaluate(compat.recommendedModel!, device).fits, isTrue);
   });
 
   test('storage shortage blocks the model even with plenty of RAM', () {

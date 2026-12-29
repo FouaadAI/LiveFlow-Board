@@ -64,7 +64,6 @@ void main() {
     FakeSttBackend? stt,
     LlmResource? llm,
     ModelLifecycleManager? lifecycle,
-    bool cloudFallbackOptIn = false,
     String lang = 'en',
   }) {
     return VoicePipeline(
@@ -73,7 +72,6 @@ void main() {
       tts: tts ?? FakeTtsBackend(),
       stt: stt ?? FakeSttBackend(),
       llm: llm,
-      cloudFallbackOptIn: cloudFallbackOptIn,
       lang: lang,
     );
   }
@@ -96,7 +94,6 @@ void main() {
     expect(result.responseKey, 'voice.not_available');
     expect(result.responseText, isNot(contains('timer_set')));
     expect(result.responseText, isNot(contains('duration_sec')));
-    expect(result.cloudFallbackHint, isFalse);
     expect(tts.spoken, [result.responseText]);
     expect(llm.chatCount, 0);
     expect(llm.loadCount, 0);
@@ -123,7 +120,7 @@ void main() {
     expect(result.spoken, isFalse);
   });
 
-  test('unknown utterance without local model returns no_model and no cloud hint by default', () async {
+  test('unknown utterance without local model returns no_model — there is no cloud path to hint at', () async {
     final tts = FakeTtsBackend();
     final pipeline = buildPipeline(tts: tts);
     final result = await pipeline.handleText('Wie ist das Wetter morgen?');
@@ -131,16 +128,8 @@ void main() {
     expect(result.usedLlm, isFalse);
     expect(result.routerOnly, isFalse);
     expect(result.responseKey, 'voice.no_model');
-    expect(result.cloudFallbackHint, isFalse);
     expect(result.spoken, isFalse);
     expect(tts.spoken, isEmpty);
-  });
-
-  test('cloud hint only appears with explicit opt-in', () async {
-    final pipeline = buildPipeline(cloudFallbackOptIn: true);
-    final result = await pipeline.handleText('Wie ist das Wetter morgen?');
-    expect(result.responseKey, 'voice.no_model');
-    expect(result.cloudFallbackHint, isTrue);
   });
 
   test('unknown utterance escalates to the active local LLM and speaks the answer', () async {

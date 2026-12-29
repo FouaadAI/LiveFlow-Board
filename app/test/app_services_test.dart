@@ -140,7 +140,6 @@ void main() {
     expect(await services.installedVersions(), isEmpty);
     expect(services.deviceSpecs.totalRamMb, 8192);
     expect(services.authHeaders(), isEmpty);
-    expect(services.voicePipeline.cloudFallbackOptIn, isFalse);
     expect(services.lifecycle.active, isNull);
     expect(services.sessionId, startsWith('session-'));
     await services.shutdown();
@@ -438,10 +437,8 @@ void main() {
 
   test('syncVoiceSettings, refreshDevice, refreshContent and authHeaders', () async {
     final services = await bootstrap(specs: testDevice(availableRamMb: 5000));
-    await services.settingsController.setCloudFallback(true);
     await services.settingsController.setLanguage('ar');
     await services.syncVoiceSettings();
-    expect(services.voicePipeline.cloudFallbackOptIn, isTrue);
     expect(services.voicePipeline.lang, 'ar');
 
     expect(services.deviceSpecs.availableRamMb, 5000);

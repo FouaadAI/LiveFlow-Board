@@ -27,10 +27,12 @@ class AppSettings {
     this.captionsEnabled = true,
     this.seniorMode = false,
     this.readingRuler = false,
+    this.readingRulerPosition = 40,
+    this.readingRulerDim = true,
+    this.lowStimulusMode = false,
     this.showTransliteration = false,
     this.onboardingDone = false,
     this.activeModelId,
-    this.cloudFallbackOptIn = false,
     this.manifestUrl =
         'https://raw.githubusercontent.com/FouaadAI/LiveFlow-Board/main/app/assets/data/liveflow_manifest.json',
     this.githubToken = '',
@@ -64,6 +66,22 @@ class AppSettings {
   final bool seniorMode;
   final bool readingRuler;
 
+  /// Reading-ruler band position in percent of the screen height
+  /// (0–100, kept in 5-% steps — the Python reading_ruler module's
+  /// clamp). The band is centered on this position.
+  final int readingRulerPosition;
+
+  /// Reading ruler: dim everything outside the band (the core spec's
+  /// "Umfeld-Abdunkelung"), so only the focused lines stay bright.
+  final bool readingRulerDim;
+
+  /// Low-stimulus mode (core spec §5.4, "Reizarm-Modus in einem
+  /// Schritt"): one switch that calms the whole presentation — muted
+  /// neutral colors instead of the teal seed, the ruler band rendered
+  /// neutral with dimmed surroundings, and the speech rate set to the
+  /// core's slow reading speed 0.75× when the mode is switched on.
+  final bool lowStimulusMode;
+
   /// Mushaf: show the per-ayah transliteration under the Arabic text.
   /// Only offered when transliteration data exists for the app language
   /// (the Mushaf checks `ContentRepository.hasTransliteration`); the
@@ -71,7 +89,6 @@ class AppSettings {
   final bool showTransliteration;
   final bool onboardingDone;
   final String? activeModelId;
-  final bool cloudFallbackOptIn;
   final String manifestUrl;
 
   /// Held in memory only (loaded from [TokenStore]); never persisted to
@@ -90,6 +107,17 @@ class AppSettings {
 
   static const themeModes = ['light', 'dark', 'auto', 'high_contrast'];
   static const fontScales = ['normal', 'large', 'xl'];
+
+  /// The reading ruler's slow read-aloud speed (core spec: 0.75×),
+  /// applied to the speech rate when low-stimulus mode is switched on.
+  static const double lowStimulusSpeechRate = 0.75;
+
+  /// Clamps a ruler position to the core spec's grid: 0–100 % in
+  /// 5-% steps.
+  static int clampRulerPosition(int percent) {
+    final clamped = percent.clamp(0, 100);
+    return (clamped / 5).round() * 5;
+  }
 
   double get fontScaleFactor => switch (fontScale) {
         'large' => 1.2,
@@ -116,10 +144,12 @@ class AppSettings {
     bool? captionsEnabled,
     bool? seniorMode,
     bool? readingRuler,
+    int? readingRulerPosition,
+    bool? readingRulerDim,
+    bool? lowStimulusMode,
     bool? showTransliteration,
     bool? onboardingDone,
     Object? activeModelId = _unset,
-    bool? cloudFallbackOptIn,
     String? manifestUrl,
     String? githubToken,
     String? quranAudioBaseUrl,
@@ -139,12 +169,16 @@ class AppSettings {
       captionsEnabled: captionsEnabled ?? this.captionsEnabled,
       seniorMode: seniorMode ?? this.seniorMode,
       readingRuler: readingRuler ?? this.readingRuler,
+      readingRulerPosition: readingRulerPosition == null
+          ? this.readingRulerPosition
+          : clampRulerPosition(readingRulerPosition),
+      readingRulerDim: readingRulerDim ?? this.readingRulerDim,
+      lowStimulusMode: lowStimulusMode ?? this.lowStimulusMode,
       showTransliteration: showTransliteration ?? this.showTransliteration,
       onboardingDone: onboardingDone ?? this.onboardingDone,
       activeModelId: identical(activeModelId, _unset)
           ? this.activeModelId
           : activeModelId as String?,
-      cloudFallbackOptIn: cloudFallbackOptIn ?? this.cloudFallbackOptIn,
       manifestUrl: manifestUrl ?? this.manifestUrl,
       githubToken: githubToken ?? this.githubToken,
       quranAudioBaseUrl: quranAudioBaseUrl ?? this.quranAudioBaseUrl,
@@ -169,10 +203,12 @@ class AppSettings {
         'captions_enabled': captionsEnabled.toString(),
         'senior_mode': seniorMode.toString(),
         'reading_ruler': readingRuler.toString(),
+        'reading_ruler_position': readingRulerPosition.toString(),
+        'reading_ruler_dim': readingRulerDim.toString(),
+        'low_stimulus_mode': lowStimulusMode.toString(),
         'show_transliteration': showTransliteration.toString(),
         'onboarding_done': onboardingDone.toString(),
         'active_model_id': ?activeModelId,
-        'cloud_fallback_opt_in': cloudFallbackOptIn.toString(),
         'manifest_url': manifestUrl,
         // The GitHub token is intentionally NOT persisted here; it lives in
         // the platform secure store (Android Keystore). `fromMap` still reads
@@ -207,10 +243,14 @@ class AppSettings {
       captionsEnabled: flag('captions_enabled', true),
       seniorMode: flag('senior_mode', false),
       readingRuler: flag('reading_ruler', false),
+      readingRulerPosition: clampRulerPosition(
+        int.tryParse(map['reading_ruler_position'] ?? '') ?? 40,
+      ),
+      readingRulerDim: flag('reading_ruler_dim', true),
+      lowStimulusMode: flag('low_stimulus_mode', false),
       showTransliteration: flag('show_transliteration', false),
       onboardingDone: flag('onboarding_done', false),
       activeModelId: map['active_model_id'],
-      cloudFallbackOptIn: flag('cloud_fallback_opt_in', false),
       manifestUrl: map['manifest_url'] ?? const AppSettings().manifestUrl,
       githubToken: map['github_token'] ?? '',
       quranAudioBaseUrl: map['quran_audio_base_url'] ?? '',
@@ -292,11 +332,29 @@ class SettingsController extends ChangeNotifier {
   Future<void> setReadingRuler(bool enabled) =>
       update(_value.copyWith(readingRuler: enabled));
 
+  Future<void> setReadingRulerPosition(int percent) =>
+      update(_value.copyWith(readingRulerPosition: percent));
+
+  Future<void> setReadingRulerDim(bool enabled) =>
+      update(_value.copyWith(readingRulerDim: enabled));
+
+  /// Low-stimulus mode is a one-step bundle (core spec §5.4): switching
+  /// it ON also enables the ruler with dimmed surroundings and sets the
+  /// speech rate to the slow reading speed 0.75×. Switching it OFF only
+  /// lifts the mode itself — ruler and speech rate stay user settings.
+  Future<void> setLowStimulusMode(bool enabled) => update(
+        enabled
+            ? _value.copyWith(
+                lowStimulusMode: true,
+                readingRuler: true,
+                readingRulerDim: true,
+                speechRateFactor: AppSettings.lowStimulusSpeechRate,
+              )
+            : _value.copyWith(lowStimulusMode: false),
+      );
+
   Future<void> setShowTransliteration(bool enabled) =>
       update(_value.copyWith(showTransliteration: enabled));
-
-  Future<void> setCloudFallback(bool enabled) =>
-      update(_value.copyWith(cloudFallbackOptIn: enabled));
 
   Future<void> setActiveModel(String? id) =>
       update(_value.copyWith(activeModelId: id));

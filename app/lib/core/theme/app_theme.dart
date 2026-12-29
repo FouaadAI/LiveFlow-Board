@@ -33,6 +33,29 @@ class AppTheme {
     return _base(scheme);
   }
 
+  /// Low-stimulus variants (core spec §5.4): a neutral grey seed instead
+  /// of the saturated teal, so every surface, container and accent loses
+  /// its color stimulus while the layout stays identical. Selected in
+  /// app.dart while `lowStimulusMode` is on (high-contrast still wins —
+  /// it is the stronger, explicit accessibility choice).
+  static const lowStimulusSeed = Color(0xFF5F6B6B);
+
+  static ThemeData lowStimulusLight() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: lowStimulusSeed,
+      brightness: Brightness.light,
+    );
+    return _base(scheme);
+  }
+
+  static ThemeData lowStimulusDark() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: lowStimulusSeed,
+      brightness: Brightness.dark,
+    );
+    return _base(scheme);
+  }
+
   static ThemeData highContrast() {
     const scheme = ColorScheme(
       brightness: Brightness.dark,

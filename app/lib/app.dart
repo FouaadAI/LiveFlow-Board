@@ -95,7 +95,7 @@ class AppScope extends InheritedWidget {
   final AppServices services;
 
   /// Snapshot of the settings at build time so that every screen depending on
-  /// [AppScope] rebuilds when a setting changes (e.g. cloud fallback opt-in).
+  /// [AppScope] rebuilds when a setting changes (e.g. the reading ruler).
   final AppSettings settings;
 
   static AppServices of(BuildContext context) {
@@ -166,10 +166,16 @@ class _LiveFlowAppState extends State<LiveFlowApp> {
           'high_contrast' => ThemeMode.dark,
           _ => ThemeMode.system,
         };
-        final lightTheme =
-            highContrast ? AppTheme.highContrast() : AppTheme.light();
-        final darkTheme =
-            highContrast ? AppTheme.highContrast() : AppTheme.dark();
+        final lightTheme = highContrast
+            ? AppTheme.highContrast()
+            : settings.lowStimulusMode
+                ? AppTheme.lowStimulusLight()
+                : AppTheme.light();
+        final darkTheme = highContrast
+            ? AppTheme.highContrast()
+            : settings.lowStimulusMode
+                ? AppTheme.lowStimulusDark()
+                : AppTheme.dark();
         return AppScope(
           services: services,
           settings: settings,

@@ -919,6 +919,20 @@ class ReaderService {
     );
   }
 
+  /// Deletes a library book with all its sentences (the
+  /// `book_sentences` rows cascade via the foreign key). The reading
+  /// position lives on the book row itself, so nothing else dangles.
+  /// Returns true when a book was actually deleted.
+  Future<bool> deleteBook(int bookId) async {
+    if (bookId < 1) throw ArgumentError('book_id must be int >= 1');
+    final deleted = await _conn.delete(
+      'books_library',
+      where: 'id = ?',
+      whereArgs: [bookId],
+    );
+    return deleted > 0;
+  }
+
   /// Deletes the `reading_clips` row for [clipId]. Returns true when a
   /// row was actually deleted (rowcount > 0), false for an unknown id.
   Future<bool> deleteClip(int clipId) async {

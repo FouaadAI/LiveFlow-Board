@@ -124,9 +124,14 @@ class SeniorMedication {
   /// or null when never confirmed.
   final String? lastConfirmedDay;
 
-  SeniorMedication copyWith({String? lastConfirmedDay}) => SeniorMedication(
-        name: name,
-        atHour: atHour,
+  SeniorMedication copyWith({
+    String? name,
+    int? atHour,
+    String? lastConfirmedDay,
+  }) =>
+      SeniorMedication(
+        name: name ?? this.name,
+        atHour: atHour ?? this.atHour,
         lastConfirmedDay: lastConfirmedDay ?? this.lastConfirmedDay,
       );
 
@@ -310,6 +315,48 @@ class SeniorModeService {
     _meds.add(med);
     await _persist();
     return med;
+  }
+
+  /// Replaces the med named [currentName] (case-insensitive match, like
+  /// the confirm flow) with a new name/hour — the plan-edit path the
+  /// health screen was missing (a mistyped medication used to be
+  /// unfixable without a full reset). Same validation as
+  /// [addMedication]; the confirmation state survives a rename.
+  /// Returns false for an unknown med.
+  Future<bool> updateMedication(
+    String currentName, {
+    required String newName,
+    required int newHour,
+  }) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty || trimmed.length > 60) {
+      throw ArgumentError('med name required (max 60)');
+    }
+    if (newHour < 0 || newHour > 23) {
+      throw ArgumentError('at_hour must be int 0..23');
+    }
+    await _ensureLoaded();
+    final needle = currentName.trim().toLowerCase();
+    for (var i = 0; i < _meds.length; i++) {
+      if (_meds[i].name.toLowerCase() == needle) {
+        _meds[i] = _meds[i].copyWith(name: trimmed, atHour: newHour);
+        await _persist();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Removes the med named [name] (case-insensitive) from the plan.
+  /// Returns false for an unknown med.
+  Future<bool> removeMedication(String name) async {
+    await _ensureLoaded();
+    final needle = name.trim().toLowerCase();
+    final before = _meds.length;
+    _meds.removeWhere((med) => med.name.toLowerCase() == needle);
+    if (_meds.length == before) return false;
+    await _persist();
+    return true;
   }
 
   /// Names of meds due at [nowHour] on [today]: scheduled at/before the

@@ -11,6 +11,7 @@ import '../../core/services/app_services.dart';
 import '../../core/services/kids_progress.dart';
 import '../common/widgets.dart';
 import 'kids_canvas_screen.dart';
+import 'kids_gallery.dart';
 
 class KidsScreen extends StatefulWidget {
   const KidsScreen({super.key, this.initialLang});
@@ -77,6 +78,72 @@ class _KidsScreenState extends State<KidsScreen> {
         builder: (_) => KidsCanvasScreen(canvasDir: dir),
       ),
     );
+  }
+
+  /// Opens the gallery of saved drawings (A9).
+  Future<void> _openGallery() async {
+    final services = AppScope.of(context);
+    final dir = Directory(p.join(services.dataRoot, 'kids_canvas'));
+    await dir.create(recursive: true);
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => KidsGalleryScreen(canvasDir: dir),
+      ),
+    );
+  }
+
+  /// One PIN entry dialog (obscured, numeric). Returns the entered PIN
+  /// or null when cancelled.
+  Future<String?> _askPin({required String title}) {
+    return showDialog<String>(
+      context: context,
+      builder: (_) => _PinDialog(title: title),
+    );
+  }
+
+  /// The AppBar lock action: no PIN yet → set one and engage; PIN set
+  /// and open → engage; locked → ask the PIN to unlock in place.
+  Future<void> _lockAction() async {
+    final services = AppScope.of(context);
+    final lock = services.kidsLock;
+    final t = context.tr;
+    if (lock.locked) {
+      await _askUnlock(popAfter: false);
+      return;
+    }
+    if (!lock.hasPin) {
+      final pin = await _askPin(title: t('kids.lock_set_pin'));
+      if (pin == null || !mounted) return;
+      try {
+        await lock.setPin(pin);
+      } on ArgumentError {
+        if (mounted) showAppSnack(context, t('guest.pin_hint'));
+        return;
+      }
+    }
+    lock.engage();
+    if (mounted) {
+      setState(() {});
+      showAppSnack(context, t('kids.lock_active'));
+    }
+  }
+
+  /// PIN gate for leaving while locked. On success the lock opens;
+  /// with [popAfter] the screen is popped too (the back-button path).
+  Future<void> _askUnlock({required bool popAfter}) async {
+    final services = AppScope.of(context);
+    final lock = services.kidsLock;
+    final t = context.tr;
+    final pin = await _askPin(title: t('kids.lock_enter_pin'));
+    if (pin == null || !mounted) return;
+    if (lock.tryUnlock(pin)) {
+      if (!mounted) return;
+      setState(() {});
+      if (popAfter) Navigator.of(context).pop();
+    } else {
+      showAppSnack(context, t('kids.lock_wrong'));
+    }
   }
 
   /// Records a practice result (stars = MAX, attempts + 1 — see
@@ -224,6 +291,19 @@ class _KidsScreenState extends State<KidsScreen> {
   @override
   Widget build(BuildContext context) {
     final services = AppScope.of(context);
+    // Parent lock (A9): while engaged, the system back gesture/button
+    // is intercepted and only the parent PIN lets the user leave.
+    return PopScope(
+      canPop: !services.kidsLock.locked,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _askUnlock(popAfter: true);
+      },
+      child: _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final services = AppScope.of(context);
     final t = context.tr;
     final theme = Theme.of(context);
 
@@ -239,12 +319,25 @@ class _KidsScreenState extends State<KidsScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(t('kids.title'))),
-      body: ReadingRulerOverlay(
-        enabled: services.settings.readingRuler,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _lang == null
+      appBar: AppBar(
+        title: Text(t('kids.title')),
+        actions: [
+          IconButton(
+            tooltip: t(services.kidsLock.locked ? 'kids.lock_exit' : 'kids.lock'),
+            icon: Icon(
+              services.kidsLock.locked
+                  ? Icons.lock
+                  : Icons.lock_open_outlined,
+            ),
+            onPressed: _lockAction,
+          ),
+        ],
+      ),
+      // No reading ruler here (final screen audit): the kids area is a
+      // practice/play surface, not a reading screen.
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _lang == null
                 ? EmptyHint(icon: Icons.child_care, title: t('kids.no_pack'))
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -337,16 +430,33 @@ class _KidsScreenState extends State<KidsScreen> {
                           style: theme.textTheme.titleSmall,
                         ),
                       ),
+                      if (services.kidsLock.locked)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: StatusPill(
+                            label: t('kids.lock_active'),
+                            color: theme.colorScheme.primary,
+                            icon: Icons.lock,
+                          ),
+                        ),
                       SectionCard(
                         title: t('kids.canvas'),
                         icon: Icons.brush,
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.tonalIcon(
-                            onPressed: _openCanvas,
-                            icon: const Icon(Icons.draw_outlined),
-                            label: Text(t('kids.canvas')),
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            FilledButton.tonalIcon(
+                              onPressed: _openCanvas,
+                              icon: const Icon(Icons.draw_outlined),
+                              label: Text(t('kids.canvas')),
+                            ),
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              onPressed: _openGallery,
+                              icon: const Icon(Icons.photo_library_outlined),
+                              label: Text(t('kids.gallery')),
+                            ),
+                          ],
                         ),
                       ),
                       SectionCard(
@@ -440,8 +550,58 @@ class _KidsScreenState extends State<KidsScreen> {
                       ),
                     ],
                   ),
-      ),
     );
   }
 
+}
+
+/// PIN entry dialog for the parent lock. Stateful so the text
+/// controller lives and dies with the dialog route itself —
+/// disposing it when the dialog future completes would race the
+/// exit animation ("used after being disposed").
+class _PinDialog extends StatefulWidget {
+  const _PinDialog({required this.title});
+
+  final String title;
+
+  @override
+  State<_PinDialog> createState() => _PinDialogState();
+}
+
+class _PinDialogState extends State<_PinDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tr;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        obscureText: true,
+        keyboardType: TextInputType.number,
+        maxLength: 6,
+        decoration: InputDecoration(hintText: t('guest.pin_hint')),
+        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t('common.cancel')),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.of(context).pop(_controller.text.trim()),
+          child: Text(t('common.ok')),
+        ),
+      ],
+    );
+  }
 }

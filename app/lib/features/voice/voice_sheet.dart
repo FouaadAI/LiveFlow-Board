@@ -208,15 +208,7 @@ class _VoiceSheetState extends State<VoiceSheet> {
                         ),
                       ),
                     ],
-                    if (result.cloudFallbackHint) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        t('voice.cloud_opt_in'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.tertiary,
-                        ),
-                      ),
-                    ],
+
                   ],
                 ),
               ),

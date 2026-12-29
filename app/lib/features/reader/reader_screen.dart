@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/i18n/number_format.dart';
 import '../../core/services/book_import.dart';
 import '../../core/services/reader_service.dart';
 import '../common/widgets.dart';
@@ -35,6 +36,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
   int? _openClipId;
   ReaderClip? _currentClip;
   List<ClipSentence> _clipSentences = const [];
+
+  /// True while a read-aloud utterance is sounding; the reading ruler
+  /// pauses meanwhile (the spoken sentence guides the eye instead).
+  bool _speaking = false;
 
   ReaderService _service(BuildContext context) =>
       ReaderService(AppScope.of(context).db);
@@ -71,12 +76,44 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Future<void> _speak(String text, {String? lang}) async {
     if (text.trim().isEmpty) return;
     final services = AppScope.of(context);
+    if (mounted) setState(() => _speaking = true);
     try {
       await services.tts.stop();
       await services.tts.speak(text, lang: lang ?? services.settings.lang);
     } catch (_) {
       // Swallowed like the other screens' TTS error paths.
+    } finally {
+      if (mounted) setState(() => _speaking = false);
     }
+  }
+
+  /// Deletes a library book after an explicit confirmation (the book's
+  /// sentences go with it; clips are independent and stay).
+  Future<void> _deleteBook(ReaderBook book) async {
+    final t = context.tr;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t('reader.delete_book')),
+        content: Text(t('reader.delete_book_confirm')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(t('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(t('common.delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final service = _service(context);
+    await service.deleteBook(book.id);
+    if (!mounted) return;
+    showAppSnack(context, t('reader.book_deleted'));
+    await _load();
   }
 
   Future<void> _readAloudBook() async {
@@ -439,7 +476,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
                                       'total': '${book.totalSentences}',
                                     })} · ${t('reader.status_${book.status}')}',
                               ),
-                              trailing: const Icon(Icons.chevron_right),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: t('reader.delete_book'),
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: () => _deleteBook(book),
+                                  ),
+                                  const Icon(Icons.chevron_right),
+                                ],
+                              ),
                               onTap: () => _openBook(book),
                             ),
                         ],
@@ -480,7 +527,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                               title: Text(clip.title ?? ''),
                               subtitle: Text(
                                 '${clip.sourceLabel ?? ''} · '
-                                '${clip.createdAt} · '
+                                '${formatDateTimeForLang(clip.createdAt, AppScope.of(context).settings.lang)} · '
                                 '${t('reader.sentence_of', args: {
                                       'current': '${ReaderService.splitSentences(clip.fullText).isEmpty ? 0 : clip.currentSentence + 1}',
                                       'total': '${ReaderService.splitSentences(clip.fullText).length}',
@@ -513,7 +560,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
           onPressed: _closeBook,
         ),
       ),
-      body: ListView(
+      // The reading view is the app's primary reading surface — the
+      // reading ruler belongs here (final screen audit), paused while
+      // a sentence is read aloud.
+      body: ReadingRulerOverlay.fromSettings(
+        settings: AppScope.of(context).settings,
+        active: !_speaking,
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
           SectionCard(
@@ -589,6 +642,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -611,7 +665,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
           onPressed: _closeClip,
         ),
       ),
-      body: ListView(
+      body: ReadingRulerOverlay.fromSettings(
+        settings: AppScope.of(context).settings,
+        active: !_speaking,
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
           SectionCard(
@@ -705,6 +762,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

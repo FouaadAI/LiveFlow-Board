@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/settings/app_settings.dart';
+
 String formatMb(double mb) {
   if (mb >= 1024) return '${(mb / 1024).toStringAsFixed(1)} GB';
   return '${mb.round()} MB';
@@ -190,17 +192,62 @@ class EmptyHint extends StatelessWidget {
   }
 }
 
-/// Reading ruler overlay for accessibility (dyslexia-friendly reading aid).
+/// Reading ruler overlay for accessibility (dyslexia-friendly reading
+/// aid), following the Python core's reading_ruler spec: the band is
+/// centered on a position the user sets in 5-% steps (0–100 %), and the
+/// surroundings above and below the band are dimmed so only the focused
+/// lines stay at full brightness. In low-stimulus mode the band renders
+/// in a neutral grey instead of the theme's primary color.
+///
+/// The overlay only renders when the user switched the ruler on, and
+/// screens pause it while audio plays (the playing content guides the
+/// eye instead). It never intercepts touches ([IgnorePointer]).
 class ReadingRulerOverlay extends StatelessWidget {
-  const ReadingRulerOverlay({super.key, required this.enabled, required this.child});
+  const ReadingRulerOverlay({
+    super.key,
+    required this.enabled,
+    required this.child,
+    this.positionPercent = 40,
+    this.dim = true,
+    this.neutral = false,
+  });
+
+  /// Builds the overlay from the persisted ruler settings; [active] is
+  /// the screen's own condition (e.g. "not while playback runs"), the
+  /// ruler switch itself comes from the settings.
+  ReadingRulerOverlay.fromSettings({
+    super.key,
+    required AppSettings settings,
+    required bool active,
+    required this.child,
+  })  : enabled = settings.readingRuler && active,
+        positionPercent = settings.readingRulerPosition,
+        dim = settings.readingRulerDim,
+        neutral = settings.lowStimulusMode;
 
   final bool enabled;
   final Widget child;
 
+  /// Band center in percent of the available height (0–100, 5-% grid).
+  final int positionPercent;
+
+  /// Dim the surroundings above/below the band.
+  final bool dim;
+
+  /// Neutral (grey) band instead of the primary color — low-stimulus.
+  final bool neutral;
+
+  /// Height of the focused band in logical pixels.
+  static const double bandHeight = 44;
+
+  /// Opacity of the dim layer over the surroundings.
+  static const double dimAlpha = 0.45;
+
   @override
   Widget build(BuildContext context) {
     if (!enabled) return child;
-    final color = Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
+    final color = neutral ? scheme.onSurfaceVariant : scheme.primary;
     return Stack(
       children: [
         child,
@@ -208,19 +255,48 @@ class ReadingRulerOverlay extends StatelessWidget {
           child: IgnorePointer(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final top = (constraints.maxHeight * 0.42).clamp(0.0, constraints.maxHeight);
+                final height = constraints.maxHeight;
+                final center = height * (positionPercent / 100);
+                final top =
+                    (center - bandHeight / 2).clamp(0.0, height - bandHeight);
                 return Stack(
                   children: [
+                    if (dim && top > 0)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        height: top,
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Color.fromRGBO(0, 0, 0, dimAlpha),
+                          ),
+                        ),
+                      ),
+                    if (dim && top + bandHeight < height)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: top + bandHeight,
+                        bottom: 0,
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Color.fromRGBO(0, 0, 0, dimAlpha),
+                          ),
+                        ),
+                      ),
                     Positioned(
                       left: 0,
                       right: 0,
                       top: top,
-                      height: 44,
+                      height: bandHeight,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: color.withValues(alpha: 0.10),
                           border: Border.symmetric(
-                            horizontal: BorderSide(color: color.withValues(alpha: 0.55), width: 1.5),
+                            horizontal: BorderSide(
+                                color: color.withValues(alpha: 0.55),
+                                width: 1.5),
                           ),
                         ),
                       ),

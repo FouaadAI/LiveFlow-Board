@@ -411,8 +411,9 @@ class _RecipesScreenState extends State<RecipesScreen> {
             ),
           ),
           Expanded(
-            child: ReadingRulerOverlay(
-              enabled: services.settings.readingRuler,
+            child: ReadingRulerOverlay.fromSettings(
+              settings: services.settings,
+              active: true,
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _results.isEmpty

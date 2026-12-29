@@ -11,14 +11,14 @@ import '../../core/models/model_compatibility.dart';
 import '../../core/models/model_registry.dart';
 import '../../core/services/app_services.dart';
 import '../common/widgets.dart';
+import '../updates/updates_screen.dart';
 
 String _mb(double value) => '${value.round()} MB';
 
 /// Model picker: every model of the bundled registry with its traffic-light
 /// compatibility for this device, the RAM/storage math behind the verdict
 /// (expandable breakdown) and — for blocked models — the largest fitting
-/// alternative. The cloud-fallback hint only appears for blocked models
-/// when the user explicitly opted in in Settings.
+/// alternative. Everything runs locally; there is no cloud path.
 class ModelsScreen extends StatefulWidget {
   const ModelsScreen({super.key});
 
@@ -98,6 +98,28 @@ class _ModelsScreenState extends State<ModelsScreen> {
     }
   }
 
+  Future<void> _deactivate(AppServices services) async {
+    await services.deactivateModel();
+    if (!mounted) return;
+    showAppSnack(context, context.tr('models.deactivated'));
+    setState(() {});
+  }
+
+  /// Pack models cannot be downloaded from this card (they ship as
+  /// content packs); the honest action is to take the user to the
+  /// Updates tab, where the pack install actually happens.
+  Future<void> _openUpdates() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: Text(context.tr('updates.title'))),
+          body: const UpdatesScreen(),
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   Future<void> _cancelDownload(AppServices services, ModelSpec model) async {
     final control = _downloadControl;
     if (control != null) {
@@ -131,6 +153,8 @@ class _ModelsScreenState extends State<ModelsScreen> {
       )).existsSync(),
       activating: _activatingId == compat.model.id,
       onActivate: () => _activate(services, compat.model),
+      onDeactivate: () => _deactivate(services),
+      onInstallViaUpdates: _openUpdates,
       downloading: downloading,
       downloadPaused: downloading && _downloadPaused,
       downloadFraction:
@@ -147,19 +171,12 @@ class _ModelsScreenState extends State<ModelsScreen> {
     final t = context.tr;
     final theme = Theme.of(context);
     final device = services.deviceSpecs;
-    final settings = services.settings;
-    final evaluations = services.compatibility.evaluateAll(
-      device,
-      cloudFallbackOptIn: settings.cloudFallbackOptIn,
-    );
+    final evaluations = services.compatibility.evaluateAll(device);
     final visible = [
       for (final compat in evaluations)
         if (!_fitsOnly || compat.fits) compat,
     ];
-    final optionalEvaluations = services.compatibility.evaluateOptional(
-      device,
-      cloudFallbackOptIn: settings.cloudFallbackOptIn,
-    );
+    final optionalEvaluations = services.compatibility.evaluateOptional(device);
     final visibleOptional = [
       for (final compat in optionalEvaluations)
         if (!_fitsOnly || compat.fits) compat,
@@ -262,6 +279,8 @@ class _ModelCard extends StatelessWidget {
     required this.installed,
     required this.activating,
     required this.onActivate,
+    required this.onDeactivate,
+    required this.onInstallViaUpdates,
     required this.downloading,
     required this.downloadPaused,
     required this.downloadFraction,
@@ -276,6 +295,8 @@ class _ModelCard extends StatelessWidget {
   final bool installed;
   final bool activating;
   final VoidCallback onActivate;
+  final VoidCallback onDeactivate;
+  final VoidCallback onInstallViaUpdates;
   final bool downloading;
   final bool downloadPaused;
   final double downloadFraction;
@@ -330,10 +351,6 @@ class _ModelCard extends StatelessWidget {
                   args: {'model': compat.recommendedModel!.name}),
             ),
           ],
-          if (compat.cloudFallbackHint) ...[
-            const SizedBox(height: 10),
-            Text(t('models.cloud_fallback')),
-          ],
           const SizedBox(height: 6),
           ExpansionTile(
             title: Text(t('models.breakdown')),
@@ -362,10 +379,20 @@ class _ModelCard extends StatelessWidget {
           InfoRow(label: t('models.source'), value: model.source),
           if (isActive) ...[
             const SizedBox(height: 8),
-            StatusPill(
-              label: t('models.active'),
-              color: Colors.green.shade700,
-              icon: Icons.check,
+            Row(
+              children: [
+                StatusPill(
+                  label: t('models.active'),
+                  color: Colors.green.shade700,
+                  icon: Icons.check,
+                ),
+                const Spacer(),
+                OutlinedButton.icon(
+                  onPressed: onDeactivate,
+                  icon: const Icon(Icons.power_settings_new),
+                  label: Text(t('models.deactivate')),
+                ),
+              ],
             ),
           ] else if (downloading) ...[
             const SizedBox(height: 10),
@@ -422,6 +449,19 @@ class _ModelCard extends StatelessWidget {
                 onPressed: onDownload,
                 icon: const Icon(Icons.download),
                 label: Text(t('models.download')),
+              ),
+            ),
+          ] else if (!installed && !model.isDirectDownload) ...[
+            // Pack model: the download lives in the Updates tab (the
+            // model ships inside a content pack). The card must not sit
+            // actionless — it takes the user to where the install is.
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                onPressed: onInstallViaUpdates,
+                icon: const Icon(Icons.system_update_alt_outlined),
+                label: Text(t('models.install_via_updates')),
               ),
             ),
           ],

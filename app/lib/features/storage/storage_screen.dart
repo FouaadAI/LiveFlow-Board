@@ -8,6 +8,7 @@ import '../../app.dart';
 import '../../core/download/pack_manifest.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/services/app_services.dart';
+import '../../core/update/pack_integrity.dart';
 import '../common/widgets.dart';
 
 class StorageScreen extends StatefulWidget {
@@ -21,6 +22,10 @@ class _StorageScreenState extends State<StorageScreen> {
   StorageUsage? _usage;
   List<Map<String, Object?>> _installed = const [];
   bool _loading = true;
+
+  /// Integrity verdicts per pack id (A12), filled by [_verifyIntegrity].
+  Map<String, PackIntegrityResult> _integrity = const {};
+  bool _verifying = false;
 
   @override
   void initState() {
@@ -40,6 +45,34 @@ class _StorageScreenState extends State<StorageScreen> {
       _usage = usage;
       _installed = installed;
       _loading = false;
+    });
+  }
+
+  /// Re-hashes every installed pack's files against the manifest
+  /// (A12) and shows the verdict per pack — corruption and partial
+  /// deletions become visible instead of failing silently later.
+  Future<void> _verifyIntegrity() async {
+    final services = AppScope.of(context);
+    if (_verifying) return;
+    setState(() => _verifying = true);
+    final checker = PackIntegrityChecker(dataRoot: services.dataRoot);
+    final results = <String, PackIntegrityResult>{};
+    for (final row in _installed) {
+      final pack = _rowPack(services, row);
+      final packId = row['pack_id'] as String;
+      if (pack == null) {
+        results[packId] = PackIntegrityResult(
+          packId: packId,
+          status: PackIntegrityStatus.notVerifiable,
+        );
+      } else {
+        results[packId] = await checker.verify(pack);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _integrity = results;
+      _verifying = false;
     });
   }
 
@@ -109,12 +142,23 @@ class _StorageScreenState extends State<StorageScreen> {
     final packId = row['pack_id'] as String;
     final pack = _rowPack(services, row);
     final title = titleOverride ?? pack?.title ?? packId;
+    final integrity = _integrity[packId];
+    final integrityLabel = switch (integrity?.status) {
+      PackIntegrityStatus.ok => t('storage.integrity_ok'),
+      PackIntegrityStatus.mismatch =>
+        '${t('storage.integrity_bad')} · ${integrity!.detail}',
+      PackIntegrityStatus.missing =>
+        '${t('storage.integrity_missing')} · ${integrity!.detail}',
+      PackIntegrityStatus.notVerifiable => t('storage.integrity_na'),
+      null => null,
+    };
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.inventory_2_outlined),
       title: Text(title),
       subtitle: Text(
-          '${row['version']} · ${formatBytes((row['size_bytes'] as num).toInt())}'),
+          '${row['version']} · ${formatBytes((row['size_bytes'] as num).toInt())}'
+          '${integrityLabel == null ? '' : '\n$integrityLabel'}'),
       trailing: pack?.bundled == true
           ? StatusPill(label: t('updates.bundled'), color: Colors.blueGrey)
           : IconButton(
@@ -241,6 +285,22 @@ class _StorageScreenState extends State<StorageScreen> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: OutlinedButton.icon(
+                            onPressed: _verifying ? null : _verifyIntegrity,
+                            icon: _verifying
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.verified_outlined),
+                            label: Text(t('storage.verify')),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
                         for (final row in otherRows)
                           _packRow(context, services, row),
                         for (final area in contentAreas)

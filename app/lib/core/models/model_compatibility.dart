@@ -32,7 +32,6 @@ class ModelCompatibility {
     required this.storageOk,
     required this.suggestedCtx,
     required this.recommendedModel,
-    required this.cloudFallbackHint,
   });
 
   final ModelSpec model;
@@ -68,10 +67,6 @@ class ModelCompatibility {
   /// Largest fitting alternative model, when this model is blocked.
   final ModelSpec? recommendedModel;
 
-  /// True only for a blocked model when the user explicitly opted in to a
-  /// cloud fallback in Settings.
-  final bool cloudFallbackHint;
-
   bool get fits => status != CompatibilityStatus.blocked;
   bool get isBlocked => status == CompatibilityStatus.blocked;
   bool get isTight => status == CompatibilityStatus.tight;
@@ -99,7 +94,6 @@ class ModelCompatibility {
       storageOk: storageOk,
       suggestedCtx: suggestedCtx,
       recommendedModel: fallback,
-      cloudFallbackHint: cloudFallbackHint,
     );
   }
 }
@@ -122,7 +116,6 @@ class ModelCompatibilityEngine {
   ModelCompatibility _assess(
     ModelSpec model,
     DeviceSpecs device, {
-    bool cloudFallbackOptIn = false,
     int? ctxOverride,
   }) {
     final ctx = ctxOverride ?? model.ctxDefault;
@@ -178,8 +171,6 @@ class ModelCompatibilityEngine {
       storageOk: storageOk,
       suggestedCtx: suggestedCtx,
       recommendedModel: null,
-      cloudFallbackHint:
-          status == CompatibilityStatus.blocked && cloudFallbackOptIn,
     );
   }
 
@@ -188,13 +179,11 @@ class ModelCompatibilityEngine {
   ModelCompatibility evaluate(
     ModelSpec model,
     DeviceSpecs device, {
-    bool cloudFallbackOptIn = false,
     int? ctxOverride,
   }) {
     final result = _assess(
       model,
       device,
-      cloudFallbackOptIn: cloudFallbackOptIn,
       ctxOverride: ctxOverride,
     );
     if (!result.isBlocked) return result;
@@ -209,13 +198,9 @@ class ModelCompatibilityEngine {
     return fallback == null ? result : result.withRecommendedModel(fallback);
   }
 
-  List<ModelCompatibility> evaluateAll(
-    DeviceSpecs device, {
-    bool cloudFallbackOptIn = false,
-  }) {
+  List<ModelCompatibility> evaluateAll(DeviceSpecs device) {
     return [
-      for (final model in registry.all)
-        evaluate(model, device, cloudFallbackOptIn: cloudFallbackOptIn),
+      for (final model in registry.all) evaluate(model, device),
     ];
   }
 
@@ -223,13 +208,9 @@ class ModelCompatibilityEngine {
   /// the 8B class). They are rated with the exact same rules as the
   /// default line-up; a blocked optional model falls back to the largest
   /// fitting model of the default line-up, like any other model.
-  List<ModelCompatibility> evaluateOptional(
-    DeviceSpecs device, {
-    bool cloudFallbackOptIn = false,
-  }) {
+  List<ModelCompatibility> evaluateOptional(DeviceSpecs device) {
     return [
-      for (final model in registry.optional)
-        evaluate(model, device, cloudFallbackOptIn: cloudFallbackOptIn),
+      for (final model in registry.optional) evaluate(model, device),
     ];
   }
 

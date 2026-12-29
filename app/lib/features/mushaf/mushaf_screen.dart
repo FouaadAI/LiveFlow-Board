@@ -6,6 +6,7 @@ import '../../app.dart';
 import '../../core/audio/mushaf_audio_controller.dart';
 import '../../core/db/content_repository.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/i18n/number_format.dart';
 import '../../core/services/app_services.dart';
 import '../common/widgets.dart';
 
@@ -571,12 +572,12 @@ class _MushafScreenState extends State<MushafScreen> {
               listenable: _player,
               builder: (context, _) {
                 final player = _player;
-                return ReadingRulerOverlay(
-                  // The reading ruler is a static reading aid with a fixed
-                  // band. During recitation the highlighted, auto-scrolled
+                return ReadingRulerOverlay.fromSettings(
+                  // During recitation the highlighted, auto-scrolled
                   // ayah card takes over the guidance — leaving the band
                   // enabled would cut across the playing card.
-                  enabled: services.settings.readingRuler && !player.isPlaying,
+                  settings: services.settings,
+                  active: !player.isPlaying,
                   child: ListView(
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -763,8 +764,10 @@ class _MushafAudioPlayerCard extends StatelessWidget {
           if (status != null)
             Text(
               '${t('mushaf.audio_ready_count', args: {
-                    'installed': '${status.installed}',
-                    'total': '${status.total}',
+                    'installed':
+                        formatIntForLang(status.installed, services.settings.lang),
+                    'total':
+                        formatIntForLang(status.total, services.settings.lang),
                   })} · '
               '${formatBytes(status.bytesInstalled)} / ${formatBytes(status.bytesTotal)}',
               style: theme.textTheme.bodySmall,
@@ -773,7 +776,7 @@ class _MushafAudioPlayerCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               '${t('mushaf.ayah')} ${player.currentAyahKey}'
-              '${player.durationMs > 0 ? ' · ${_formatDuration(player.positionMs)} / ${_formatDuration(player.durationMs)}' : ''}',
+              '${player.durationMs > 0 ? ' · ${_formatDuration(player.positionMs, services.settings.lang)} / ${_formatDuration(player.durationMs, services.settings.lang)}' : ''}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.primary,
               ),
@@ -932,12 +935,8 @@ class _MushafAudioPlayerCard extends StatelessWidget {
     );
   }
 
-  static String _formatDuration(int ms) {
-    final totalSeconds = (ms / 1000).floor();
-    final minutes = (totalSeconds ~/ 60).toString().padLeft(2, '0');
-    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
-  }
+  static String _formatDuration(int ms, String lang) =>
+      formatTimerForLang(Duration(milliseconds: ms), lang);
 }
 
 /// Visible sleep-timer control for the Mushaf player (change-set 6):

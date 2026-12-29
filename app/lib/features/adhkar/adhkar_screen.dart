@@ -138,15 +138,21 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
             ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _items.isEmpty
-          ? EmptyHint(
-              icon: Icons.self_improvement,
-              title: t('adhkar.title'),
-              message: t('recipes.install_hint'),
-            )
-          : ListView(
+      // Reading screen (long Arabic texts): the reading ruler belongs
+      // here — paused while a dhikr is being spoken, like the Mushaf
+      // pauses it during recitation.
+      body: ReadingRulerOverlay.fromSettings(
+        settings: settings,
+        active: _speakingId == null,
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _items.isEmpty
+            ? EmptyHint(
+                icon: Icons.self_improvement,
+                title: t('adhkar.title'),
+                message: t('recipes.install_hint'),
+              )
+            : ListView(
               padding: const EdgeInsets.all(12),
               children: [
                 for (final group in _grouped().entries) ...[
@@ -185,6 +191,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                 ],
               ],
             ),
+      ),
     );
   }
 

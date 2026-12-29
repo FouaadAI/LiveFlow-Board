@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
@@ -64,6 +65,24 @@ class MainActivity : FlutterActivity() {
                             result.success(readDeviceSpecs())
                         } catch (error: Exception) {
                             result.error("DEVICE_PROBE_FAILED", error.message, null)
+                        }
+                    }
+                    // Opens the SYSTEM dialer with the number prefilled
+                    // (ACTION_DIAL): the user still presses call there —
+                    // no CALL_PHONE permission, no in-app dialer.
+                    "dial" -> {
+                        val number = call.argument<String>("number")?.trim().orEmpty()
+                        if (number.isEmpty()) {
+                            result.error("INVALID_ARGUMENT", "number is empty", null)
+                        } else {
+                            try {
+                                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
+                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                startActivity(intent)
+                                result.success(true)
+                            } catch (error: Exception) {
+                                result.error("DIAL_FAILED", error.message, null)
+                            }
                         }
                     }
                     else -> result.notImplemented()

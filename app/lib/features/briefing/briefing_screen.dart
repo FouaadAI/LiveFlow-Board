@@ -7,6 +7,7 @@ import '../../core/services/briefing_composer.dart';
 import '../../core/services/prayer_service.dart';
 import '../../core/services/senior_mode.dart';
 import '../common/widgets.dart';
+import 'lists_screen.dart';
 
 class BriefingScreen extends StatefulWidget {
   const BriefingScreen({super.key});
@@ -34,9 +35,13 @@ class _EventDraft {
 /// the dialog state holds the picked values so saving never falls
 /// back to a hidden default time.
 class _EventEditorDialog extends StatefulWidget {
-  const _EventEditorDialog({required this.initialTitle});
+  const _EventEditorDialog({required this.initialTitle, this.initialDraft});
 
   final String initialTitle;
+
+  /// Prefilled values when editing an existing event (null when
+  /// creating a new one — then the "+1 hour" default applies).
+  final _EventDraft? initialDraft;
 
   @override
   State<_EventEditorDialog> createState() => _EventEditorDialogState();
@@ -55,9 +60,11 @@ class _EventEditorDialogState extends State<_EventEditorDialog> {
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.initialTitle);
-    final start = DateTime.now().add(const Duration(hours: 1));
+    final start = widget.initialDraft?.startAt ??
+        DateTime.now().add(const Duration(hours: 1));
     _date = DateTime(start.year, start.month, start.day);
     _time = TimeOfDay(hour: start.hour, minute: start.minute);
+    _reminderMinutes = widget.initialDraft?.reminderMinutes;
   }
 
   @override
@@ -114,7 +121,11 @@ class _EventEditorDialogState extends State<_EventEditorDialog> {
     final t = context.tr;
     String two(int v) => v.toString().padLeft(2, '0');
     return AlertDialog(
-      title: Text(t('briefing.add_event')),
+      title: Text(
+        t(widget.initialDraft == null
+            ? 'briefing.add_event'
+            : 'briefing.edit_event'),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -323,6 +334,76 @@ class _BriefingScreenState extends State<BriefingScreen> {
     );
   }
 
+  /// Edit an existing event in the same editor (final screen audit:
+  /// events could be created but never corrected or removed).
+  Future<void> _editEvent(Map<String, Object?> event) async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    final startAt =
+        DateTime.tryParse((event['start_at'] as String?) ?? '')?.toLocal();
+    if (startAt == null) return;
+    final draft = await showDialog<_EventDraft>(
+      context: context,
+      builder: (_) => _EventEditorDialog(
+        initialTitle: (event['title'] as String?) ?? '',
+        initialDraft: _EventDraft(
+          title: (event['title'] as String?) ?? '',
+          startAt: startAt,
+          reminderMinutes: (event['reminder_minutes'] as num?)?.toInt(),
+        ),
+      ),
+    );
+    if (draft == null || !mounted) return;
+    final ok = await services.db.updateCalendarEvent(
+      id: (event['id'] as num).toInt(),
+      title: draft.title,
+      startAt: draft.startAt,
+      reminderMinutes: draft.reminderMinutes,
+    );
+    if (!mounted) return;
+    showAppSnack(context, t(ok ? 'briefing.event_saved' : 'briefing.no_events'));
+    await services.refreshScheduledAlerts();
+    await _load();
+  }
+
+  Future<void> _deleteEvent(Map<String, Object?> event) async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t('common.are_you_sure')),
+        content: Text(
+          t('briefing.event_delete_confirm',
+              args: {'name': (event['title'] as String?) ?? ''}),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(t('common.no_keep')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(t('common.yes_delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await services.db.deleteCalendarEvent((event['id'] as num).toInt());
+    if (!mounted) return;
+    showAppSnack(context, t('briefing.event_deleted'));
+    await services.refreshScheduledAlerts();
+    await _load();
+  }
+
+  Future<void> _openLists() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ListsScreen()),
+    );
+    if (mounted) await _load();
+  }
+
   Future<void> _speakBriefing() async {
     final services = AppScope.of(context);
     final composed = _compose(services);
@@ -387,8 +468,9 @@ class _BriefingScreenState extends State<BriefingScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(t('briefing.title'))),
-      body: ReadingRulerOverlay(
-        enabled: services.settings.readingRuler,
+      body: ReadingRulerOverlay.fromSettings(
+        settings: services.settings,
+        active: true,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
@@ -450,6 +532,11 @@ class _BriefingScreenState extends State<BriefingScreen> {
             SectionCard(
               title: t('briefing.tasks'),
               icon: Icons.checklist,
+              trailing: TextButton.icon(
+                onPressed: _openLists,
+                icon: const Icon(Icons.list_alt_outlined),
+                label: Text(t('briefing.open_lists')),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -525,6 +612,12 @@ class _BriefingScreenState extends State<BriefingScreen> {
                         subtitle: Text(
                           _formatEventTime(event['start_at'] as String?),
                         ),
+                        trailing: IconButton(
+                          tooltip: t('common.delete'),
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => _deleteEvent(event),
+                        ),
+                        onTap: () => _editEvent(event),
                       ),
                 ],
               ),

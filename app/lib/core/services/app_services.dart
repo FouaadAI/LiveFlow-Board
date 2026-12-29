@@ -36,6 +36,7 @@ import 'accessibility.dart';
 import 'alert_planner.dart';
 import 'chat_history.dart';
 import 'guest_session.dart';
+import 'kids_lock.dart';
 import 'intent_actions.dart';
 import 'notification_scheduler.dart';
 import 'panic_stop.dart';
@@ -104,6 +105,7 @@ class AppServices {
     required this.content,
     required sqflite.DatabaseFactory? dbFactory,
     required this.deviceProbe,
+    required this.dialer,
     required this.deviceSpecs,
     required this.registry,
     required this.compatibility,
@@ -124,6 +126,7 @@ class AppServices {
     required this.audioBackend,
     required this.mushafPlayer,
     required this.guestSession,
+    required this.kidsLock,
     required this.stepSessions,
     required this.notifications,
     required this.scheduler,
@@ -145,6 +148,9 @@ class AppServices {
   ContentRepository content;
   final sqflite.DatabaseFactory? _dbFactory;
   final DeviceProbe deviceProbe;
+
+  /// System-dialer opener for the emergency contact (A7).
+  final PhoneDialer dialer;
   DeviceSpecs deviceSpecs;
   final ModelRegistry registry;
   final ModelCompatibilityEngine compatibility;
@@ -168,6 +174,9 @@ class AppServices {
   /// Guest-mode app-shell session lock (persisted, PIN-gated exit).
   /// Restored in [bootstrap] so a restart during guest mode stays locked.
   final GuestSessionController guestSession;
+
+  /// Parent lock for the kids area (A9): salted PIN + session flag.
+  final KidsLockController kidsLock;
 
   /// Registry of the currently open step-wise session (health routine /
   /// recipe cook mode) for the voice executor's step intents.
@@ -241,6 +250,7 @@ class AppServices {
     required String dataRoot,
     sqflite.DatabaseFactory? dbFactory,
     DeviceProbe? deviceProbe,
+    PhoneDialer? dialer,
     DownloadManager? downloadManager,
     UpdateService? updateService,
     TtsBackend? tts,
@@ -286,6 +296,11 @@ class AppServices {
       write: db.setUpdateState,
     );
     await guestSession.restore();
+    final kidsLock = KidsLockController(
+      read: db.getUpdateState,
+      write: db.setUpdateState,
+    );
+    await kidsLock.restore();
     await _migrateGithubToken(settingsController, tokens);
 
     final content = await ContentRepository.open(
@@ -424,7 +439,6 @@ class AppServices {
       lifecycle: lifecycle,
       tts: ttsBackend,
       stt: sttBackend,
-      cloudFallbackOptIn: settingsController.value.cloudFallbackOptIn,
       lang: settingsController.value.lang,
     );
 
@@ -494,6 +508,7 @@ class AppServices {
       content: content,
       dbFactory: dbFactory,
       deviceProbe: probe,
+      dialer: dialer ?? MethodChannelPhoneDialer(),
       deviceSpecs: specs,
       registry: registry,
       compatibility: compatibility,
@@ -514,6 +529,7 @@ class AppServices {
       audioBackend: playbackBackend,
       mushafPlayer: player,
       guestSession: guestSession,
+      kidsLock: kidsLock,
       stepSessions: StepSessionControls(),
       notifications: notifications,
       scheduler: scheduler,
@@ -890,11 +906,7 @@ class AppServices {
   }
 
   Future<void> activateModel(ModelSpec model) async {
-    final compat = compatibility.evaluate(
-      model,
-      deviceSpecs,
-      cloudFallbackOptIn: settings.cloudFallbackOptIn,
-    );
+    final compat = compatibility.evaluate(model, deviceSpecs);
     if (compat.isBlocked) {
       throw StateError('Model ${model.id} does not fit: ${compat.reason}');
     }
@@ -1054,7 +1066,6 @@ class AppServices {
   }
 
   Future<void> syncVoiceSettings() async {
-    voicePipeline.cloudFallbackOptIn = settings.cloudFallbackOptIn;
     voicePipeline.lang = settings.lang;
     tts.setRateFactor(settings.speechRateFactor);
   }
@@ -1099,6 +1110,7 @@ class AppServices {
     await settingsController.load();
     await syncVoiceSettings();
     await guestSession.restore();
+    await kidsLock.restore();
     await refreshScheduledAlerts();
     return report;
   }
@@ -1172,6 +1184,7 @@ class AppServices {
   Future<void> shutdown() async {
     captions.clear();
     guestSession.dispose();
+    kidsLock.dispose();
     await lifecycleCoordinator.onShutdown();
     try {
       await audioBackend.dispose();

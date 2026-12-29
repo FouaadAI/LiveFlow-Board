@@ -877,6 +877,41 @@ class AppDatabase {
     });
   }
 
+  /// Rewrites an existing calendar event (the briefing editor's edit
+  /// path — until the final screen audit events could only be created,
+  /// never corrected). Returns false for an unknown id.
+  Future<bool> updateCalendarEvent({
+    required int id,
+    required String title,
+    required DateTime startAt,
+    String? description,
+    int? reminderMinutes,
+  }) async {
+    final changed = await db.update(
+      'calendar_events',
+      {
+        'title': title,
+        'description': description,
+        'start_at': startAt.toUtc().toIso8601String(),
+        'reminder_minutes': reminderMinutes,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    return changed > 0;
+  }
+
+  /// Deletes a calendar event outright (hard delete, like diary
+  /// entries and reader clips). Returns false for an unknown id.
+  Future<bool> deleteCalendarEvent(int id) async {
+    final deleted = await db.delete(
+      'calendar_events',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    return deleted > 0;
+  }
+
   Future<List<Map<String, Object?>>> listOpenTasks({int limit = 20}) =>
       db.query(
         'lists_items',
@@ -947,6 +982,50 @@ class AppDatabase {
       where: 'id = ?',
       whereArgs: [id],
     );
+  }
+
+  /// Every list item (open and done) for the dedicated lists view,
+  /// optionally restricted to one [listType] ('todo' / 'shopping').
+  /// Open items first, newest first within a group — and unlike
+  /// [listOpenTasks] the rows keep their `quantity` and `list_type`,
+  /// because the view must show the amounts the voice assistant and
+  /// the recipe transfer wrote into them.
+  Future<List<Map<String, Object?>>> listListItems({String? listType}) =>
+      db.query(
+        'lists_items',
+        where: listType == null ? null : 'list_type = ?',
+        whereArgs: listType == null ? null : [listType],
+        orderBy: 'is_done ASC, list_type ASC, created_at DESC',
+      );
+
+  /// Rewrites a list item's title and quantity text (the lists view's
+  /// edit path). Returns false for an unknown id.
+  Future<bool> updateListItem({
+    required int id,
+    required String title,
+    String? quantity,
+  }) async {
+    final changed = await db.update(
+      'lists_items',
+      {
+        'title': title,
+        'quantity': quantity,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    return changed > 0;
+  }
+
+  /// Deletes one list item. Returns false for an unknown id.
+  Future<bool> deleteListItem(int id) async {
+    final deleted = await db.delete(
+      'lists_items',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    return deleted > 0;
   }
 
   // --- chat messages -----------------------------------------------------

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/i18n/number_format.dart';
 import '../../core/runtime/voice_pipeline.dart'
     show TtsEngine, TtsEngineReporter, TtsSpeechRate;
 import '../../core/services/accessibility.dart';
@@ -400,6 +401,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 value: settings.readingRuler,
                 onChanged: (value) => services.settingsController.setReadingRuler(value),
               ),
+              if (settings.readingRuler) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          t('settings.reading_ruler_position'),
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ),
+                      Text(
+                        '${formatIntForLang(settings.readingRulerPosition, context.lang)} %',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                  ),
+                ),
+                Slider(
+                  value: settings.readingRulerPosition.toDouble(),
+                  min: 0,
+                  max: 100,
+                  divisions: 20,
+                  onChanged: (value) => services.settingsController
+                      .setReadingRulerPosition(value.round()),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t('settings.reading_ruler_dim')),
+                  value: settings.readingRulerDim,
+                  onChanged: (value) =>
+                      services.settingsController.setReadingRulerDim(value),
+                ),
+              ],
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(t('settings.low_stimulus')),
+                subtitle: Text(t('settings.low_stimulus_note')),
+                value: settings.lowStimulusMode,
+                onChanged: (value) async {
+                  await services.settingsController.setLowStimulusMode(value);
+                  await services.syncVoiceSettings();
+                },
+              ),
               const Divider(height: 8),
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -465,17 +510,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(t('settings.cloud_fallback')),
-                subtitle: Text(t('models.cloud_fallback')),
-                value: settings.cloudFallbackOptIn,
-                onChanged: (value) async {
-                  await services.settingsController.setCloudFallback(value);
-                  await services.syncVoiceSettings();
-                },
-              ),
-              const SizedBox(height: 8),
               Text(t('settings.offline_note'), style: Theme.of(context).textTheme.bodySmall),
             ],
           ),

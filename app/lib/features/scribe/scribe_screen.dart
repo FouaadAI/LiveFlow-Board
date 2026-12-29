@@ -22,6 +22,12 @@ class _ScribeScreenState extends State<ScribeScreen> {
   bool _loading = true;
   bool _listening = false;
 
+  /// The writing mode new pins are created with (the core's render
+  /// modes: handwriting / computer type). Selectable in the editor;
+  /// a dictated writing trigger (core `detectWritingTrigger`) switches
+  /// it to computer type, like the Python board does.
+  String _mode = scribeDefaultMode;
+
   ScribePinsService? _pinsService;
 
   ScribePinsService get _pinsSvc =>
@@ -131,6 +137,7 @@ class _ScribeScreenState extends State<ScribeScreen> {
         content: _controller.text,
         kind: 'text',
         lang: services.settings.lang,
+        mode: _mode,
       );
     } on ArgumentError {
       if (mounted) showAppSnack(context, t('scribe.pin_invalid'));
@@ -327,7 +334,20 @@ class _ScribeScreenState extends State<ScribeScreen> {
       final existing = _controller.text.trimRight();
       _controller.text = existing.isEmpty ? text : '$existing\n$text';
       _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
-      if (mounted) showAppSnack(context, t('scribe.appended'));
+      if (!mounted) return;
+      // The core's writing trigger: a dictated mode phrase ("schreib
+      // das am Computer" / "write this on the computer" …) switches the
+      // pin mode instead of landing in the note text unnoticed.
+      if (detectWritingTrigger(text, lang: services.settings.lang) &&
+          _mode != 'computer_design') {
+        setState(() => _mode = 'computer_design');
+        showAppSnack(
+          context,
+          t('scribe.mode_set', args: {'mode': t('scribe.mode_computer')}),
+        );
+      } else {
+        showAppSnack(context, t('scribe.appended'));
+      }
     } catch (_) {
       if (mounted) showAppSnack(context, t('scribe.stt_unavailable'));
     } finally {
@@ -342,48 +362,59 @@ class _ScribeScreenState extends State<ScribeScreen> {
     final kindLabel = t(kindKey) == kindKey ? pin.kind : t(kindKey);
     final designKey = 'scribe.design.${pin.design}';
     final designLabel = t(designKey) == designKey ? pin.design : t(designKey);
+    final modeLabel = pin.mode == 'computer_design'
+        ? t('scribe.mode_computer')
+        : t('scribe.mode_handwriting');
     return Card(
       key: ValueKey(pin.id),
       margin: const EdgeInsets.symmetric(vertical: 4),
+      // `display_dim` really dims this card (final screen audit: the
+      // switch persisted the flag but the rendering never read it):
+      // dimmed cards sit back visually — muted surface, faded text —
+      // while the controls on the card stay fully usable.
+      color: pin.displayDim ? theme.colorScheme.surfaceContainerHighest : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Directionality(
-                    textDirection:
-                        pin.textDir == 'rtl' ? TextDirection.rtl : TextDirection.ltr,
-                    child: Text(
-                      pin.content,
-                      textAlign:
-                          pin.textDir == 'rtl' ? TextAlign.right : TextAlign.left,
-                      style: theme.textTheme.bodyLarge,
-                    ),
-                  ),
-                  if (pin.subContent != null && pin.subContent!.isNotEmpty)
+              child: Opacity(
+                opacity: pin.displayDim ? 0.55 : 1.0,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     Directionality(
-                      textDirection: pin.subTextDir == 'rtl'
-                          ? TextDirection.rtl
-                          : TextDirection.ltr,
+                      textDirection:
+                          pin.textDir == 'rtl' ? TextDirection.rtl : TextDirection.ltr,
                       child: Text(
-                        pin.subContent!,
-                        textAlign: pin.subTextDir == 'rtl'
-                            ? TextAlign.right
-                            : TextAlign.left,
-                        style: theme.textTheme.bodyMedium,
+                        pin.content,
+                        textAlign:
+                            pin.textDir == 'rtl' ? TextAlign.right : TextAlign.left,
+                        style: theme.textTheme.bodyLarge,
                       ),
                     ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '$kindLabel · $designLabel'
-                    '${pin.source.isNotEmpty ? ' · ${pin.source}' : ''}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
+                    if (pin.subContent != null && pin.subContent!.isNotEmpty)
+                      Directionality(
+                        textDirection: pin.subTextDir == 'rtl'
+                            ? TextDirection.rtl
+                            : TextDirection.ltr,
+                        child: Text(
+                          pin.subContent!,
+                          textAlign: pin.subTextDir == 'rtl'
+                              ? TextAlign.right
+                              : TextAlign.left,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$kindLabel · $designLabel · $modeLabel'
+                      '${pin.source.isNotEmpty ? ' · ${pin.source}' : ''}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
             ),
             Column(
@@ -414,8 +445,9 @@ class _ScribeScreenState extends State<ScribeScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(t('scribe.title'))),
-      body: ReadingRulerOverlay(
-        enabled: services.settings.readingRuler,
+      body: ReadingRulerOverlay.fromSettings(
+        settings: services.settings,
+        active: true,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
@@ -435,6 +467,38 @@ class _ScribeScreenState extends State<ScribeScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  // Writing-mode selection (the core's render modes):
+                  // new pins are created in the selected mode, and the
+                  // mode is shown on every pin card.
+                  Row(
+                    children: [
+                      Text(
+                        t('scribe.mode'),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: SegmentedButton<String>(
+                          segments: [
+                            ButtonSegment<String>(
+                              value: 'handwriting',
+                              icon: const Icon(Icons.draw_outlined),
+                              label: Text(t('scribe.mode_handwriting')),
+                            ),
+                            ButtonSegment<String>(
+                              value: 'computer_design',
+                              icon: const Icon(Icons.computer_outlined),
+                              label: Text(t('scribe.mode_computer')),
+                            ),
+                          ],
+                          selected: {_mode},
+                          onSelectionChanged: (selection) =>
+                              setState(() => _mode = selection.first),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -448,7 +512,7 @@ class _ScribeScreenState extends State<ScribeScreen> {
                         onPressed: _listening ? null : _voiceAppend,
                         icon: Icon(_listening ? Icons.graphic_eq : Icons.mic_none),
                         label: Text(
-                          _listening ? t('voice.listening') : t('scribe.mode_prompt'),
+                          _listening ? t('voice.listening') : t('scribe.dictate'),
                         ),
                       ),
                       OutlinedButton.icon(

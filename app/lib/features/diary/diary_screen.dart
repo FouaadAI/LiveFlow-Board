@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/i18n/number_format.dart';
+import '../../core/runtime/voice_pipeline.dart' show SttFailure;
 import '../../core/services/diary_service.dart';
 import '../common/widgets.dart';
 
@@ -22,6 +24,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
   List<DiaryEntry> _entries = const [];
   bool _loading = true;
   bool _saving = false;
+  bool _listening = false;
   int? _editingId;
 
   bool _semantic = false;
@@ -53,6 +56,54 @@ class _DiaryScreenState extends State<DiaryScreen> {
       _entries = entries;
       _loading = false;
     });
+  }
+
+  /// Dictation into the editor via the app's shared speech-to-text
+  /// (final screen audit: the diary was the only writing surface
+  /// without a microphone). Same flow and honest failure messages as
+  /// the Scribe dictation.
+  Future<void> _dictate() async {
+    if (_listening) return;
+    final services = AppScope.of(context);
+    final t = context.tr;
+    setState(() => _listening = true);
+    try {
+      final available = await services.stt.initialize();
+      if (!available) {
+        final permitted = await services.stt.hasPermission();
+        if (!mounted) return;
+        showAppSnack(
+          context,
+          t(permitted ? 'scribe.stt_unavailable' : 'scribe.stt_permission_denied'),
+        );
+        return;
+      }
+      final outcome = await services.stt.listen();
+      if (!outcome.hasText) {
+        if (mounted) {
+          showAppSnack(
+            context,
+            t(switch (outcome.failure) {
+              SttFailure.permissionDenied => 'scribe.stt_permission_denied',
+              SttFailure.unavailable => 'scribe.stt_unavailable',
+              SttFailure.languageUnsupported =>
+                'scribe.stt_language_unsupported',
+              _ => 'scribe.stt_not_understood',
+            }),
+          );
+        }
+        return;
+      }
+      final text = outcome.text!;
+      final existing = _editorController.text.trimRight();
+      _editorController.text = existing.isEmpty ? text : '$existing\n$text';
+      _editorController.selection =
+          TextSelection.collapsed(offset: _editorController.text.length);
+    } catch (_) {
+      if (mounted) showAppSnack(context, t('scribe.stt_unavailable'));
+    } finally {
+      if (mounted) setState(() => _listening = false);
+    }
   }
 
   Future<void> _save() async {
@@ -204,7 +255,10 @@ class _DiaryScreenState extends State<DiaryScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                entry.createdAt,
+                formatDateTimeForLang(
+                  entry.createdAt,
+                  AppScope.of(context).settings.lang,
+                ),
                 style: theme.textTheme.bodySmall,
               ),
             ),
@@ -234,8 +288,9 @@ class _DiaryScreenState extends State<DiaryScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(t('diary.title'))),
-      body: ReadingRulerOverlay(
-        enabled: services.settings.readingRuler,
+      body: ReadingRulerOverlay.fromSettings(
+        settings: services.settings,
+        active: true,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
@@ -255,10 +310,24 @@ class _DiaryScreenState extends State<DiaryScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  FilledButton.icon(
-                    onPressed: _saving ? null : _save,
-                    icon: const Icon(Icons.save_outlined),
-                    label: Text(t('diary.save')),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _saving ? null : _save,
+                        icon: const Icon(Icons.save_outlined),
+                        label: Text(t('diary.save')),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _listening ? null : _dictate,
+                        icon: Icon(
+                            _listening ? Icons.graphic_eq : Icons.mic_none),
+                        label: Text(
+                          _listening ? t('voice.listening') : t('diary.dictate'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -293,7 +362,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                       ButtonSegment<bool>(
                         value: true,
                         icon: const Icon(Icons.auto_awesome),
-                        label: Text(t('diary.mode_semantic')),
+                        label: Text(t('diary.mode_similarity')),
                       ),
                     ],
                     selected: {_semantic},
@@ -302,6 +371,17 @@ class _DiaryScreenState extends State<DiaryScreen> {
                       if (_searched) _runSearch();
                     },
                   ),
+                  // Honest label (final screen audit): the "semantic"
+                  // mode is a local word-part (n-gram) similarity over
+                  // the entries — no AI model is involved, and the UI
+                  // now says exactly that.
+                  if (_semantic) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      t('diary.similarity_hint'),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
                   if (_searching) ...[
                     const SizedBox(height: 12),
                     const LinearProgressIndicator(minHeight: 2),
@@ -489,7 +569,10 @@ class _DiaryDetailState extends State<_DiaryDetail> {
         const SizedBox(height: 12),
         InfoRow(
           label: t('diary.created'),
-          value: entry.createdAt,
+          value: formatDateTimeForLang(
+            entry.createdAt,
+            AppScope.of(context).settings.lang,
+          ),
           icon: Icons.schedule,
         ),
         InfoRow(

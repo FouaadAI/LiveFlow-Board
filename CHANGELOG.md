@@ -6,6 +6,78 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Abschluss-Set: Funde des finalen Screen-Audits behoben (A1–A14) – 2026-12-29:
+
+- **A1 Leselineal nach Spezifikation:** Position in 5-%-Schritten
+  einstellbar (Slider in den Einstellungen), Umgebung abdunkeln
+  (Dim-Schalter), neutrales Band + ruhige Farben + langsamere Stimme
+  im neuen Reizarmen Modus (Low-Stimulus). Verdrahtung korrigiert:
+  Lineal jetzt auf den Lese-Screens (Reader-Leseansicht + Clip-Ansicht
+  ergänzt, Adhkar ergänzt), von den Nicht-Lese-Screens entfernt
+  (Emergency, Health, Kids); pausiert überall bei Wiedergabe/Vorlesen
+  (Mushaf-Verhalten verallgemeinert). Standardposition 40 % (auf dem
+  5-%-Raster).
+- **A2 Cloud-Fallback vollständig entfernt:** Der Opt-in-Schalter,
+  alle Hinweis-Texte (Modell-Karten, VoiceSheet) und die i18n-Keys
+  sind gestrichen — es gibt keinen Cloud-Pfad und keiner wird mehr
+  behauptet (Fouaad-Regel 2026-12-29: keine Drittanbieter-APIs). Die
+  Offline-Notiz sagt jetzt ehrlich: Alles läuft lokal, keine
+  Cloud-Dienste. Kompatibilitäts-Engine und Voice-Pipeline kennen
+  keinen Cloud-Hinweis mehr; blockierte Modelle schlagen nur kleinere
+  lokale Modelle vor.
+- **A3 Scribe `display_dim` echt verdrahtet:** Pin-Karten lesen den
+  Wert jetzt (abgedunkelte Fläche + Text auf 55 % Deckkraft, Schalter
+  im Kartenmenü wirkt sichtbar). Das irreführende „Modus“-Etikett am
+  Sprach-Button heißt jetzt ehrlich „Diktieren“; die Modus-Auswahl
+  (Handschrift / Computer) ist als Segment-Auswahl im Editor
+  zugänglich, wird auf jeder Pin-Karte angezeigt, und ein diktierter
+  Schreib-Trigger des Kerns schaltet den Modus wie vorgesehen um.
+- **A4 Models:** „Deaktivieren“ auf der aktiven Modell-Karte;
+  nicht installierte Pack-Modelle führen per „Über Updates
+  installieren“ in den echten Pack-/Update-Fluss.
+- **A5 Health:** Medikamente bearbeiten (Name + Stunde, Dialog) und
+  löschen (mit Bestätigung); Erinnerungen werden danach sofort neu
+  geplant.
+- **A6 Briefing/Listen:** Termine bearbeiten (Editor mit Vorbelegung)
+  und löschen; neue Listen-Ansicht mit Typ-Filter (Aufgaben/Einkauf),
+  Mengen-Anzeige (Voice- und Rezept-Mengen sind jetzt sichtbar) sowie
+  Bearbeiten/Löschen pro Eintrag.
+- **A7 Emergency:** Anruf-Button am Notfallkontakt öffnet die
+  System-Wählhilfe mit vorbelegter Nummer (`ACTION_DIAL`, keine
+  CALL_PHONE-Berechtigung, kein eigener Dialer); ehrliche Meldung,
+  wenn keine Wählhilfe verfügbar ist.
+- **A8 Diary:** Diktat-Button im Editor (gemeinsamer STT wie Scribe);
+  die Suche heißt ehrlich „Ähnlichkeit“ statt „semantisch“ — mit
+  Erklärung, dass lokal Wort-/Wortteil-Ähnlichkeit berechnet wird
+  (kein KI-Modell).
+- **A9 Kids:** Canvas-Galerie (gespeicherte Zeichnungen als Raster
+  ansehen, groß öffnen, löschen) und Elternsperre (PIN-Gate nach dem
+  Muster der Gäste-Sperre: gesalzenes SHA-256, Zurück wird bei
+  aktiver Sperre abgefangen, Verlassen nur per PIN).
+- **A10 Reader:** Bücher löschen (Bibliotheks-Eintrag, mit
+  Bestätigung; Sätze gehen per Cascade mit, Clips bleiben).
+- **A11 Onboarding:** Neuer Pack-Schritt (Schritt 4 von 5) nach dem
+  Stufe-0-Design §3.3: erklärte Sprach-Pack-Vorschläge vorbelegt,
+  „Nur meine Sprache“-Kürzung, Gesamtgröße, Installation nur per
+  ausdrücklichem Button, Fehler ehrlich angezeigt, Weitergehen ohne
+  Installation jederzeit möglich.
+- **A12 Storage:** Integritätsprüfung installierter Packs in der App
+  (SHA-256 + Größe jeder Manifest-Datei gegen den Ist-Zustand,
+  Ergebnis pro Pack: OK / fehlgeschlagen / Datei fehlt / nicht
+  prüfbar).
+- **A13 Manifest:** `db.liveflow.schema`-Deskriptor auf den realen
+  Stand korrigiert (Version 6, Changelog der additiven Migrationen
+  v1–v6); Manifest-Version 2026.12.29.
+- **A14 Politur:** Roh-Zeitstempel in Diary (Liste + Detail), Health
+  (Verlauf) und Reader-Clips durch lokalisierte Datumsanzeige ersetzt;
+  Timer-Status und Mushaf-Positionsanzeige über das Stufe-0-
+  Zahlenformat (lokalisierte Ziffern) gezogen.
+- Tests: 756/756 grün (neue Suites für Lineal-Rendering, Settings-
+  Bündel, Medikamenten-Edit, Kalender-/Listen-CRUD, Buch-Löschen,
+  Kids-Sperre inkl. Widget-Flow, Dialer-Kanal, Pack-Integrität,
+  Datums-/Timer-Formate; Cloud-Ära-Tests auf die ehrliche
+  Verhaltensweise umgeschrieben).
+
 Change-Set 9: QuickFinder + Schnell-Notizen & Offline-Rechner (die letzten zwei Kern-Module, Phase 8) – 2026-12-29:
 
 - **QuickFinder (neu):** „Merk dir, wo etwas ist" + „Wo ist …?" als

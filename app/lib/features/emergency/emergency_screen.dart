@@ -30,6 +30,10 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   @override
   void initState() {
     super.initState();
+    // The call button follows the phone field's content.
+    _contactPhone.addListener(() {
+      if (mounted) setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
@@ -58,6 +62,20 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     _contactPhone.text = text(card?['emergency_contact_phone']);
     _goal.text = text(card?['emergency_goal']);
     setState(() => _loading = false);
+  }
+
+  /// Opens the system dialer with the contact number from the form
+  /// prefilled (ACTION_DIAL via the device channel — the user still
+  /// presses call in the dialer). When no dialer can be opened the
+  /// screen says so instead of pretending a call started.
+  Future<void> _callContact() async {
+    final services = AppScope.of(context);
+    final phone = _contactPhone.text.trim();
+    if (phone.isEmpty) return;
+    final ok = await services.dialer.dial(phone);
+    if (!ok && mounted) {
+      showAppSnack(context, context.tr('emergency.call_failed'));
+    }
   }
 
   Future<void> _save() async {
@@ -187,11 +205,12 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(t('emergency.title'))),
-      body: ReadingRulerOverlay(
-        enabled: services.settings.readingRuler,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : Form(
+      // No reading ruler here (final screen audit): the emergency
+      // screen is an action/form screen, not a reading surface — the
+      // ruler belongs on the reading screens (Reader, Mushaf, Adhkar…).
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : Form(
                 key: _formKey,
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -267,6 +286,12 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                           icon: const Icon(Icons.save_outlined),
                           label: Text(t('emergency.save')),
                         ),
+                        if (_contactPhone.text.trim().isNotEmpty)
+                          FilledButton.tonalIcon(
+                            onPressed: _callContact,
+                            icon: const Icon(Icons.call_outlined),
+                            label: Text(t('emergency.call')),
+                          ),
                         FilledButton.tonalIcon(
                           onPressed: _trigger,
                           icon: const Icon(Icons.sos),
@@ -382,7 +407,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                   ],
                 ),
               ),
-      ),
     );
   }
 }

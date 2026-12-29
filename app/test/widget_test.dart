@@ -154,7 +154,7 @@ void main() {
 
     // Step 1: language selection (English default).
     expect(find.text('Welcome to LiveFlow'), findsOneWidget);
-    expect(find.text(t('onboarding.step', {'current': '1', 'total': '4'})), findsOneWidget);
+    expect(find.text(t('onboarding.step', {'current': '1', 'total': '5'})), findsOneWidget);
     expect(find.text('Deutsch'), findsOneWidget);
     expect(find.text('العربية'), findsOneWidget);
 
@@ -164,7 +164,7 @@ void main() {
     await settleUntil(tester, () => find.text('Willkommen bei LiveFlow').evaluate().isNotEmpty);
     expect(services.settings.lang, 'de');
     expect(find.text('Willkommen bei LiveFlow'), findsOneWidget);
-    expect(find.text('Schritt 1 von 4'), findsOneWidget);
+    expect(find.text('Schritt 1 von 5'), findsOneWidget);
     // The selected language is persisted immediately.
     final persisted = await tester.runAsync(() => services.db.loadSettings());
     expect(persisted!['lang'], 'de');
@@ -195,7 +195,18 @@ void main() {
     await tester.tap(find.text('Weiter'));
     await pumpFrames(tester);
 
-    // Step 4: finish.
+    // Step 4: the language-pack proposal (A11). Suggestions appear
+    // with reasons; nothing is installed without the explicit button,
+    // and the walk continues without installing.
+    await tester.tap(find.text('Weiter'));
+    await pumpFrames(tester);
+    await settleUntil(
+      tester,
+      () => find.text(t('onboarding.packs_title')).evaluate().isNotEmpty,
+    );
+    expect(find.text(t('onboarding.packs_note')), findsOneWidget);
+
+    // Step 5: finish.
     await tester.tap(find.text('Weiter'));
     await pumpFrames(tester);
     expect(find.text('Einrichtung fertig. Willkommen bei LiveFlow.'), findsOneWidget);
@@ -252,7 +263,7 @@ void main() {
     await shutdownApp(tester, services);
   });
 
-  testWidgets('models tab shows traffic lights, fallback suggestion and opt-in cloud hint only when enabled',
+  testWidgets('models tab shows traffic lights and local fallback suggestions (no cloud path exists)',
       (tester) async {
     final services = await pumpApp(
       tester,
@@ -292,8 +303,9 @@ void main() {
       find.text(t('models.suggestion_model', {'model': 'Qwen 3.5 0.8B'})),
       findsWidgets,
     );
-    // Cloud fallback hint is hidden without an explicit opt-in.
-    expect(find.text(t('models.cloud_fallback')), findsNothing);
+    // There is no cloud fallback anywhere (A2): pack-delivered models
+    // that are not installed route to the Updates/packs flow instead.
+    expect(find.text(t('models.install_via_updates')), findsWidgets);
 
     // "Fits my device" hides the blocked models.
     await tester.tap(find.text(t('models.filter_fit')));
@@ -306,13 +318,6 @@ void main() {
     await pumpFrames(tester);
     expect(find.text('Gemma 4 E2B'), findsOneWidget);
     expect(find.text('Qwen 3 8B'), findsOneWidget);
-
-    // Opt-in reveals the cloud fallback hint for blocked models.
-    await tester.runAsync(() async {
-      await services.settingsController.setCloudFallback(true);
-    });
-    await pumpFrames(tester);
-    expect(find.text(t('models.cloud_fallback')), findsNWidgets(4));
 
     // RAM breakdown expansion shows the formula components.
     await tester.tap(find.text(t('models.breakdown')).first);
@@ -412,7 +417,7 @@ void main() {
     expect(find.text('0.90'), findsOneWidget);
     expect(find.text('duration_sec=300'), findsOneWidget);
     expect(find.text(t('voice.router_only')), findsNothing);
-    expect(find.text(t('voice.cloud_opt_in')), findsNothing);
+    expect(find.text(t('voice.no_model')), findsNothing);
     expect(find.text(timerLine), findsOneWidget);
     expect(find.text(t('voice.executed')), findsOneWidget);
     expect(tts.spoken, [timerLine]);
@@ -431,13 +436,13 @@ void main() {
     await pumpFrames(tester);
     expect(sheetChip, findsNothing);
 
-    // Unknown utterance without local model: honest message, no cloud hint.
+    // Unknown utterance without local model: honest message (there is
+    // no cloud path the sheet could point to instead).
     await tester.enterText(find.byType(TextField), 'Wie ist das Wetter morgen?');
     await tester.tap(find.byIcon(Icons.send));
     await pumpFrames(tester);
     expect(find.text('unknown'), findsOneWidget);
     expect(find.text(t('voice.no_model')), findsOneWidget);
-    expect(find.text(t('voice.cloud_opt_in')), findsNothing);
 
     await shutdownApp(tester, services);
   });

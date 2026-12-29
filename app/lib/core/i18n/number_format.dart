@@ -123,3 +123,43 @@ String formatCountdownForLang(int seconds, String lang) {
   final r = s % 60;
   return localizedDigits('$m:${r.toString().padLeft(2, '0')}', lang);
 }
+
+/// `h:mm:ss` / `mm:ss` timer remainder with localized digits (the
+/// TimerStatus rows; hours appear only when the timer runs that long).
+String formatTimerForLang(Duration duration, String lang) {
+  final totalSeconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
+  final hours = totalSeconds ~/ 3600;
+  final minutes = (totalSeconds % 3600) ~/ 60;
+  final seconds = totalSeconds % 60;
+  String two(int v) => v.toString().padLeft(2, '0');
+  final raw = hours > 0
+      ? '${two(hours)}:${two(minutes)}:${two(seconds)}'
+      : '${two(minutes)}:${two(seconds)}';
+  return localizedDigits(raw, lang);
+}
+
+String _two(int v) => v.toString().padLeft(2, '0');
+
+/// Numeric calendar date of [moment] (local time) with localized
+/// digits: `dd.mm.yyyy`. The day.month.year order matches the app's
+/// existing date displays (briefing editor); only the digits localize,
+/// the stored ISO strings never change.
+String formatDateForLang(DateTime moment, String lang) {
+  final local = moment.toLocal();
+  return localizedDigits(
+    '${_two(local.day)}.${_two(local.month)}.${local.year}',
+    lang,
+  );
+}
+
+/// Date + time (`dd.mm.yyyy · HH:MM`, localized digits) for an ISO-8601
+/// timestamp string as stored in the user DB. An unparseable value is
+/// returned unchanged — a legacy row must stay visible, not vanish.
+String formatDateTimeForLang(String? iso, String lang) {
+  if (iso == null || iso.isEmpty) return iso ?? '';
+  final parsed = DateTime.tryParse(iso);
+  if (parsed == null) return iso;
+  final local = parsed.toLocal();
+  return '${formatDateForLang(local, lang)} · '
+      '${formatClockForLang('${_two(local.hour)}:${_two(local.minute)}', lang)}';
+}

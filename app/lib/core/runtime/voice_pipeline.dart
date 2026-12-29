@@ -397,7 +397,6 @@ class VoiceResult {
     this.usedLlm = false,
     this.routerOnly = false,
     this.executed = false,
-    this.cloudFallbackHint = false,
     this.spoken = false,
     this.sttEngine,
   });
@@ -415,7 +414,6 @@ class VoiceResult {
   /// (a write happened, playback started, a screen opened, ...). False
   /// for "not available yet" and for failed executions.
   final bool executed;
-  final bool cloudFallbackHint;
   final bool spoken;
 
   /// Which speech engine recognized the utterance that led to this
@@ -436,7 +434,6 @@ class VoiceResult {
       usedLlm: usedLlm,
       routerOnly: routerOnly,
       executed: executed,
-      cloudFallbackHint: cloudFallbackHint,
       spoken: spoken,
       sttEngine: engine,
     );
@@ -458,9 +455,9 @@ typedef VoiceTextResolver = String Function(
 /// The FastRouter classifies all fixed intents locally without an LLM;
 /// the [IntentExecutor] then carries them out against the real app
 /// services (or answers honestly that a feature is not available yet).
-/// Only unknown utterances escalate to the active local LLM. Cloud
-/// fallback is never called automatically; it is only surfaced as a hint
-/// when the user explicitly opted in.
+/// Only unknown utterances escalate to the active local LLM. There is
+/// no cloud path anywhere in this pipeline (Fouaad's rule: no
+/// third-party provider APIs; everything runs on the device).
 class VoicePipeline {
   VoicePipeline({
     required this.router,
@@ -468,7 +465,6 @@ class VoicePipeline {
     required this.tts,
     required this.stt,
     this.llm,
-    this.cloudFallbackOptIn = false,
     this.lang = 'en',
   });
 
@@ -477,7 +473,6 @@ class VoicePipeline {
   final TtsBackend tts;
   final SttBackend stt;
   LlmResource? llm;
-  bool cloudFallbackOptIn;
   String lang;
 
   /// Executes the router's fixed intents. Wired in
@@ -584,7 +579,6 @@ class VoicePipeline {
       confidence: decision.confidence,
       params: decision.params,
       responseKey: 'voice.no_model',
-      cloudFallbackHint: cloudFallbackOptIn,
     );
   }
 
