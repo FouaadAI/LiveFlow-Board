@@ -105,6 +105,14 @@ class _ModelsScreenState extends State<ModelsScreen> {
     setState(() {});
   }
 
+  /// Re-measures the device profile (available RAM, free storage,
+  /// thermal status) so the compatibility verdicts below rest on
+  /// current values, not on the snapshot taken at app start.
+  Future<void> _refreshDevice(AppServices services) async {
+    await services.refreshDevice();
+    if (mounted) setState(() {});
+  }
+
   /// Pack models cannot be downloaded from this card (they ship as
   /// content packs); the honest action is to take the user to the
   /// Updates tab, where the pack install actually happens.
@@ -144,6 +152,10 @@ class _ModelsScreenState extends State<ModelsScreen> {
     return _ModelCard(
       compat: compat,
       device: services.deviceSpecs,
+      warnings: services.compatibility.deviceWarnings(
+        compat.model,
+        services.deviceSpecs,
+      ),
       isActive: services.settings.activeModelId == compat.model.id,
       installed: File(p.join(
         services.dataRoot,
@@ -188,7 +200,10 @@ class _ModelsScreenState extends State<ModelsScreen> {
         const SizedBox(height: 4),
         Text(t('models.subtitle')),
         const SizedBox(height: 16),
-        _DeviceCard(device: device),
+        _DeviceCard(
+          device: device,
+          onRefresh: () => _refreshDevice(services),
+        ),
         const SizedBox(height: 16),
         SegmentedButton<bool>(
           segments: [
@@ -236,9 +251,10 @@ class _ModelsScreenState extends State<ModelsScreen> {
 }
 
 class _DeviceCard extends StatelessWidget {
-  const _DeviceCard({required this.device});
+  const _DeviceCard({required this.device, required this.onRefresh});
 
   final DeviceSpecs device;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -248,8 +264,13 @@ class _DeviceCard extends StatelessWidget {
         : 0.0;
     return SectionCard(
       title: device.model,
-      subtitle: device.platform,
+      subtitle: '${device.platform} · ${device.osVersion}',
       icon: Icons.smartphone_outlined,
+      trailing: IconButton(
+        tooltip: t('models.refresh'),
+        icon: const Icon(Icons.refresh),
+        onPressed: onRefresh,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -265,6 +286,25 @@ class _DeviceCard extends StatelessWidget {
             label: t('models.storage_free'),
             value: _mb(device.freeStorageMb),
           ),
+          InfoRow(
+            label: t('models.storage_total'),
+            value: _mb(device.totalStorageMb),
+          ),
+          InfoRow(
+            label: t('models.thermal'),
+            value: t('models.thermal_${device.thermalLabel}'),
+          ),
+          InfoRow(
+            label: t('models.battery'),
+            value: device.isCharging
+                ? '${device.batteryPercent.round()}% · ${t('models.charging')}'
+                : '${device.batteryPercent.round()}%',
+          ),
+          const SizedBox(height: 6),
+          Text(
+            t('models.measured_note'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ),
     );
@@ -275,6 +315,7 @@ class _ModelCard extends StatelessWidget {
   const _ModelCard({
     required this.compat,
     required this.device,
+    required this.warnings,
     required this.isActive,
     required this.installed,
     required this.activating,
@@ -291,6 +332,11 @@ class _ModelCard extends StatelessWidget {
 
   final ModelCompatibility compat;
   final DeviceSpecs device;
+
+  /// Device-profile warnings for this model (Phase 2): honest
+  /// expectations from the measured device values, shown on top of
+  /// the traffic-light verdict without changing it.
+  final List<DeviceWarning> warnings;
   final bool isActive;
   final bool installed;
   final bool activating;
@@ -340,6 +386,41 @@ class _ModelCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           LinearProgressIndicator(value: storageFraction),
+          for (final warning in warnings) ...[
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.warning_amber_outlined,
+                  size: 18,
+                  color: Colors.amber.shade800,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    switch (warning) {
+                      DeviceWarning.belowRecommendedTotalRam => t(
+                          'models.warn_below_recommended',
+                          args: {
+                            'recommended':
+                                '${(model.recommendedTotalRamMb / 1024).round()} GB',
+                          },
+                        ),
+                      DeviceWarning.thermalElevated => t(
+                          'models.warn_thermal',
+                          args: {
+                            'status':
+                                t('models.thermal_${device.thermalLabel}'),
+                          },
+                        ),
+                      DeviceWarning.lowRamDevice => t('models.warn_low_ram'),
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (compat.suggestedCtx != null) ...[
             const SizedBox(height: 10),
             Text(t('models.suggestion_ctx', args: {'ctx': '${compat.suggestedCtx}'})),

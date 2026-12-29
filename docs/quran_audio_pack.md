@@ -90,6 +90,60 @@ The script writes the tar parts, `afasy_manifest.json`, a ready-to-paste
 follow-up steps: create the `audio-v1` release, upload all parts + the
 hash manifest as assets, paste the pack entry, bump `manifest_version`.
 
+## Further reciters — the generic model (Phase 2, 2026-12-29)
+
+Alafasy is no longer a special case in the code; it is the first
+instance of a generic two-pack shape that any reciter can use:
+
+- **Descriptor pack** `quran.audio.<slug>` (`type: audio` WITH an
+  `audio` block): carries the reciter metadata (`reciter_id`,
+  `segment_count`, `path_prefix`, `hash_manifest`, `url_template`) and
+  drives the lazy per-file mirror download.
+- **Archive pack** `quran.audio.<slug>.archive` (`type: audio`, NO
+  `audio` block, with archives): the complete recitation as one
+  hash-verified archive, installed by PackInstaller. Its reciter is
+  read from its members' target paths (`quran/audio/<reciter_id>/…`),
+  not from a naming convention.
+
+`PackManifest.audioDescriptorPackForReciter(id)` /
+`audioArchivePackForReciter(id)` resolve the pair for any reciter;
+`Pack.audioReciterSlug` / `Pack.audioReciterId` expose the mapping.
+The `audio` block is now also documented in
+`docs/pack_manifest_schema.json` (`$defs/AudioPackSpec`, additive).
+
+**Hash manifests are per reciter.** A pack's declared
+`audio.hash_manifest` wins. The default reciter `ar.alafasy` keeps the
+legacy path `quran/afasy_manifest.json` — a shipped contract (the
+archive delivers exactly that file; the settings URL points at it).
+Every other reciter resolves to
+`quran/<reciter_id with non-alphanumerics as '_'>_manifest.json`
+(e.g. `en.walk` → `quran/en_walk_manifest.json`), so reciters can
+never collide on one manifest. `QuranAudioService` caches parsed
+manifests per resolved path, and `removePackFiles` removes only the
+removed reciter's tree + manifest. The settings hash-manifest URL
+remains the DEFAULT reciter's URL; other reciters use a manifest that
+is already on disk (delivered by their pack or placed by the user).
+
+**Downloaded segments are an LRU cache, archive files are not.**
+Mirror/lazy downloads land in the same `quran/audio/<reciter_id>/`
+tree the archive installs into, so ownership is decided per file: a
+file covered by an installed pack's member/direct-file list is pack
+property and is never evicted; everything else is cache.
+`AudioSegmentCache` tracks last-access times (downloads and playback
+stamp them) and evicts least-recently-used segments once the total
+passes the limit from Settings → Quran audio (default 500 MiB ≈ 60 %
+of the complete Alafasy recitation; steps 100/250/500/1024/2048 MiB
+or unlimited). The storage screen reports the cache separately from
+pack storage, without double counting.
+
+**What a new reciter still needs (NOT done in Phase 2):** segment
+rows in `sacred_islam.db` (`quran_audio_segments` + `reciters`), the
+audio files themselves, a hash manifest built from them, and — before
+any distribution — a cleared redistribution licence for that
+recitation. Phase 2 ships the model capability only; no new reciter
+data, no new manifest entries, and no licence decisions were made.
+The bundled manifest still contains exactly the Alafasy pair.
+
 ## Honest limits
 
 - **GitHub releases cannot serve the lazy path.** Release assets are

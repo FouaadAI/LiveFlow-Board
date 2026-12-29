@@ -127,7 +127,18 @@ void main() {
     final services = await bootstrap();
     expect(services.dataRoot, dataRoot);
     expect(services.i18n.languages, hasLength(40));
-    expect(services.registry.all, hasLength(4));
+    // Registry shape is a data contract, not a fixed count: new
+    // models must not break bootstrap (Phase 2 decoupling).
+    expect(services.registry.all, isNotEmpty);
+    expect(
+      services.registry.all.map((m) => m.id).toSet(),
+      hasLength(services.registry.all.length),
+      reason: 'model ids must be unique',
+    );
+    for (final model in services.registry.all) {
+      expect(services.registry.byId(model.id), model);
+    }
+    expect(services.registry.optional, isNotEmpty);
     expect(services.router.intentCount, 38);
     expect(services.manifest.manifestVersion, services.bundledManifest.manifestVersion);
     expect(services.bundledManifest.packById('pack.core')!.bundled, isTrue);

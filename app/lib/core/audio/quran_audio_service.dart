@@ -7,6 +7,7 @@ import '../db/content_repository.dart';
 import '../download/download_manager.dart';
 import '../download/pack_manifest.dart';
 import '../settings/app_settings.dart';
+import 'audio_segment_cache.dart';
 
 class QuranAudioException implements Exception {
   QuranAudioException(this.code, this.message);
@@ -173,7 +174,9 @@ class QuranAudioService {
     required this.downloadManager,
     required this.settingsProvider,
     Map<String, String> Function()? headersProvider,
-  }) : _headersProvider = headersProvider;
+    AudioSegmentCache? cache,
+  })  : _headersProvider = headersProvider,
+        _cache = cache;
 
   final String dataRoot;
   final ContentRepository Function() contentProvider;
@@ -181,12 +184,48 @@ class QuranAudioService {
   final AppSettings Function() settingsProvider;
   final Map<String, String> Function()? _headersProvider;
 
+  /// LRU bookkeeping for mirror-downloaded segments (Phase 2). Null in
+  /// tests and embeddings that do not bound the cache; cache upkeep
+  /// never fails a download or a playback.
+  final AudioSegmentCache? _cache;
+
   static const String defaultReciterId = 'ar.alafasy';
+
+  /// The default reciter's hash manifest path. This exact file name is
+  /// a shipped contract: the Alafasy archive pack delivers it as a
+  /// direct file and the settings hash-manifest URL points at it, so
+  /// it must not move. Other reciters resolve through
+  /// [hashManifestRelPathFor].
   static const String hashManifestRelPath = 'quran/afasy_manifest.json';
 
-  String get hashManifestPath => p.joinAll([dataRoot, ...hashManifestRelPath.split('/')]);
+  /// Resolves the hash manifest path for [reciterId]. A pack's
+  /// declared `audio.hash_manifest` wins; the default reciter keeps
+  /// the legacy [hashManifestRelPath]; every other reciter gets
+  /// `quran/<reciter_id with dots as underscores>_manifest.json`
+  /// (e.g. `en.walk` -> `quran/en_walk_manifest.json`), so two
+  /// reciters can never collide on one manifest file.
+  static String hashManifestRelPathFor(
+    String reciterId, {
+    AudioPackSpec? spec,
+  }) {
+    final declared = spec?.hashManifest.trim() ?? '';
+    if (declared.isNotEmpty) return declared;
+    if (reciterId == defaultReciterId) return hashManifestRelPath;
+    final slug = reciterId.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
+    return 'quran/${slug}_manifest.json';
+  }
 
-  Map<String, AudioHashEntry>? _hashEntries;
+  String get hashManifestPath => hashManifestPathFor(defaultReciterId);
+
+  String hashManifestPathFor(String reciterId, {AudioPackSpec? spec}) =>
+      p.joinAll([
+        dataRoot,
+        ...hashManifestRelPathFor(reciterId, spec: spec).split('/'),
+      ]);
+
+  /// Parsed hash manifests, keyed by their resolved relative path —
+  /// one per reciter, never shared across reciters.
+  final Map<String, Map<String, AudioHashEntry>> _hashEntriesByPath = {};
 
   String localPathFor(AudioSegment segment) =>
       p.joinAll([dataRoot, ...segment.fileRelPath.replaceAll('\\', '/').split('/')]);
@@ -227,18 +266,26 @@ class QuranAudioService {
     return urls;
   }
 
-  /// Loads and parses `<dataRoot>/quran/afasy_manifest.json`.
+  /// Loads and parses the hash manifest for [reciterId] (default: the
+  /// default reciter, `<dataRoot>/quran/afasy_manifest.json`).
   ///
   /// Supported shapes:
   ///   * `{"segments": {"quran/audio/...": {"sha256": "...", "size_bytes": 123}}}`
   ///     (same contract as `setup/preinstalled_afasy.py`)
   ///   * a flat map `{"quran/audio/...": {"sha256": "...", "size_bytes": 123}}`
-  Future<Map<String, AudioHashEntry>> loadHashManifest({bool reload = false}) async {
-    if (!reload && _hashEntries != null) return _hashEntries!;
-    final file = File(hashManifestPath);
+  Future<Map<String, AudioHashEntry>> loadHashManifest({
+    bool reload = false,
+    String reciterId = defaultReciterId,
+    AudioPackSpec? spec,
+  }) async {
+    final relPath = hashManifestRelPathFor(reciterId, spec: spec);
+    if (!reload && _hashEntriesByPath.containsKey(relPath)) {
+      return _hashEntriesByPath[relPath]!;
+    }
+    final file = File(hashManifestPathFor(reciterId, spec: spec));
     if (!file.existsSync()) {
-      _hashEntries = const {};
-      return _hashEntries!;
+      _hashEntriesByPath[relPath] = const {};
+      return _hashEntriesByPath[relPath]!;
     }
     try {
       final raw = jsonDecode(file.readAsStringSync());
@@ -262,19 +309,29 @@ class QuranAudioService {
               AudioHashEntry(sha256: sha, sizeBytes: size);
         }
       });
-      _hashEntries = entries;
+      _hashEntriesByPath[relPath] = entries;
       return entries;
     } catch (_) {
-      _hashEntries = const {};
-      return _hashEntries!;
+      _hashEntriesByPath[relPath] = const {};
+      return _hashEntriesByPath[relPath]!;
     }
   }
 
   /// Downloads the hash manifest from the configured URL when it is missing.
   /// Returns true when a valid manifest is available afterwards.
-  Future<bool> ensureHashManifest() async {
-    final existing = await loadHashManifest();
+  ///
+  /// The settings URL is the DEFAULT reciter's manifest URL (the
+  /// settings field documents exactly that file); other reciters only
+  /// use a manifest that is already on disk (delivered by their pack
+  /// or placed by the user) — there is no per-reciter URL setting, so
+  /// nothing is fetched for them here.
+  Future<bool> ensureHashManifest({
+    String reciterId = defaultReciterId,
+    AudioPackSpec? spec,
+  }) async {
+    final existing = await loadHashManifest(reciterId: reciterId, spec: spec);
     if (existing.isNotEmpty) return true;
+    if (reciterId != defaultReciterId) return false;
     final url = settingsProvider().quranAudioHashManifestUrl.trim();
     if (url.isEmpty) return false;
     try {
@@ -299,7 +356,8 @@ class QuranAudioService {
   Future<bool> verifySegment(AudioSegment segment) async {
     final file = File(localPathFor(segment));
     if (!file.existsSync()) return false;
-    final entry = (await loadHashManifest())[segment.fileRelPath];
+    final entry =
+        (await loadHashManifest(reciterId: segment.reciterId))[segment.fileRelPath];
     if (entry == null) return false;
     return await sha256File(file.path) == entry.sha256;
   }
@@ -312,7 +370,7 @@ class QuranAudioService {
       surahNumber,
       reciterId: reciterId,
     );
-    final hashes = await loadHashManifest();
+    final hashes = await loadHashManifest(reciterId: reciterId);
     var installed = 0;
     var bytesInstalled = 0;
     var bytesTotal = 0;
@@ -343,7 +401,10 @@ class QuranAudioService {
     Pack? pack,
   }) async {
     final segments = await contentProvider().getAllAudioSegments(reciterId: reciterId);
-    final hashes = await loadHashManifest();
+    final hashes = await loadHashManifest(
+      reciterId: reciterId,
+      spec: pack?.audio,
+    );
     var installed = 0;
     var bytesInstalled = 0;
     var bytesTotal = 0;
@@ -394,11 +455,17 @@ class QuranAudioService {
     if (!sourceConfigured) {
       throw QuranAudioSourceMissingException();
     }
-    final hashes = await loadHashManifest();
-    if (hashes.isEmpty && !await ensureHashManifest()) {
+    // One download run serves one reciter (downloadSurah/installPack
+    // scope it so); its hash manifest is that reciter's own file.
+    final reciterId = segments.first.reciterId;
+    final spec = pack?.audio;
+    final hashes = await loadHashManifest(reciterId: reciterId, spec: spec);
+    if (hashes.isEmpty &&
+        !await ensureHashManifest(reciterId: reciterId, spec: spec)) {
       throw QuranAudioHashMissingException('hash manifest ${settingsProvider().quranAudioHashManifestUrl.isEmpty ? 'URL not configured' : 'unavailable'}');
     }
-    final entries = await loadHashManifest();
+    final entries =
+        await loadHashManifest(reciterId: reciterId, spec: spec);
     final totalBytes = segments.fold<int>(
       0,
       (sum, segment) => sum + (entries[segment.fileRelPath]?.sizeBytes ?? 0),
@@ -424,6 +491,7 @@ class QuranAudioService {
         if (actual == entry.sha256 &&
             (entry.sizeBytes == 0 || target.lengthSync() == entry.sizeBytes)) {
           skipped++;
+          await _noteCacheAccess(segment.fileRelPath);
           completedFileBytes += target.lengthSync();
           onProgress?.call(QuranAudioProgress(
             fileIndex: i,
@@ -464,6 +532,7 @@ class QuranAudioService {
           },
         );
         downloaded++;
+        await _noteCacheAccess(segment.fileRelPath);
         downloadedBytes += result.bytes;
         completedFileBytes += result.bytes;
         onProgress?.call(QuranAudioProgress(
@@ -489,6 +558,7 @@ class QuranAudioService {
         throw QuranAudioException('AUDIO_DOWNLOAD_FAILED', '${segment.fileRelPath}: $error');
       }
     }
+    await _enforceCacheLimit();
     return QuranAudioDownloadResult(
       segmentCount: segments.length,
       downloadedCount: downloaded,
@@ -497,6 +567,37 @@ class QuranAudioService {
       totalBytes: totalBytes,
       targets: targets,
     );
+  }
+
+  /// Marks [segment] as just used in the LRU audio cache (called by
+  /// the player when a segment starts playing). Best-effort: cache
+  /// bookkeeping must never break playback.
+  Future<void> noteSegmentAccess(AudioSegment segment) =>
+      _noteCacheAccess(segment.fileRelPath);
+
+  Future<void> _noteCacheAccess(String relPath) async {
+    final cache = _cache;
+    if (cache == null) return;
+    try {
+      await cache.recordAccess(relPath);
+    } catch (_) {}
+  }
+
+  /// Applies the configured cache limit after a download run. The
+  /// just-downloaded segments carry the freshest access stamps, so an
+  /// enforcement pass can only evict older segments (or, when a single
+  /// run alone exceeds the limit, the oldest of the new ones — the
+  /// download result above already reported them as downloaded, and
+  /// the storage screen shows the cache shrinking honestly).
+  Future<void> _enforceCacheLimit() async {
+    final cache = _cache;
+    if (cache == null) return;
+    try {
+      final limitMb = settingsProvider().audioCacheLimitMb;
+      if (limitMb > 0) {
+        await cache.enforceLimit(limitMb * 1024 * 1024);
+      }
+    } catch (_) {}
   }
 
   Future<QuranAudioDownloadResult> downloadSurah(
@@ -553,8 +654,11 @@ class QuranAudioService {
   }
 
   /// Deletes locally downloaded audio files owned by an audio pack.
+  /// Only THAT reciter's tree and hash manifest are removed — with
+  /// more than one reciter installed, removing one must not take the
+  /// others' verification anchor with it.
   Future<void> removePackFiles(Pack pack) async {
-    final reciterId = pack.audio?.reciterId ?? defaultReciterId;
+    final reciterId = pack.audioReciterId ?? defaultReciterId;
     final prefix = p.join(dataRoot, 'quran', 'audio', reciterId);
     final dir = Directory(prefix);
     if (dir.existsSync()) {
@@ -562,12 +666,13 @@ class QuranAudioService {
         dir.deleteSync(recursive: true);
       } catch (_) {}
     }
-    final manifest = File(hashManifestPath);
+    final manifest = File(hashManifestPathFor(reciterId, spec: pack.audio));
     if (manifest.existsSync()) {
       try {
         manifest.deleteSync();
       } catch (_) {}
     }
-    _hashEntries = null;
+    _hashEntriesByPath
+        .remove(hashManifestRelPathFor(reciterId, spec: pack.audio));
   }
 }

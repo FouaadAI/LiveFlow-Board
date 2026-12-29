@@ -194,6 +194,9 @@ class MushafAudioController extends ChangeNotifier {
     }
     try {
       await backend.play(audioService.localPathFor(segment));
+      // LRU bookkeeping: a played segment is the most recently used
+      // one and must be the last the audio cache evicts.
+      unawaited(audioService.noteSegmentAccess(segment));
     } on AudioPlaybackUnavailableException catch (error) {
       _setStatus(
         MushafAudioState.unavailable,

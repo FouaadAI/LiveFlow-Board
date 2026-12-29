@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart' as sqflite;
 
 import '../audio/audio_playback_backend.dart';
+import '../audio/audio_segment_cache.dart';
 import '../audio/audio_recorder.dart';
 import '../audio/mushaf_audio_controller.dart';
 import '../audio/quran_audio_service.dart';
@@ -54,6 +55,7 @@ class StorageUsage {
     required this.cacheMb,
     required this.freeMb,
     required this.totalMb,
+    this.audioCacheMb = 0,
   });
 
   final double packsMb;
@@ -62,7 +64,12 @@ class StorageUsage {
   final double freeMb;
   final double totalMb;
 
-  double get usedMb => packsMb + databaseMb + cacheMb;
+  /// Mirror-downloaded Quran audio segments held in the LRU cache
+  /// (Phase 2) — counted separately from [packsMb] so a segment is
+  /// never double-counted as both pack content and cache.
+  final double audioCacheMb;
+
+  double get usedMb => packsMb + databaseMb + cacheMb + audioCacheMb;
 }
 
 class UpdateCheckOutcome {
@@ -124,6 +131,7 @@ class AppServices {
     required this.tokenStore,
     required this.backgroundDownloads,
     required this.audioService,
+    required this.audioCache,
     required this.audioBackend,
     required this.mushafPlayer,
     required this.guestSession,
@@ -169,6 +177,11 @@ class AppServices {
   final TokenStore tokenStore;
   final BackgroundDownloads backgroundDownloads;
   final QuranAudioService audioService;
+
+  /// LRU cache over mirror-downloaded audio segments (Phase 2): the
+  /// same instance the audio service records accesses into, exposed
+  /// for the storage screen's accounting.
+  final AudioSegmentCache audioCache;
   final AudioPlaybackBackend audioBackend;
   final MushafAudioController mushafPlayer;
 
@@ -459,12 +472,17 @@ class AppServices {
 
     final backgroundDownloadsBackend =
         backgroundDownloads ?? PlatformBackgroundDownloads();
+    final audioCache = AudioSegmentCache(
+      dataRoot: dataRoot,
+      packOwnedPaths: () => services.packOwnedAudioPaths(),
+    );
     final quranAudio = QuranAudioService(
       dataRoot: dataRoot,
       contentProvider: () => services.content,
       downloadManager: downloads,
       settingsProvider: () => services.settings,
       headersProvider: () => services.authHeaders(),
+      cache: audioCache,
     );
     final playbackBackend = audioBackend ?? PlatformAudioPlaybackBackend();
     final player = MushafAudioController(
@@ -541,6 +559,7 @@ class AppServices {
       tokenStore: tokens,
       backgroundDownloads: backgroundDownloadsBackend,
       audioService: quranAudio,
+      audioCache: audioCache,
       audioBackend: playbackBackend,
       mushafPlayer: player,
       guestSession: guestSession,
@@ -669,6 +688,30 @@ class AppServices {
     return {
       for (final row in rows) row['pack_id'] as String: row['version'] as String,
     };
+  }
+
+  /// Manifest target paths owned by installed packs (archive members
+  /// and direct files). The audio segment cache treats exactly these
+  /// paths as pack property: an installed archive pack's recitation
+  /// files are never evicted as "cache", whatever their access times.
+  Future<Set<String>> packOwnedAudioPaths() async {
+    final rows = await db.listInstalledPacks();
+    final owned = <String>{};
+    for (final row in rows) {
+      final packId = row['pack_id'] as String?;
+      if (packId == null) continue;
+      final pack = _packFromRow(row) ?? manifest.packById(packId);
+      if (pack == null) continue;
+      for (final archive in pack.archives) {
+        for (final member in archive.members) {
+          owned.add(member.targetPath.replaceAll('\\', '/'));
+        }
+      }
+      for (final file in pack.files) {
+        owned.add(file.targetPath.replaceAll('\\', '/'));
+      }
+    }
+    return owned;
   }
 
   Future<UpdateCheckOutcome> checkForUpdates() async {
@@ -1144,16 +1187,24 @@ class AppServices {
 
   Future<StorageUsage> storageUsage() async {
     final installedRows = await db.listInstalledPacks();
+    final audioCacheBytes = (await audioCache.usage()).totalBytes;
     var packBytes = 0;
     for (final row in installedRows) {
       final packId = row['pack_id'] as String;
       final pack = _packFromRow(row) ?? manifest.packById(packId);
       if (pack == null) continue;
       if (pack.audio != null) {
+        // Descriptor (lazy) audio pack: its directory holds the
+        // mirror-downloaded segments, which the audio cache accounts
+        // separately — count only the remainder here so no byte is
+        // reported twice.
         final reciter = pack.audio!.reciterId;
-        packBytes += _directorySize(
+        final dirBytes = _directorySize(
           Directory(p.join(dataRoot, 'quran', 'audio', reciter)),
         );
+        final cacheBytes =
+            (await audioCache.usage(reciterId: reciter)).totalBytes;
+        packBytes += dirBytes > cacheBytes ? dirBytes - cacheBytes : 0;
         continue;
       }
       final targets = <String>{
@@ -1183,6 +1234,7 @@ class AppServices {
       cacheMb: cacheBytes / mb,
       freeMb: specs.freeStorageMb,
       totalMb: specs.totalStorageMb,
+      audioCacheMb: audioCacheBytes / mb,
     );
   }
 

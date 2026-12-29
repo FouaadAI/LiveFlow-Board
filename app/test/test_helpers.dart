@@ -13,6 +13,8 @@ DeviceSpecs testDevice({
   double availableRamMb = 5000,
   double freeStorageMb = 20000,
   double totalStorageMb = 64000,
+  int thermalStatus = 0,
+  bool isLowRamDevice = false,
 }) {
   return DeviceSpecs(
     totalRamMb: totalRamMb,
@@ -22,6 +24,8 @@ DeviceSpecs testDevice({
     platform: 'test',
     model: 'Test Phone',
     osVersion: 'test-os',
+    thermalStatus: thermalStatus,
+    isLowRamDevice: isLowRamDevice,
   );
 }
 

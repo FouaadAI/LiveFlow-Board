@@ -112,10 +112,14 @@ requiredRamMb(ctx) = fileSizeMb * 1.05          // Gewichte + GGUF-Ladeoverhead
 storageRequiredMb  = fileSizeMb * 1.25 + 256    // Download + Staging + Reserve
 ```
 
-Ampel:
-- **Grün / empfohlen:** `availableRamMb >= requiredRamMb * 1.15` **und** `totalRamMb >= recommendedTotalRamMb * 0.9` **und** Speicher reicht.
-- **Gelb / grenzwertig:** `availableRamMb >= requiredRamMb * 0.9` **und** `totalRamMb >= recommendedTotalRamMb * 0.6`; Vorschlag: kleineres `n_ctx` (1024/512) und/oder kleinere Quantisierung.
-- **Rot / zu groß:** sonst; Blockade mit Empfehlung des größten passenden Modells. Cloud-Fallback wird **nur** bei explizitem Opt-in (`cloudFallbackOptIn`) als Hinweis genannt, nie automatisch genutzt.
+Ampel (so implementiert in `ModelCompatibilityEngine.evaluate`, ohne Multiplikatoren):
+- **Grün / empfohlen:** eigener Fußabdruck (Gewichte + KV-Cache + Runtime) passt in den verfügbaren RAM, die OS-/Audio-Reserve bleibt unangetastet (`ramHeadroomMb >= 100`) **und** Speicher reicht.
+- **Gelb / grenzwertig („tight"):** der eigene Fußabdruck passt, aber die Reserve wird angefressen (`ramHeadroomMb < 100`) — mit konkretem Vorschlag eines kleineren `n_ctx` aus den `ctxOptions` des Modells.
+- **Rot / blockiert:** der eigene Fußabdruck übersteigt den verfügbaren RAM (`ram_too_large`) oder der Speicher reicht nicht (`storage_insufficient`); Blockade mit Empfehlung des größten passenden lokalen Modells. Es existiert **kein** Cloud-Pfad — weder automatisch noch per Opt-in (der frühere Fallback-Schalter wurde im Abschluss-Set entfernt, weil er einen nicht existierenden Weg versprach).
+
+**Warum die Reserve weich ist (gelb statt rot):** Die `osAudioBufferMb`-Reserve ist kein Speicher, den das Modell selbst braucht — sie ist der Puffer, den Android und die Audio-Pipeline der App (Rezitation, TTS/STT) neben der Inferenz brauchen. Wer sie anfressen lässt, macht das Modell nicht unlauffähig, riskiert aber, dass Android die App unter Last zurückholt oder Audio stottert. Rot wäre dafür eine falsche Aussage; ehrlich ist „läuft, aber eng" (gelb) mit sichtbar negativem `ramHeadroomMb`. Rot ist nur der physikalische Fall: Der eigene Fußabdruck passt nicht in den RAM.
+
+**Geräte-Profil-Warnungen (Phase 2, `deviceWarnings`):** Zusätzlich zur Ampel zeigt der Modelle-Screen ehrliche Erwartungen aus den **gemessenen** Gerätewerten (`DeviceProbe`, Android: ActivityManager/StatFs/PowerManager): Gesamt-RAM unter der empfohlenen Geräteklasse des Modells (für die 8B-Klasse: 12 GB), Thermal-Status ≥ „moderat" (Drosselung ist Erwartung, keine Messung) und das Android-Low-RAM-Flag. Die Werte lassen sich im Screen per Refresh-Button neu messen; verfügbarer RAM und freier Speicher ändern sich während der Nutzung. Die Modellzahlen selbst bleiben Planungswerte aus der Registry — der Screen sagt das ausdrücklich dazu.
 
 Registry (erweiterbar in `app/assets/data/model_registry.json`):
 
@@ -271,7 +275,7 @@ app/lib/
 ## 5. Sicherheit, Datenschutz, Offline-Versprechen
 
 - Kein Netzwerkzugriff beim Start; Manifest/Downloads nur auf explizite Nutzeraktion.
-- Kein Cloud-LLM ohne `cloudFallbackOptIn`; Cloud-Fallback ist nur ein Hinweis, kein automatischer Call.
+- Kein Cloud-LLM: Es gibt keinen Cloud-Fallback-Pfad in der App (der frühere Opt-in-Schalter wurde entfernt, weil dahinter kein Weg existierte); blockierte Modelle verweisen ausschließlich auf kleinere lokale Modelle.
 - Downloads: HTTPS, SHA-256 vor Aktivierung, Größenprüfung, Pfad-Traversal-Schutz, Atomic Swap + Rollback.
 - Kein Token-Logging; Token liegt im Android Keystore (`SecureTokenStore`, AES-Schlüssel im Keystore, nur IV + Ciphertext werden persistiert); ein Legacy-Token aus `app_settings` wird beim Start dorthin migriert (Runde 2, 2026-12-27: Doku an den Code-Stand angepasst).
 - Content-DBs read-only; Nutzer-DB WAL + Checkpoint; Session-Checkpoints für Crash-Recovery.

@@ -283,6 +283,56 @@ class Pack {
   bool get hasDownloadPayload =>
       archives.isNotEmpty || files.isNotEmpty || (audio != null && audio!.reciterId.isNotEmpty);
 
+  /// True for a Quran-audio descriptor pack: `type: audio` WITH an
+  /// [audio] block. The descriptor carries the reciter metadata and
+  /// drives the lazy per-file mirror download (no archive payload).
+  bool get isAudioDescriptorPack => type == 'audio' && audio != null;
+
+  /// True for a Quran-audio archive pack: `type: audio` WITHOUT an
+  /// [audio] block but with archives — the complete recitation as one
+  /// hash-verified archive, installed by the pack installer. Keeping
+  /// the two shapes apart is what lets the archive exist next to the
+  /// descriptor (see docs/quran_audio_pack.md).
+  bool get isAudioArchivePack =>
+      type == 'audio' && audio == null && archives.isNotEmpty;
+
+  /// The reciter slug of a Quran-audio pack id: `quran.audio.<slug>`
+  /// for a descriptor pack, `quran.audio.<slug>.archive` for its
+  /// archive pack; null for any other pack. The slug is the pack-id
+  /// segment, NOT the reciter id (`ar.alafasy` -> slug `alafasy`).
+  String? get audioReciterSlug {
+    if (type != 'audio') return null;
+    const prefix = 'quran.audio.';
+    if (!id.startsWith(prefix)) return null;
+    var rest = id.substring(prefix.length);
+    if (rest.endsWith('.archive')) {
+      rest = rest.substring(0, rest.length - '.archive'.length);
+    }
+    if (rest.isEmpty || rest.contains('.')) return null;
+    return rest;
+  }
+
+  /// The reciter this audio pack serves (`ar.alafasy`, …), or null for
+  /// non-audio packs. Descriptor packs declare it in their [audio]
+  /// block; archive packs carry it in their members' target paths
+  /// (`quran/audio/<reciter_id>/…`), which is where the installer
+  /// actually places the files — so the archive's reciter is read from
+  /// its own payload description, not from a naming convention.
+  String? get audioReciterId {
+    if (isAudioDescriptorPack) return audio!.reciterId;
+    if (isAudioArchivePack) {
+      for (final archive in archives) {
+        for (final member in archive.members) {
+          final parts = member.targetPath.replaceAll('\\', '/').split('/');
+          if (parts.length >= 3 && parts[0] == 'quran' && parts[1] == 'audio') {
+            return parts[2];
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   factory Pack.fromJson(Map<String, dynamic> json) {
     final id = _requireString(json, 'id');
     if (!_packIdPattern.hasMatch(id)) {
@@ -387,6 +437,34 @@ class PackManifest {
   Pack? packById(String id) {
     for (final pack in packs) {
       if (pack.id == id) return pack;
+    }
+    return null;
+  }
+
+  /// All Quran-audio descriptor packs (lazy mirror download), in
+  /// manifest order — one per reciter the manifest offers.
+  List<Pack> get audioDescriptorPacks =>
+      [for (final pack in packs) if (pack.isAudioDescriptorPack) pack];
+
+  /// All Quran-audio archive packs (complete offline archive), in
+  /// manifest order.
+  List<Pack> get audioArchivePacks =>
+      [for (final pack in packs) if (pack.isAudioArchivePack) pack];
+
+  /// The descriptor pack serving [reciterId], or null when the
+  /// manifest offers no lazy download for that reciter.
+  Pack? audioDescriptorPackForReciter(String reciterId) {
+    for (final pack in audioDescriptorPacks) {
+      if (pack.audioReciterId == reciterId) return pack;
+    }
+    return null;
+  }
+
+  /// The archive pack serving [reciterId], or null when the manifest
+  /// offers no complete archive for that reciter.
+  Pack? audioArchivePackForReciter(String reciterId) {
+    for (final pack in audioArchivePacks) {
+      if (pack.audioReciterId == reciterId) return pack;
     }
     return null;
   }

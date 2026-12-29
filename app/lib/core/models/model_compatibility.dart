@@ -16,6 +16,19 @@ enum CompatibilityStatus { recommended, tight, blocked }
 /// total including the reserve does not is [CompatibilityStatus.tight],
 /// not blocked. A model is only blocked when its own footprint exceeds
 /// the available RAM or the storage does not fit.
+///
+/// Why the reserve is soft (yellow) and not a hard gate (red): the
+/// reserve is not memory the model itself needs — it is the headroom the
+/// operating system and the app's own audio pipeline (recitation
+/// playback, TTS/STT) need to keep running alongside inference. Eating
+/// into it does not make the model unrunnable; it raises the risk that
+/// Android reclaims the app or stutters audio under load. Blocking the
+/// model outright would lie about that: the honest verdict is "runs,
+/// but tight" (yellow), with the eaten reserve visible in the breakdown
+/// ([ModelCompatibility.ramHeadroomMb] goes negative). Only the model's
+/// own footprint is a physical limit — above the available RAM the
+/// process cannot hold its weights and cache at all, so that (and only
+/// that, plus missing storage) is red.
 class ModelCompatibility {
   const ModelCompatibility({
     required this.model,
@@ -98,6 +111,29 @@ class ModelCompatibility {
   }
 }
 
+/// Device-profile warnings for one model on one device, on top of the
+/// traffic-light verdict. These are honest observations about the
+/// measured device, not verdicts: a warning never changes
+/// [CompatibilityStatus], it tells the user what to expect.
+enum DeviceWarning {
+  /// The device's total RAM is below the total RAM the model's registry
+  /// entry recommends (for the 8B class: the 12 GB device class). The
+  /// model may still fit and run — the class figure is the vendor-style
+  /// planning value the registry ships, not a measured minimum.
+  belowRecommendedTotalRam,
+
+  /// The measured thermal status is at least moderate: the system is
+  /// already warm, so sustained inference may be throttled by the OS.
+  /// The status itself is measured; the throttling is an expectation,
+  /// not a measurement.
+  thermalElevated,
+
+  /// Android flags this as a low-RAM device: the system kills
+  /// background processes more aggressively, so large models may be
+  /// stopped early even when the raw numbers fit.
+  lowRamDevice,
+}
+
 /// Evaluates registry models against a device's RAM and storage.
 class ModelCompatibilityEngine {
   ModelCompatibilityEngine(this.registry);
@@ -106,6 +142,23 @@ class ModelCompatibilityEngine {
 
   /// Headroom (MB) below which a fitting model counts as tight (yellow).
   static const double tightHeadroomMb = 100;
+
+  /// Thermal status (Android `PowerManager` scale: 0 none, 1 light,
+  /// 2 moderate, 3 severe, …) from which a thermal warning is shown.
+  static const int thermalWarningLevel = 2;
+
+  /// Device-profile warnings for [model] on [device], derived only from
+  /// the measured [DeviceSpecs] and the model's own registry planning
+  /// values. Order is stable: RAM class, thermal, low-RAM flag.
+  List<DeviceWarning> deviceWarnings(ModelSpec model, DeviceSpecs device) {
+    return [
+      if (device.totalRamMb < model.recommendedTotalRamMb)
+        DeviceWarning.belowRecommendedTotalRam,
+      if (device.thermalStatus >= thermalWarningLevel)
+        DeviceWarning.thermalElevated,
+      if (device.isLowRamDevice) DeviceWarning.lowRamDevice,
+    ];
+  }
 
   double _requiredRamMb(ModelSpec model, int ctx) =>
       model.fileSizeMb * 1.05 +

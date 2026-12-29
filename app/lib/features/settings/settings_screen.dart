@@ -13,6 +13,7 @@ import '../../core/runtime/piper_tts.dart'
 import '../../core/runtime/voice_pipeline.dart'
     show TtsEngine, TtsEngineReporter, TtsSpeechRate;
 import '../../core/services/accessibility.dart';
+import '../../core/settings/app_settings.dart';
 import '../../core/services/app_services.dart';
 import '../../core/services/user_backup.dart';
 import '../common/coverage_badges.dart';
@@ -623,6 +624,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 8),
               Text(
                 t('settings.quran_audio_hint'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                initialValue: settings.audioCacheLimitMb,
+                decoration: InputDecoration(
+                  labelText: t('settings.quran_audio_cache_limit'),
+                ),
+                items: [
+                  for (final mb in AppSettings.audioCacheLimitOptionsMb)
+                    DropdownMenuItem(
+                      value: mb,
+                      child: Text(
+                        mb == 0
+                            ? t('settings.cache_unlimited')
+                            : '$mb MB',
+                      ),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  unawaited(
+                    services.settingsController.setAudioCacheLimitMb(value),
+                  );
+                },
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t('settings.quran_audio_cache_hint'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),

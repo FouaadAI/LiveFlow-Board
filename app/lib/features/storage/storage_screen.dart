@@ -255,6 +255,7 @@ class _StorageScreenState extends State<StorageScreen> {
                   const SizedBox(height: 10),
                   InfoRow(label: t('storage.packs'), value: formatMb(usage.packsMb)),
                   InfoRow(label: t('storage.databases'), value: formatMb(usage.databaseMb)),
+                  InfoRow(label: t('storage.audio_cache'), value: formatMb(usage.audioCacheMb)),
                   InfoRow(label: t('storage.clear_cache'), value: formatMb(usage.cacheMb)),
                   InfoRow(label: t('storage.free'), value: formatMb(usage.freeMb)),
                   InfoRow(label: t('storage.total'), value: formatMb(usage.totalMb)),

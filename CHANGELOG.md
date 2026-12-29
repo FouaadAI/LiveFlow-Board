@@ -6,6 +6,62 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Phase 2 (Vollausbau): Shell, Modelle & Pack-Disziplin – 2026-12-29:
+
+- **Modelle-Screen mit echtem Geräte-Profil-Check:** Die Gerätekarte
+  zeigt jetzt alle gemessenen Werte des `DeviceProbe`-Ports
+  (Gesamt-/verfügbarer RAM, freier + gesamter Speicher, Thermal-Status
+  lokalisiert, Akku + Ladezustand, OS-Version) mit Refresh-Button
+  (`AppServices.refreshDevice`) und einem Ehrlichkeits-Hinweis, was
+  gemessen ist und was Planungswert der Registry bleibt. Neue
+  Geräte-Warnungen pro Modell (`ModelCompatibilityEngine.deviceWarnings`,
+  ändern die Ampel nicht): Gesamt-RAM unter der empfohlenen
+  Geräteklasse (8B: 12 GB), Thermal-Status ≥ moderat (Drosselung als
+  Erwartung formuliert), Android-Low-RAM-Flag.
+- **Weiche RAM-Reserve dokumentiert:** Code-Kommentar in
+  `model_compatibility.dart` + `docs/flutter_app_architecture.md` §2.5
+  (dort auch die veraltete Ampel-Formel und der entfernte
+  `cloudFallbackOptIn` an den Code-Stand angeglichen): Gelb statt Rot,
+  weil die Reserve OS + Audio-Pipeline schützt, nicht das Modell.
+- **Tests von der Produktiv-Registry entkoppelt:**
+  `model_compatibility_test.dart` läuft gegen Fixture-Registries;
+  eine separate Contract-Gruppe prüft nur registry-unabhängige
+  Invarianten der echten Datei (gültige Planungswerte, eindeutige IDs,
+  8B-Klasse in `optional_models` mit ≥ 12 GB, Flaggschiff grün auf
+  seiner eigenen Empfehlungsklasse). `app_services_test` pinnt keine
+  Modellzahl mehr.
+- **Mushaf-Audio-LRU-Cache:** Neuer `AudioSegmentCache` — Mirror-/
+  Einzel-Downloads sind Cache mit Größenlimit (Einstellung
+  `audioCacheLimitMb`, Standard 500 MiB ≈ 60 % der kompletten
+  Alafasy-Rezitation; Stufen 100/250/500/1024/2048 MiB oder
+  unbegrenzt, in Einstellungen → Quran-Audio wählbar). Downloads und
+  Wiedergabe stempeln Zugriffszeiten; bei Überschreitung fliegen die
+  am längsten nicht genutzten Segmente. Dateien installierter
+  Archiv-Packs sind Pack-Eigentum (Mitgliederliste) und werden nie
+  evictet. Storage-Screen zeigt den Audio-Cache getrennt, ohne
+  Doppelzählung (`StorageUsage.audioCacheMb`).
+- **Generisches Rezitator-Pack-Modell:** `Pack.isAudioDescriptorPack`
+  / `isAudioArchivePack` / `audioReciterSlug` / `audioReciterId` +
+  `PackManifest.audioDescriptorPackForReciter` /
+  `audioArchivePackForReciter` — Alafasy ist der erste Fall der
+  generischen `quran.audio.<slug>`- + `.archive`-Form statt
+  Sonderweg. Hash-Manifeste sind pro Rezitator aufgelöst (deklarierter
+  Pfad gewinnt; Alafasy behält den Legacy-Pfad
+  `quran/afasy_manifest.json` als ausgelieferten Vertrag; andere
+  Rezitatoren `quran/<id>_manifest.json`), `removePackFiles` löscht
+  nur Baum + Manifest des entfernten Rezitators. Schema-Doku
+  (`docs/pack_manifest_schema.json`) führt das `audio`-Feld jetzt
+  additiv mit (`$defs/AudioPackSpec`). **Keine neuen Rezitator-Daten:**
+  Es existieren weiterhin nur die Alafasy-Segmente/-Lizenzlage; was
+  ein weiterer Rezitator an Daten, Hash-Manifest und Lizenzklärung
+  braucht, steht in `docs/quran_audio_pack.md`.
+- **Storage-Disziplin regression-gesichert:** Phase-2-Tests pinnen
+  PackIntegrityChecker (ok/mismatch/missing), die
+  `deletePack`-Verweigerung bei installiertem `requires`-Abhängigen
+  und die Pack-/Cache-Trennung der Storage-Buchhaltung gegen den
+  neuen Baum.
+- i18n: 21 neue Keys × 40 Sprachen (1.209 gesamt).
+
 Phase 1 (Vollausbau): Stimmen, Alphabet & Sprach-UX – 2026-12-29:
 
 - **Engine-Auswahl pro Sprache:** In den Einstellungen (neue Karte

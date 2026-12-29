@@ -41,6 +41,7 @@ class AppSettings {
     this.githubToken = '',
     this.quranAudioBaseUrl = '',
     this.quranAudioHashManifestUrl = '',
+    this.audioCacheLimitMb = defaultAudioCacheLimitMb,
     this.lastUpdateCheck,
     this.lastManifestEtag,
   });
@@ -115,6 +116,35 @@ class AppSettings {
   /// Optional URL of the SHA-256 hash manifest (`quran/afasy_manifest.json`).
   final String quranAudioHashManifestUrl;
 
+  /// Size limit (MiB) of the LRU cache for mirror-downloaded Quran
+  /// audio segments (Phase 2). Downloaded segments are a cache: when
+  /// the total passes the limit, the least recently played segments
+  /// are removed and can be downloaded again. Files of an installed
+  /// archive pack are never part of the cache. 0 means no limit.
+  ///
+  /// The default (500 MiB) holds roughly 60 % of the complete Alafasy
+  /// recitation (~826 MiB) — generous for everyday listening while
+  /// keeping a misconfigured mirror from silently filling the device
+  /// with all 6,236 segments.
+  final int audioCacheLimitMb;
+
+  /// The selectable cache limits (MiB); 0 = no limit.
+  static const List<int> audioCacheLimitOptionsMb = [0, 100, 250, 500, 1024, 2048];
+
+  static const int defaultAudioCacheLimitMb = 500;
+
+  /// Snaps an arbitrary stored value to the nearest selectable limit,
+  /// so a corrupt or foreign value can never produce a limit the UI
+  /// cannot display.
+  static int clampAudioCacheLimitMb(int mb) {
+    if (audioCacheLimitOptionsMb.contains(mb)) return mb;
+    var best = defaultAudioCacheLimitMb;
+    for (final option in audioCacheLimitOptionsMb) {
+      if ((option - mb).abs() < (best - mb).abs()) best = option;
+    }
+    return best;
+  }
+
   final String? lastUpdateCheck;
   final String? lastManifestEtag;
 
@@ -168,6 +198,7 @@ class AppSettings {
     String? githubToken,
     String? quranAudioBaseUrl,
     String? quranAudioHashManifestUrl,
+    int? audioCacheLimitMb,
     Object? lastUpdateCheck = _unset,
     Object? lastManifestEtag = _unset,
   }) {
@@ -199,6 +230,9 @@ class AppSettings {
       quranAudioBaseUrl: quranAudioBaseUrl ?? this.quranAudioBaseUrl,
       quranAudioHashManifestUrl:
           quranAudioHashManifestUrl ?? this.quranAudioHashManifestUrl,
+      audioCacheLimitMb: audioCacheLimitMb == null
+          ? this.audioCacheLimitMb
+          : clampAudioCacheLimitMb(audioCacheLimitMb),
       lastUpdateCheck: identical(lastUpdateCheck, _unset)
           ? this.lastUpdateCheck
           : lastUpdateCheck as String?,
@@ -231,6 +265,7 @@ class AppSettings {
         // a legacy `github_token` row once so bootstrap can migrate it.
         'quran_audio_base_url': quranAudioBaseUrl,
         'quran_audio_hash_manifest_url': quranAudioHashManifestUrl,
+        'audio_cache_limit_mb': audioCacheLimitMb.toString(),
         'last_update_check': ?lastUpdateCheck,
         'last_manifest_etag': ?lastManifestEtag,
       };
@@ -295,6 +330,10 @@ class AppSettings {
       githubToken: map['github_token'] ?? '',
       quranAudioBaseUrl: map['quran_audio_base_url'] ?? '',
       quranAudioHashManifestUrl: map['quran_audio_hash_manifest_url'] ?? '',
+      audioCacheLimitMb: clampAudioCacheLimitMb(
+        int.tryParse(map['audio_cache_limit_mb'] ?? '') ??
+            defaultAudioCacheLimitMb,
+      ),
       lastUpdateCheck: map['last_update_check'],
       lastManifestEtag: map['last_manifest_etag'],
     );
@@ -413,6 +452,9 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setShowTransliteration(bool enabled) =>
       update(_value.copyWith(showTransliteration: enabled));
+
+  Future<void> setAudioCacheLimitMb(int mb) =>
+      update(_value.copyWith(audioCacheLimitMb: mb));
 
   Future<void> setActiveModel(String? id) =>
       update(_value.copyWith(activeModelId: id));

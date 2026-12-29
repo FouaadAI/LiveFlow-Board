@@ -118,6 +118,44 @@
           "type": "string",
           "enum": ["recipes", "quran", "adhkar", "kids"],
           "description": "Language packs only (additive, schema 1): content area of the pack. The pack id must be <content_area>.<lang> and the pack database lands in databases/lang/."
+        },
+        "audio": {
+          "$ref": "#/$defs/AudioPackSpec",
+          "description": "Audio packs only (additive, schema 1; documented in Phase 2 — the field predates this schema entry): present on a Quran-audio DESCRIPTOR pack (type 'audio', id quran.audio.<slug>) that drives the lazy per-file mirror download for one reciter. The companion ARCHIVE pack (id quran.audio.<slug>.archive) carries no audio block; its reciter is read from its members' target paths (quran/audio/<reciter_id>/...)."
+        }
+      }
+    },
+    "AudioPackSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reciter_id"],
+      "properties": {
+        "reciter_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Reciter this descriptor serves, e.g. ar.alafasy. Segments live under quran/audio/<reciter_id>/ and are described by quran_audio_segments rows with this reciter_id."
+        },
+        "segment_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of audio segments of this reciter (informational; the content database is authoritative)."
+        },
+        "path_prefix": {
+          "type": "string",
+          "description": "Optional mirror path prefix prepended to segment file paths."
+        },
+        "hash_manifest": {
+          "type": "string",
+          "description": "Relative path of this reciter's SHA-256 hash manifest under the data root. Convention: the default reciter ar.alafasy keeps the legacy quran/afasy_manifest.json; any other reciter uses quran/<reciter_id with non-alphanumerics as '_'>_manifest.json unless declared here."
+        },
+        "url_template": {
+          "type": "string",
+          "description": "Per-file URL template with {base_url}, {file_rel_path}, {reciter_id}, {surah} and {ayah} placeholders."
+        },
+        "default_mirrors": { "$ref": "#/$defs/UrlList" },
+        "source_configured": {
+          "type": "boolean",
+          "description": "Whether a download source for this reciter is configured."
         }
       }
     },
