@@ -20,6 +20,12 @@ State: <staging>/state/recipes.<lang>.json {source_sha256, target, shards:
   source is non-empty. Retry <= 3, then the segment is quarantined (the
   source text is kept in the output and the recipe/segment is listed in
   the state + sample report — never silently).
+- Copy-through guard (2026-12-30): after placeholder restoration, a
+  segment whose whitespace-normalised restored target equals its
+  whitespace-normalised source is quarantined with reason "copy_through"
+  instead of being accepted as a translation (normalisation: strip ends,
+  collapse internal whitespace runs; NO casefolding). Counted separately
+  in the shard state as copy_through_quarantined.
 - Units: translated once per language through the closed dictionary into
   unit_map.<src>-<tgt>.json (unit string -> engine translation of the unit
   string itself; structural, number-free). Unknown unit = hard error.
@@ -42,6 +48,20 @@ def load_json(path, default):
     if os.path.exists(path):
         return json.load(open(path, encoding="utf-8"))
     return default
+
+def normalize_for_compare(text):
+    """Whitespace normalisation for the copy-through guard: strip leading/
+    trailing whitespace and collapse internal whitespace runs to single
+    spaces. Deliberately NO casefolding — a case-only difference counts as
+    a translation, not as copy-through."""
+    return " ".join((text or "").split())
+
+def is_copy_through(source_text, restored_target):
+    """True when the restored target is identical to the source after
+    whitespace normalisation (and the source is non-empty): the engine
+    copied the segment through instead of translating it."""
+    src = normalize_for_compare(source_text)
+    return bool(src) and src == normalize_for_compare(restored_target)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -112,6 +132,7 @@ def main():
     tm = load_json(tm_path, {})
     t0 = time.time()
     n_seg = 0; n_uniq_translated = 0; retries = 0; quarantined = []
+    quarantined_sids = set()
     out_lines = []
     for rec in recs:
         tgt = json.loads(json.dumps(rec))  # deep copy; structural fields stay verbatim
@@ -136,7 +157,8 @@ def main():
                         translated = cand; ok = True; break
                     retries += 1
                 if not ok:
-                    quarantined.append({"recipe": rec["canonical_slug"], "kind": kind, "index": idx, "segment_id": sid})
+                    quarantined.append({"recipe": rec["canonical_slug"], "kind": kind, "index": idx, "segment_id": sid, "reason": "placeholder_validation_failed"})
+                    quarantined_sids.add(sid)
                     translated = prot  # placeholders restored below -> source spans; flagged in state/report
                 else:
                     n_uniq_translated += 1
@@ -145,7 +167,17 @@ def main():
                     if n_uniq_translated % 2000 == 0:
                         atomic_write_json(tm_path, tm)
                 tm[sid] = translated
-            field_targets[(kind, idx)] = restore(translated, spans)
+            restored = restore(translated, spans)
+            # Copy-through guard: a restored target identical to the source
+            # (whitespace-normalised, no casefolding) is not a translation —
+            # quarantine it (the source text stays in the output) instead of
+            # accepting it silently. Segments already quarantined for this
+            # id (placeholder validation) are not double-counted.
+            if sid not in quarantined_sids and is_copy_through(text, restored):
+                quarantined.append({"recipe": rec["canonical_slug"], "kind": kind, "index": idx, "segment_id": sid, "reason": "copy_through"})
+                quarantined_sids.add(sid)
+                restored = text
+            field_targets[(kind, idx)] = restored
         tgt["title"] = field_targets.get(("title", None), tgt["title"])
         if rec.get("summary"):
             tgt["summary"] = field_targets.get(("summary", None), tgt["summary"])
@@ -164,7 +196,9 @@ def main():
         "unique_segments_translated_this_run": n_uniq_translated,
         "output_sha256": sha256_file(out_path), "retries": retries,
         "engine": engine.name, "route": route,
-        "quarantined_segments": quarantined, "seconds": secs,
+        "quarantined_segments": quarantined,
+        "copy_through_quarantined": sum(1 for q in quarantined if q.get("reason") == "copy_through"),
+        "seconds": secs,
     }
     atomic_write_json(state_path, state)
     print(json.dumps(state["shards"][key], ensure_ascii=False))

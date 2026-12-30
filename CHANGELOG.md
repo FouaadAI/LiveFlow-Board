@@ -6,6 +6,56 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Phase 4 (Vollausbau): Modul-Tiefe & Alltags-Komfort – 2026-12-30:
+
+- **Qibla-Kompass (neu):** Echter Kompass im Gebetsbereich —
+  Offline-Great-Circle-Berechnung (Kaaba 21,4225° N, 39,8262° O,
+  Golden-Values-getestet), Live-Nadel über `TYPE_ROTATION_VECTOR`
+  hinter gekapseltem `CompassPort`, `GeomagneticField`-Deklination
+  bei vorhandenem Fix (sonst ehrlicher Magnetisch-Nord-Hinweis),
+  Kalibrier-/Störanzeige (Acht-Bewegung), Standort-Alter-Anzeige.
+  Ohne Sensor/Standort: statischer Richtwert mit ausdrücklichem
+  Hinweis in Text UND TTS (App-Sprache) oder ehrlicher Leerzustand
+  mit CTA — keine gefälschte Live-Nadel.
+- **Gebetsort:** Offline-Stadtsuche (GeoNames-Auszug, 34.322 Städte,
+  CC BY 4.0) statt nur roher Koordinaten; manuelle Eingabe bleibt.
+- **Wetter-Widget:** Optional + abschaltbar (Standard: aus),
+  Open-Meteo schlüsselfrei, Cache mit Alterskennzeichnung, offline
+  ehrlich „nicht verfügbar". Briefing-Zeile nur bei aktivem Schalter.
+- **Wechselkurse:** Optionaler EZB-Referenz-Refresh auf Tipp, mit
+  Datum + Quellenstempel; UI sagt ausdrücklich „keine
+  Live-Handelskurse"; manuelle Kurse bleiben Fallback.
+- **Schema v7:** Finder-Sprach-Tags, Reader-Kapitel-Titel
+  (`book_chapters` + `reading_clips.chapter_title`), Lernkarten
+  Audio-Karten (`card_kind`) + Tagesfortschritt.
+- **Lernkarten:** Audio-Karten (Front verborgen, Anhören → Aufdecken
+  + Vorlesen der Rückseite) und Tagesziele mit Fortschrittsanzeige.
+- **QuickFinder:** Tippfehler-Toleranz (Damerau-Levenshtein-Stufe,
+  unterhalb echter Worttreffer gerankt) + Sprach-Tags an Einträgen
+  und Schnellnotizen (Anzeige-Chips, keine Filterung).
+- **Kids:** Eigene Eltern-PIN-Verwaltung (Ändern/Entfernen nur mit
+  aktueller PIN, Fehlversuch-Drossel 5× → 30 s) und geglättete,
+  geschwindigkeitsabhängige Strichdicke in der Zeichenfläche.
+- **Listen:** Einkaufsliste nach Supermarkt-Kategorien gruppiert
+  (Lauf-Reihenfolge, ohne Kategorie zuletzt); Kategorie im
+  Bearbeiten-Dialog setzbar.
+- **Reader:** Kapitel-Titel werden seit v7 persistiert und an Clips
+  aus Kapiteln mitgeführt; „Kapitel als Clip speichern".
+- **Vereinheitlicht:** `health_logs`-Typ `medication` läuft jetzt
+  durch den HealthService (vorher Direkt-Inserts um den Service
+  herum); `finished`-Vertrag der Schritt-Sessions vereinheitlicht
+  (Kochmodus meldete nie „fertig" → Sprach-„Weiter" lief am letzten
+  Schritt endlos); `scribe_pins.sort_order` an den Python-Kern
+  angeglichen (neueste Pins oben, manuelle Reihenfolge stabil).
+- **Evaluationen (dokumentiert, nicht gebaut):** Embedding-Pack
+  (e5-small) und PDF-Weg (API-35-PdfRenderer/OCR) in
+  `docs/phase4_evaluations.md` — beide mit ehrlichen Blockern und
+  Bauplan für eigene Change-Sets.
+- **Rezept-Pipeline:** Copy-through-Wächter (Quelle == Ziel →
+  Quarantäne) + Unit-Audit-Werkzeug im Shard-Lauf abgesichert
+  (13 Tests); kein Massenlauf, keine Engine-Änderung.
+- i18n: 1.282 Schlüssel × 40 Sprachen (73 neue Phase-4-Schlüssel).
+
 Phase 3 (Vollausbau): Daten-Lücken & gestufte Inhalts-Packs – 2026-12-29:
 
 - **Adhkar fa/ru gebaut:** Hisn-API für alle 40 App-Codes + 80

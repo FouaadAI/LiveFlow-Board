@@ -8,8 +8,8 @@ Writes <staging>/recipes.<lang>/report-shard-XXXX.md (and report.md for
 shard 1) with: 25 seeded source->target side-by-sides (title + 1 ingredient
 + 1 step), the 5 longest / 5 shortest target segments, target/source length
 ratio median + p95, placeholder balance (from the state file: retries,
-quarantined segments), quarantine list, and the hash lines (source hash,
-shard output sha256).
+quarantined segments, copy-through count), quarantine list (with reason),
+and the hash lines (source hash, shard output sha256).
 """
 import argparse, json, os, random, statistics, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -58,11 +58,11 @@ def main():
          f"- Source hash: `{state['source_sha256']}`",
          f"- Shard output sha256: `{sinfo.get('output_sha256')}`",
          f"- Engine: {sinfo.get('engine')} route {sinfo.get('route')} · seconds: {sinfo.get('seconds')}",
-         f"- Segments: {sinfo.get('segment_count')} · retries: {sinfo.get('retries')} · quarantined: {len(sinfo.get('quarantined_segments') or [])}",
+         f"- Segments: {sinfo.get('segment_count')} · retries: {sinfo.get('retries')} · quarantined: {len(sinfo.get('quarantined_segments') or [])} · copy-through quarantined: {sinfo.get('copy_through_quarantined', 0)}",
          f"- Length ratio target/source: median {median:.3f}, p95 {p95:.3f} (n={len(ratios)})",
          "", "## Quarantine", ""]
     q = sinfo.get("quarantined_segments") or []
-    L += [f"- {x['recipe']} · {x['kind']}[{x['index']}] · {x['segment_id'][:12]}" for x in q] or ["(none)"]
+    L += [f"- {x['recipe']} · {x['kind']}[{x['index']}] · {x['segment_id'][:12]}" + (f" · {x['reason']}" if x.get("reason") else "") for x in q] or ["(none)"]
     L += ["", "## 5 longest target segments", ""]
     for n, kind, s, t in tgt_segs[-5:][::-1]:
         L += [f"- [{kind}] src: {s[:160]}", f"  tgt ({n} chars): {t[:300]}"]

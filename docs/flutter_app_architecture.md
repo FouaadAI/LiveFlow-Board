@@ -280,6 +280,8 @@ app/lib/
 - Kein Token-Logging; Token liegt im Android Keystore (`SecureTokenStore`, AES-Schlüssel im Keystore, nur IV + Ciphertext werden persistiert); ein Legacy-Token aus `app_settings` wird beim Start dorthin migriert (Runde 2, 2026-12-27: Doku an den Code-Stand angepasst).
 - Content-DBs read-only; Nutzer-DB WAL + Checkpoint; Session-Checkpoints für Crash-Recovery.
 - Keine Telemetrie, keine Analytics, keine Werbe-IDs.
+- **Phase-4-Ausnahmen (Arbeitsauftrag 2026-12-29, alle Opt-in und ehrlich gekennzeichnet):** (a) Wetter-Widget im Briefing — standardmäßig AUS; wenn an, schlüsselfreie Open-Meteo-Abfrage nur für die Gebets-Koordinaten, Cache-first mit Altersangabe, offline ehrlich „nicht verfügbar" statt erfundener Werte. (b) Wechselkurs-Refresh im Rechner — nur auf ausdrücklichen Tipp, EZB-Tagesreferenzdatei, mit Datum + Quelle („ECB") gekennzeichnet; manuelle Kurse bleiben der Fallback; die UI sagt ausdrücklich, dass es keine Live-Handelskurse sind. (c) Qibla-Kompass — vollständig offline (Great-Circle + Gerätesensorik), Standortzugriff nur für Fix/Deklination; ohne Sensor/Standort ehrlicher statischer Richtwert bzw. Leerzustand, keine gefälschte Live-Nadel. Die Stadtsuche im Gebetsbereich ist ein **Offline**-GeoNames-Auszug (Asset, CC BY 4.0), kein Geocoding-Dienst.
+- **Nutzer-DB Schema v7** (additiv zu v6): `finder_items.lang_code`, `reading_clips.chapter_title`, `book_chapters` (Kapitel-Titel aus dem Buchimport), `flashcards.card_kind` + `flashcard_daily_progress` (Audio-Karten + Tagesziele). Migrationen sind idempotent abgesichert (Spalten-/Tabellen-Guards), das Backup deckt die neuen Tabellen automatisch mit ab.
 
 ---
 
