@@ -6,6 +6,22 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Pack-Titel-Lokalisierung – 2026-12-30 (Manifest 2026.12.30.1):
+
+- **Alle 55 Pack-Titel in allen 40 App-Sprachen:** Additives
+  `titles`-Objekt pro Pack im Manifest (Schema 1, kein Schema-Bump —
+  gleiches Muster wie `lang`/`content_area`/`audio`); `title` bleibt
+  der kanonische englische Titel. Neue Auflösung `Pack.titleFor(lang)`
+  (exakt → Basissprache → Englisch → Kanon) an allen Anzeige-Stellen
+  verdrahtet (Update-Karten, Speicher-Liste, Download-Benachrichti-
+  gungen). Sprachpaket-Titel komponiert aus Bereichsform + Endonym,
+  Basispakete übersetzt, Modellpakete behalten ihren Eigennamen
+  (dokumentierte Ausnahme). Generator + Datenherkunft:
+  `tools/langpacks/generate_pack_titles.py`; Abdeckung/Reinheit per
+  Test bewiesen (Lücken und die 42 dokumentierten Adhkar-Gleichheiten
+  schlagen namentlich fehl). Remote-Manifest-Kopie folgt beim
+  nächsten Pack-Publish.
+
 Phase 4 (Vollausbau): Modul-Tiefe & Alltags-Komfort – 2026-12-30:
 
 - **Qibla-Kompass (neu):** Echter Kompass im Gebetsbereich —

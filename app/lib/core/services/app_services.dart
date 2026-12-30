@@ -781,7 +781,7 @@ class AppServices {
     final ids = installed.keys.toSet()
       ..addAll(manifest.packs.where((p) => p.bundled).map((p) => p.id));
     await backgroundDownloads.begin(
-      title: 'Downloading ${pack.title}',
+      title: 'Downloading ${pack.titleFor(settings.lang)}',
       text: '${pack.id} ${pack.version}',
     );
     try {
@@ -801,7 +801,7 @@ class AppServices {
           control: control,
           onProgress: (progress) {
             backgroundDownloads.update(
-              text: '${pack.title}: ${progress.percent}%',
+              text: '${pack.titleFor(settings.lang)}: ${progress.percent}%',
               progressPercent: progress.percent,
             );
             onProgress?.call(InstallProgress(
@@ -832,7 +832,7 @@ class AppServices {
           control: control,
           onProgress: (progress) {
             backgroundDownloads.update(
-              text: '${pack.title}: ${progress.stage.name}',
+              text: '${pack.titleFor(settings.lang)}: ${progress.stage.name}',
               progressPercent: (progress.fraction * 100).floor(),
             );
             onProgress?.call(progress);

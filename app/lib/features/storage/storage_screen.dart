@@ -141,7 +141,7 @@ class _StorageScreenState extends State<StorageScreen> {
     final t = context.tr;
     final packId = row['pack_id'] as String;
     final pack = _rowPack(services, row);
-    final title = titleOverride ?? pack?.title ?? packId;
+    final title = titleOverride ?? pack?.titleFor(context.lang) ?? packId;
     final integrity = _integrity[packId];
     final integrityLabel = switch (integrity?.status) {
       PackIntegrityStatus.ok => t('storage.integrity_ok'),

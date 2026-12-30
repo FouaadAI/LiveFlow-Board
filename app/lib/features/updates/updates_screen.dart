@@ -422,7 +422,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
     final blocked = item.blockedReason;
 
     return SectionCard(
-      title: pack.title,
+      title: pack.titleFor(context.lang),
       subtitle: '${t('updates.channel.${pack.channel}')} · ${pack.id}',
       icon: Icons.inventory_2_outlined,
       trailing: StatusPill(

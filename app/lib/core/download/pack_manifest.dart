@@ -252,6 +252,7 @@ class Pack {
     this.audio,
     this.lang,
     this.contentArea,
+    this.titles = const {},
   });
 
   final String id;
@@ -277,6 +278,43 @@ class Pack {
   /// Content area of a language pack (one of [contentAreas]), null for
   /// ordinary packs.
   final String? contentArea;
+
+  /// Localized pack titles by app language code (additive, manifest
+  /// schema 1 — same pattern as `lang`/`content_area`/`audio`).
+  /// [title] stays the canonical English title; this map only carries
+  /// display localizations. Keys are app language codes as in
+  /// `assets/data/i18n.json` (`en-GB` style); values are non-empty.
+  /// An empty map means "no localizations shipped" — [titleFor] then
+  /// always returns the canonical [title].
+  final Map<String, String> titles;
+
+  /// Display title for the app language [lang]. Resolution order
+  /// (documented in docs/pack_manifest_schema.json): exact language
+  /// code (case/`_` normalized) -> base language (`de-DE` -> `de`) ->
+  /// the `en` entry of [titles] -> the canonical English [title].
+  /// The fallback only fires when a localization is genuinely
+  /// missing; the shipped manifest carries all 40 languages per pack
+  /// (proven by test), so in practice step 1 always hits.
+  String titleFor(String lang) {
+    if (titles.isEmpty) return title;
+    final norm = lang.trim().toLowerCase().replaceAll('_', '-');
+    if (norm.isNotEmpty) {
+      for (final entry in titles.entries) {
+        if (entry.key.toLowerCase().replaceAll('_', '-') == norm) {
+          return entry.value;
+        }
+      }
+      final base = norm.split('-').first;
+      if (base != norm) {
+        for (final entry in titles.entries) {
+          if (entry.key.toLowerCase().replaceAll('_', '-') == base) {
+            return entry.value;
+          }
+        }
+      }
+    }
+    return titles['en'] ?? title;
+  }
 
   bool get isLanguagePack => contentArea != null;
 
@@ -367,6 +405,30 @@ class Pack {
         'Pack $id carries "lang" without "content_area"',
       );
     }
+    final titles = <String, String>{};
+    final rawTitles = json['titles'];
+    if (rawTitles != null) {
+      if (rawTitles is! Map<String, dynamic>) {
+        throw PackManifestException('Pack $id: "titles" must be an object');
+      }
+      for (final entry in rawTitles.entries) {
+        final code =
+            entry.key.trim().toLowerCase().replaceAll('_', '-');
+        if (!packLanguages.contains(code)) {
+          throw PackManifestException(
+            'Pack $id: "titles" key "${entry.key}" is not one of the '
+            '40 app languages',
+          );
+        }
+        final value = entry.value;
+        if (value is! String || value.trim().isEmpty) {
+          throw PackManifestException(
+            'Pack $id: "titles.${entry.key}" must be a non-empty string',
+          );
+        }
+        titles[entry.key] = value;
+      }
+    }
     return Pack(
       id: id,
       type: type,
@@ -393,6 +455,7 @@ class Pack {
           : null,
       lang: lang,
       contentArea: contentArea,
+      titles: titles,
     );
   }
 
@@ -414,6 +477,7 @@ class Pack {
         if (audio != null) 'audio': audio!.toJson(),
         if (lang != null) 'lang': lang,
         if (contentArea != null) 'content_area': contentArea,
+        if (titles.isNotEmpty) 'titles': titles,
       };
 }
 

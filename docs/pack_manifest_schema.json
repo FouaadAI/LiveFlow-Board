@@ -83,6 +83,11 @@
           "description": "Pack version. Compared lexicographically/numerically by the update engine."
         },
         "title": { "type": "string", "minLength": 1 },
+        "titles": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1 },
+          "description": "Localized display titles (additive, schema 1 — same pattern as lang/content_area/audio). Optional; `title` stays the canonical English title. Keys are app language codes as in assets/data/i18n.json (en-GB style), one of the 40 app languages; values are non-empty display titles in that language. Display resolution in the app: exact language -> base language -> the `en` entry -> canonical `title`. The shipped manifest carries all 40 languages for every pack (test-proven); a missing entry is a data gap, never silently filled."
+        },
         "description": { "type": "string" },
         "size_bytes": {
           "type": "integer",
