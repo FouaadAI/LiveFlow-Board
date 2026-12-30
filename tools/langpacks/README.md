@@ -128,3 +128,51 @@ Die Einträge in `pack_entries.json` sind gegen den echten Dart-Parser
 validiert (vorbereitetes Manifest mit 52 Packs parst fehlerfrei); ein
 Installations-Smoke-Test mit den echten Archiven `quran.fa` und
 `kids.bg` (echter PackInstaller + ContentRepository) war grün.
+
+## Phase 3 (2026-12-29)
+
+### build_adhkar_lang_muslimdata.py
+
+```
+python3 build_adhkar_lang_muslimdata.py --lang <fa|ru> [--base-db PATH] [--staging-dir PATH]
+```
+
+- **Eingabe:** MuslimData-DB `muslim_db_v2.5.1.db` (kosratdev/muslim-data-ios /
+  -android, **Apache License 2.0**), Tabellen `azkar_item` /
+  `azkar_item_translation`. Sprachen der Quelle: ar, ckb, ckb_BADINI, en, fa, ru —
+  für die App gebaut: fa + ru (Hisn-API bleibt für en die bessere Quelle:
+  260/267 vs. 237/267).
+- **Matching/Ausgabe:** identischer Vertrag wie `build_adhkar_lang.py`
+  (normalisierter arabischer Text; ungematchte Items ehrlich ohne Zeile;
+  `adhkar_translations` + `adhkar_category_titles` + `db_meta` mit
+  source/source_url/license/translator). Ergebnis fa + ru: je 237/267 (88,8 %);
+  Kategorie-Titel 0/7 (Basis-`titles_json` führt nur ar/en/de — nichts erfunden).
+
+### build_quran_quranenc.py
+
+```
+python3 build_quran_quranenc.py --lang uk [--base-db PATH] [--staging-dir PATH]
+```
+
+- **Eingabe:** QuranEnc-API (`quranenc.com/api/v1/translation/sura/<key>/<sura>`),
+  Edition `ukrainian_yakubovych` (Jakubowytsch, Rowwad Translation Center,
+  Version 1.0.2). QuranEnc erlaubt Download + Republication ausdrücklich unter
+  6 Bedingungen (unverändert, Quellen-/Versionsnennung, Hinweise melden,
+  aktuell halten, keine unangemessene Werbung) — in `db_meta` dokumentiert.
+- **Ausgabe:** identischer Vertrag wie `build_quran_lang.py` (Basis-Schema,
+  strikte 6.236-Prüfung, integrity_check, Report mit 25er-Stichprobe);
+  Text wortgetreu inkl. der Fußnoten-Marker der Quelle.
+- **Polnisch bewusst nicht gebaut:** QuranEnc führt kein Polnisch; alle
+  anderen Bielawski-Quellen ohne Weiterverbreitungs-Freigabe (Tanzil:
+  nur nicht-kommerziell, keine Redistribution). Siehe
+  `docs/licenses_and_sources.md`, Abschnitt Phase 3.
+
+### recipes/ — Stufe-1/2-Pipeline
+
+Eigenes Unterverzeichnis mit README (`recipes/README.md`): Korpus-
+Normalisierung/Dedup, Segment-Extraktion mit Platzhalter-Schutz,
+Shard-Läufe à 2.500 (State/Resume/Quarantäne), Pack-Assemblierung,
+Stichproben-Report. Beweis-Shards DE/AR mit Argos Translate gelaufen
+(DE brauchbar, AR Engine-ungeeignet); Massen-Generierung wartet auf
+den Routen-Entscheid. Kein `pack_entries_phase3_recipes.json` —
+ein Shard ist kein Pack.

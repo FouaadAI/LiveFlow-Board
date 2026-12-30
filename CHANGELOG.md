@@ -6,6 +6,42 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Phase 3 (Vollausbau): Daten-Lücken & gestufte Inhalts-Packs – 2026-12-29:
+
+- **Adhkar fa/ru gebaut:** Hisn-API für alle 40 App-Codes + 80
+  Alternativcodes erneut geprüft (weiterhin nur ar/en). Neue
+  lizenzsaubere Quelle MuslimData (Apache-2.0) → `adhkar.fa` +
+  `adhkar.ru` (je 237/267 Items; neuer Adapter
+  `tools/langpacks/build_adhkar_lang_muslimdata.py`). Andere
+  Datensätze (u. a. quran-api-toon, 18 Sprachen) wegen fehlender
+  Lizenz/Herkunft nicht verwendet. Archive im Staging;
+  Release-Upload + Manifest-Eintrag ausstehend (vorbereitet:
+  `tools/langpacks/pack_entries_phase3_adhkar.json`).
+- **Quran uk gebaut, pl ehrlich offen:** `quran.uk` aus QuranEnc
+  (Jakubowytsch, v1.0.2, ausdrückliche Republication-Lizenz;
+  6.236/6.236, wortgetreu; neues Werkzeug
+  `tools/langpacks/build_quran_quranenc.py`). Polnisch bleibt offen:
+  keine Weiterverbreitungs-Freigabe für Bielawski (Tanzil nur
+  nicht-kommerziell ohne Redistribution; QuranEnc ohne pl).
+  Archiv im Staging; Upload + Manifest-Eintrag ausstehend
+  (vorbereitet: `tools/langpacks/pack_entries_phase3_quran.json`).
+- **Rezept-Pipeline gebaut + Beweis-Shards:** Vollständige
+  Stufe-1/2-Werkzeugkette in `tools/langpacks/recipes/`
+  (Korpus-Normalisierung/Dedup: 86.970 Rezepte, 822.645
+  einzigartige Segmente; Platzhalter-Schutz für Mengen/Einheiten;
+  Shard-Läufe à 2.500 mit State/Resume/Quarantäne;
+  Pack-Assemblierung; Stichproben-Report). Beweis-Shards DE + AR
+  mit Argos Translate (offline, kostenlos): DE fertig (Quarantäne
+  0,17 %), AR mit schwerem Engine-Vorbehalt (Platzhalter-Zerstörung,
+  36,1 % Copy-through) — Argos als AR-Massen-Engine ungeeignet;
+  kein Segment mit falscher Zahl in beiden Sprachen. Kein Pack
+  gebaut (ein Shard ist kein Pack); Massen-Generierung wartet auf
+  den Routen-Entscheid.
+- **App-Code unverändert:** Die neuen Packs folgen dem bestehenden
+  Stufe-0-Pack-Vertrag (Parser/Routing/Installer); verifiziert mit
+  dem echten Dart-Parser gegen ein temporär gemergtes Manifest
+  (55 Packs, fehlerfrei).
+
 Phase 2 (Vollausbau): Shell, Modelle & Pack-Disziplin – 2026-12-29:
 
 - **Modelle-Screen mit echtem Geräte-Profil-Check:** Die Gerätekarte
