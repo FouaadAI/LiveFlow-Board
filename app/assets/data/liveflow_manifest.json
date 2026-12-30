@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "manifest_version": "2026.12.29.1",
+  "manifest_version": "2026.12.30",
   "generated_at": "2026-12-30T02:47:04Z",
   "release_tag": "assets-v1",
   "channel_versions": {
-    "manifest": "2026.12.29.1",
+    "manifest": "2026.12.30",
     "models": "1.0.0",
     "databases": "1.2.0",
     "packs": "1.0.0"
@@ -38157,13 +38157,13 @@
       "id": "db.liveflow.schema",
       "type": "schema",
       "channel": "databases",
-      "version": "6",
+      "version": "7",
       "title": "LiveFlow user database schema",
       "description": "Versioned migrations for the writable liveflow.db.",
       "size_bytes": 0,
       "min_free_storage_mb": 0,
       "min_free_ram_mb": 0,
-      "changelog": "Schema v6 (additive migrations v1-v6): app settings, installed packs, downloads, scribe notes and pins, emergency card, update state, diary with FTS search, kids progress, lists and calendar, flashcards, timers and session checkpoints.",
+      "changelog": "Schema v7 (additive migrations v1-v7): app settings, installed packs, downloads, scribe notes and pins, emergency card, update state, diary with FTS search, kids progress, lists and calendar, flashcards (incl. audio cards and daily progress), timers and session checkpoints; v7 adds finder language tags, reader chapter titles and the book chapter index.",
       "bundled": true,
       "requires": [],
       "archives": [],
