@@ -122,6 +122,11 @@ KIDS_FORMS = {
     "vi": "Từ vựng trẻ em", "zh": "儿童词汇",
 }
 # Faithful translations of the six translatable base-pack titles.
+# Counter-check 2026-12-30 (Fouaad's order): all 55 titles in en, ar,
+# de and uk were re-read for naturalness; two "mirror download"
+# calques were corrected — de "Spiegel-Download" -> "Spiegelserver-
+# Download" and ar "تنزيل المرآة" -> "تنزيل من مرآة" (quran.audio.
+# alafasy). All other en/ar/de/uk titles were verified clean.
 # Row order per language: db.content, voice.piper,
 # quran.audio.alafasy (mirror), quran.audio.alafasy.archive,
 # pack.core, db.liveflow.schema. `en`/`en-GB` repeat the canonical
@@ -131,7 +136,7 @@ BASE_ROWS = {
     "ar": [
         "قواعد بيانات محتوى LiveFlow",
         "أصوات Piper (38 لغة)",
-        "صوت القرآن (العفاسي) - تنزيل المرآة لكل آية",
+        "صوت القرآن (العفاسي) - تنزيل من مرآة لكل آية",
         "صوت القرآن (العفاسي) - أرشيف كامل دون اتصال",
         "حزمة واجهة LiveFlow الأساسية",
         "مخطط قاعدة بيانات مستخدم LiveFlow",
@@ -171,7 +176,7 @@ BASE_ROWS = {
     "de": [
         "LiveFlow-Inhaltsdatenbanken",
         "Piper-Stimmen (38 Sprachen)",
-        "Quran-Audio (Alafasy) - Spiegel-Download pro Vers",
+        "Quran-Audio (Alafasy) - Spiegelserver-Download pro Vers",
         "Quran-Audio (Alafasy) - komplettes Offline-Archiv",
         "LiveFlow-Kern-UI-Paket",
         "LiveFlow-Benutzerdatenbank-Schema",
@@ -523,6 +528,13 @@ def main() -> int:
         titles = titles_for(pack, area_labels)
         rebuilt = {}
         for key, value in pack.items():
+            # Skip the stale `titles` of a previous generation: it sits
+            # behind `title` in key order and would otherwise overwrite
+            # the freshly generated titles below (found in the
+            # 2026-12-30 counter-check — re-running the generator
+            # silently kept the old titles).
+            if key == "titles":
+                continue
             rebuilt[key] = value
             if key == "title":
                 rebuilt["titles"] = titles

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "manifest_version": "2026.12.30.1",
-  "generated_at": "2026-12-30T06:20:41Z",
+  "generated_at": "2026-12-30T06:53:43Z",
   "release_tag": "assets-v1",
   "channel_versions": {
     "manifest": "2026.12.30.1",
@@ -825,12 +825,12 @@
       "version": "1.0.0",
       "title": "Quran audio (Alafasy) - per-ayah mirror download",
       "titles": {
-        "ar": "صوت القرآن (العفاسي) - تنزيل المرآة لكل آية",
+        "ar": "صوت القرآن (العفاسي) - تنزيل من مرآة لكل آية",
         "bg": "Аудио на Корана (Алафаси) - огледално изтегляне по айяти",
         "bn": "কুরআন অডিও (আলাফাসি) - আয়াত অনুযায়ী মিরর ডাউনলোড",
         "cs": "Audio Koránu (Alafasy) - zrcadlové stahování po ájích",
         "da": "Koran-lyd (Alafasy) - spejldownload pr. vers",
-        "de": "Quran-Audio (Alafasy) - Spiegel-Download pro Vers",
+        "de": "Quran-Audio (Alafasy) - Spiegelserver-Download pro Vers",
         "el": "Ήχος Κορανίου (Alafasy) - λήψη ανά στίχο από καθρέπτη",
         "en": "Quran audio (Alafasy) - per-ayah mirror download",
         "en-GB": "Quran audio (Alafasy) - per-ayah mirror download",
