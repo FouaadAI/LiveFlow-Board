@@ -168,7 +168,7 @@ class MainActivity : FlutterActivity() {
     /// is no permission or no fix was ever recorded. One-shot read —
     /// no listener is registered, so nothing here can block or drain;
     /// the fix's timestamp travels with it and the UI shows its age.
-    private fun readLastKnownFix(): Map<String, Any>? {
+    private fun readLastKnownFix(): Map<String, Any?>? {
         if (!hasLocationPermission()) return null
         val locationManager =
             getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -184,7 +184,7 @@ class MainActivity : FlutterActivity() {
             }
         }
         val fix = best ?: return null
-        return mapOf(
+        return mapOf<String, Any?>(
             "latitude" to fix.latitude,
             "longitude" to fix.longitude,
             "accuracyMeters" to if (fix.hasAccuracy()) fix.accuracy.toDouble() else null,
