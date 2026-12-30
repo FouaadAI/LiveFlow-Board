@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "manifest_version": "2026.12.29",
-  "generated_at": "2026-12-29T00:00:00Z",
+  "manifest_version": "2026.12.29.1",
+  "generated_at": "2026-12-30T02:47:04Z",
   "release_tag": "assets-v1",
   "channel_versions": {
-    "manifest": "2026.12.29",
+    "manifest": "2026.12.29.1",
     "models": "1.0.0",
-    "databases": "1.1.0",
+    "databases": "1.2.0",
     "packs": "1.0.0"
   },
   "packs": [
@@ -40060,6 +40060,135 @@
       "files": [],
       "lang": "zh",
       "content_area": "kids"
+    },
+    {
+      "archives": [
+        {
+          "format": "tar.gz",
+          "id": "archive.adhkar.fa",
+          "members": [
+            {
+              "archive_path": "adhkar.fa.db",
+              "sha256": "bdcdfa989ac40e702fb6938244142a6084c241e19a185f0cd14a3136229bd1a8",
+              "size_bytes": 122880,
+              "target_path": "databases/lang/adhkar.fa.db"
+            }
+          ],
+          "parts": [
+            {
+              "name": "adhkar.fa.tar.gz",
+              "sha256": "d9dd63ac856666285c8854cebc1075273f3c176e05435fb067e6f6fb373b16d8",
+              "size_bytes": 25288,
+              "urls": [
+                "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-adhkar-v1/adhkar.fa.tar.gz"
+              ]
+            }
+          ]
+        }
+      ],
+      "bundled": false,
+      "changelog": "Phase 3: Persian Adhkar translations (Hisn al-Muslim via MuslimData, Apache 2.0).",
+      "channel": "databases",
+      "content_area": "adhkar",
+      "description": "Adhkar translations from the MuslimData project (Hisn al-Muslim, Apache License 2.0). 237 of 267 items matched; 30 items honestly carry no translation.",
+      "files": [],
+      "id": "adhkar.fa",
+      "lang": "fa",
+      "min_free_ram_mb": 0,
+      "min_free_storage_mb": 4,
+      "requires": [
+        "db.content"
+      ],
+      "size_bytes": 25288,
+      "title": "Adhkar — فارسی",
+      "type": "database",
+      "version": "1.0.0"
+    },
+    {
+      "archives": [
+        {
+          "format": "tar.gz",
+          "id": "archive.adhkar.ru",
+          "members": [
+            {
+              "archive_path": "adhkar.ru.db",
+              "sha256": "4ccc4e771b0fd9efbf0530f4111cb275c2c8aef9d60eb49123fd8efc573d94d8",
+              "size_bytes": 139264,
+              "target_path": "databases/lang/adhkar.ru.db"
+            }
+          ],
+          "parts": [
+            {
+              "name": "adhkar.ru.tar.gz",
+              "sha256": "bce1be009515e5df9950030d3ea2eda6c28c534b5ce436f15a3383bd28923154",
+              "size_bytes": 26979,
+              "urls": [
+                "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-adhkar-v1/adhkar.ru.tar.gz"
+              ]
+            }
+          ]
+        }
+      ],
+      "bundled": false,
+      "changelog": "Phase 3: Russian Adhkar translations (Hisn al-Muslim via MuslimData, Apache 2.0).",
+      "channel": "databases",
+      "content_area": "adhkar",
+      "description": "Adhkar translations from the MuslimData project (Hisn al-Muslim, Apache License 2.0). 237 of 267 items matched; 30 items honestly carry no translation.",
+      "files": [],
+      "id": "adhkar.ru",
+      "lang": "ru",
+      "min_free_ram_mb": 0,
+      "min_free_storage_mb": 4,
+      "requires": [
+        "db.content"
+      ],
+      "size_bytes": 26979,
+      "title": "Adhkar — Русский",
+      "type": "database",
+      "version": "1.0.0"
+    },
+    {
+      "archives": [
+        {
+          "format": "tar.gz",
+          "id": "archive.quran.uk",
+          "members": [
+            {
+              "archive_path": "quran.uk.db",
+              "sha256": "2c4d6a4e1d21f939224d7308b3671194ef9e138b51277f6a7951ca477d401816",
+              "size_bytes": 2039808,
+              "target_path": "databases/lang/quran.uk.db"
+            }
+          ],
+          "parts": [
+            {
+              "name": "quran.uk.tar.gz",
+              "sha256": "1b746e2a205be22bc3eb46f5c7166f16f5e0b8f59b4c6d3aa9cec539e4f17a2a",
+              "size_bytes": 489949,
+              "urls": [
+                "https://github.com/FouaadAI/LiveFlow-Board/releases/download/lang-quran-v1/quran.uk.tar.gz"
+              ]
+            }
+          ]
+        }
+      ],
+      "bundled": false,
+      "changelog": "Initial language pack (Phase 3): Quran translation, QuranEnc edition ukrainian_yakubovych v1.0.2.",
+      "channel": "databases",
+      "content_area": "quran",
+      "description": "Quran translation by Mikhailo Yakubovych (QuranEnc.com, translation version 1.0.2, publisher: Rowwad Translation Center), 6,236 ayahs, republished unchanged under the QuranEnc terms of re-publishing. Source and translator: docs/licenses_and_sources.md.",
+      "files": [],
+      "id": "quran.uk",
+      "lang": "uk",
+      "min_free_ram_mb": 0,
+      "min_free_storage_mb": 7,
+      "requires": [
+        "db.content"
+      ],
+      "size_bytes": 489949,
+      "title": "Quran translation — Українська",
+      "type": "database",
+      "version": "1.0.0"
     }
   ]
 }

@@ -1,47 +1,36 @@
-# LiveFlow Board — Python-Sprach-Pipeline (Phase 2)
+# LiveFlow
 
-Sprachgesteuerter KI-Desktop auf Raspberry Pi 5: lokale STT/TTS (Whisper.cpp + Piper),
-OpenRouter GLM 5.3 Flash als Cloud-Gehirn (Pro-Modus).
+**Dein persönlicher, sprachgesteuerter KI-Assistent für den Alltag — lokal auf dem Telefon, ohne Cloud-Zwang.**
 
-> Modelle, Datenbanken, `venv` und Rohdaten liegen als Release-Assets bereit –
-> siehe [`ASSETS.md`](ASSETS.md) bzw. das [Release `assets-v1`](https://github.com/FouaadAI/LiveFlow-Board/releases/tag/assets-v1).
+LiveFlow ist ein privater Assistenz-Begleiter, der vollständig auf dem eigenen
+Gerät läuft: per Sprache bedienbar, offline-first und mit Datenschutz als
+Grundprinzip. Keine Konten, keine Werbung, kein Tracking — deine Daten
+bleiben bei dir.
 
-## Schnellstart (Entwickler)
+## Was LiveFlow kann
 
-```bash
-pip install -e ".[dev]"
-pytest                              # 75 Tests, 80%+ Coverage
-python -m liveflow doctor           # System-Checks
-python -m liveflow --help
-```
+- **Sprachsteuerung** für Alltag, Organisation und Wissen — komplett auf dem Gerät
+- **Tagebuch, Erinnerungen und Lernkarten** für den persönlichen Alltag
+- **Gebetszeiten, Koran und Adhkar** mit herunterladbaren Sprach- und Inhaltspaketen
+- **Rezepte und Küche** mit großer lokaler Rezeptdatenbank
+- **Kinderbereich** zum Lernen und Spielen
+- **Gesundheits- und Seniorenbereich** mit Medikamenten-Erinnerungen und ruhiger, großer Bedienung
+- **Lesen und Notizen**: E-Book-Reader, Diktier- und Notizfunktionen
+- **Sprach- und Inhaltspakete** für viele Sprachen, gezielt herunterladbar — nur was du brauchst
 
-## Struktur
+## Prinzipien
 
-```
-liveflow/
-├── config.py            # Settings (env: LIVEFLOW_*), Validierung
-├── audio_io.py          # arecord-Mikrofon-Worker + aplay
-├── vad.py               # RMS-VAD State Machine
-├── wake_word.py         # "hey liveflow" fuzzy wake + GPIO-Button
-├── stt_whisper.py       # whisper.cpp subprocess
-├── tts_piper.py         # piper | aplay subprocess chain
-├── intents.py           # dispatch-Seam für Phase 3/4
-├── brain_openrouter.py  # OpenRouter GLM 5.3 Flash (Phase 3)
-├── orchestrator.py      # Pipeline: capture → VAD → STT → wake → intents → TTS
-└── cli.py               # run | transcribe | say | devices | doctor | chat
-```
+- **Offline-first:** Alle Kernfunktionen laufen ohne Internet auf dem Gerät.
+- **Privat by Design:** Keine Cloud-Pflicht, keine externen KI-Dienste, keine Datenweitergabe.
+- **Ehrlich:** Was eine Funktion (noch) nicht kann, steht auch so in der App.
 
-Siehe `deploy/DEPLOYMENT.md` für die Pi-Installation und `Projekt Plan.md` für die Roadmap.
+## Status
 
-## Design/Gehäuse v6 „Slim" (Design-Freeze, druckreif)
+LiveFlow befindet sich in aktiver Entwicklung als Android-App (Flutter).
+Modelle und Inhaltspakete werden beim ersten Start bzw. gezielt aus den
+Releases dieses Repositories heruntergeladen.
 
-| Datei | Inhalt |
-|---|---|
-| `enclosure/liveflow-v6.FCStd` | FreeCAD-Hauptmodell (Shell + FrontFrame + 15 Bauteil-Referenzen, Kollisionen 0) |
-| `enclosure/liveflow-tablet-v6-shell.stl/.3mf/.step` | Rückwand+Spine, 221×224×14,2 mm — **druckreif** |
-| `enclosure/liveflow-tablet-v6-front.stl/.3mf/.step` | FrontFrame mit Display-Öffnung, Sound-Slots, Mik-Loch — **druckreif** |
-| `PARAMETER_UEBERSICHT_v6.md` | Vollständiges Datenblatt, verifizierte Maße (🍀STEP/DWG · 🟡Platzhalter · 🧮berechnet) |
-| `DRUCKANLEITUNG_v6_SLIM.md` | Druckprofil (ASA, 0,16/0,2 mm, kein Support) + Montage-Checkliste + BOM |
-| `brain/README.md` | Copilot-Brain-Index (pflicht-Einstieg bei jeder Session; Dateien ≤200 Zeilen) |
-| `SAVEPOINT_2026-12-05_v6_FINAL.md` | Wiederaufnahme-Anchor: Modellzustand, Korrektur-Historie, offene Punkte |
-| `enclosure/views/*.png` | Ansichten + 4 Beweisbilder der Design-Freeze-Audits |
+## Download
+
+Die aktuellen Pakete und Veröffentlichungen stehen in den
+[Releases](https://github.com/FouaadAI/LiveFlow-Board/releases) bereit.
