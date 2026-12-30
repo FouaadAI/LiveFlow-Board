@@ -35,21 +35,29 @@ class QuickNote {
   final String updatedAt;
 }
 
-/// Manual currency factors for the offline calculator: units per
-/// 1 EUR (EUR pivot), for the core's ten currencies.
+/// Currency factors for the offline calculator: units per 1 EUR
+/// (EUR pivot), for the core's ten currencies.
 ///
-/// The factors are USER data (Python: "manuelle Währungsfaktoren") —
-/// there is no rate feed anywhere in the app (no external provider
-/// APIs, Fouaad's rule), so the UI always labels them as manual rates
-/// with their set date. [seed] carries plausible starting values so
-/// the converter works before the first edit; until the user saves
-/// their own factors, [updatedAt] stays null and the UI says these
-/// are defaults to check — the app never presents them as live rates.
+/// The factors are USER data (Python: "manuelle Währungsfaktoren"):
+/// the user can edit and save them by hand, and [seed] carries
+/// plausible starting values so the converter works before the first
+/// edit. Phase 4 adds ONE optional, explicitly user-triggered refresh:
+/// on tap, the app fetches the ECB's DAILY REFERENCE rates (keyless,
+/// EUR-based — the same pivot) and stores them as user data stamped
+/// with their date and source ([source] = 'ecb'). Nothing is fetched
+/// automatically, and neither the seed nor a refresh is ever presented
+/// as live trading rates: the UI labels the source and the date, and
+/// "reference rates, not live rates" is the standing wording.
 /// The Python module's own default table is not part of this
 /// repository, so the seed values are the port's documented stand-ins,
 /// not a transcription.
 class CurrencyRates {
-  const CurrencyRates({required this.perEur, this.updatedAt});
+  const CurrencyRates({required this.perEur, this.updatedAt, this.source = 'seed'});
+
+  /// Where the current factors came from: 'seed' (built-in defaults),
+  /// 'manual' (typed in by the user) or 'ecb' (ECB daily reference
+  /// rates, fetched on the user's explicit tap).
+  final String source;
 
   /// The ten currencies of the core module, EUR first (the pivot).
   static const List<String> currencies = [
@@ -102,19 +110,25 @@ class CurrencyRates {
     return amount / fromRate * toRate;
   }
 
-  CurrencyRates withRates(Map<String, double> rates, {DateTime? at}) {
+  CurrencyRates withRates(
+    Map<String, double> rates, {
+    DateTime? at,
+    String source = 'manual',
+  }) {
     return CurrencyRates(
       perEur: {
         for (final code in currencies)
           code: rates[code] ?? seedPerEur[code]!,
       },
       updatedAt: at ?? DateTime.now().toUtc(),
+      source: source,
     );
   }
 
   String toJson() => jsonEncode({
         'rates': {for (final code in currencies) code: rateFor(code)},
         'updated_at': updatedAt?.toUtc().toIso8601String(),
+        'source': source,
       });
 
   /// Parses a stored document; any corruption or missing currency
@@ -133,9 +147,16 @@ class CurrencyRates {
             : seedPerEur[code]!;
       }
       final rawAt = decoded['updated_at'];
+      final updatedAt = rawAt is String ? DateTime.tryParse(rawAt) : null;
+      final rawSource = decoded['source'];
       return CurrencyRates(
         perEur: rates,
-        updatedAt: rawAt is String ? DateTime.tryParse(rawAt) : null,
+        updatedAt: updatedAt,
+        // Documents written before the source field existed: dated
+        // rates were the user's own manual saves.
+        source: rawSource == 'ecb' || rawSource == 'manual'
+            ? rawSource as String
+            : (updatedAt == null ? 'seed' : 'manual'),
       );
     } catch (_) {
       return seed;
@@ -558,16 +579,20 @@ class QuickNotesCalcService {
     return CurrencyRates.fromJson(raw);
   }
 
-  /// Saves user-maintained factors (stamped with the save time, which
-  /// the UI shows next to the rates — manual data, honestly dated).
-  Future<CurrencyRates> saveRates(Map<String, double> perEur) async {
+  /// Saves factors (stamped with the save time and their [source],
+  /// which the UI shows next to the rates — dated data with a named
+  /// origin, never dressed up as live rates).
+  Future<CurrencyRates> saveRates(
+    Map<String, double> perEur, {
+    String source = 'manual',
+  }) async {
     for (final code in CurrencyRates.currencies) {
       final value = perEur[code];
       if (value != null && (value <= 0 || value.isNaN || value.isInfinite)) {
         throw ArgumentError('rate for $code must be a positive number');
       }
     }
-    final rates = CurrencyRates.seed.withRates(perEur);
+    final rates = CurrencyRates.seed.withRates(perEur, source: source);
     await _db.setUpdateState(ratesKvKey, rates.toJson());
     return rates;
   }

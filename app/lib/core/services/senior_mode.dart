@@ -10,12 +10,12 @@
 /// read/write functions (the same wiring pattern the screens use for
 /// `AppDatabase.getUpdateState` / `setUpdateState`). Every successful
 /// confirmation additionally fires the injected health-log callback so the
-/// confirmation lands in the health history: the screen wires it to a
-/// `health_logs` row with log_type 'medication' and note = med name.
-/// ('medication' is intentionally NOT added to
-/// `HealthService.logTypes` — that list mirrors the Python LOG_TYPES —
-/// and the `health_logs` table has no CHECK constraint on log_type, so
-/// the row is inserted directly by the wiring code.)
+/// confirmation lands in the health history: the screens wire it to
+/// `HealthService.log` with log_type 'medication' and note = med name.
+/// ('medication' is not part of the Python LOG_TYPES parity list; since
+/// Phase 4 it is a registered app-extension type in
+/// `HealthService.extensionLogTypes`, so confirmations go through the
+/// same validated write path as every other health entry.)
 library;
 
 import 'dart:convert';

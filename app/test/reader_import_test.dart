@@ -114,6 +114,45 @@ void main() {
     expect(library.map((b) => b.title), ['Mit Leerem']);
   });
 
+  test('phase 4: chapter titles persist at import and ride on clips',
+      () async {
+    final result = await reader.importBook(
+      title: 'Zwei Kapitel',
+      author: 'Ada Autorin',
+      langCode: 'de',
+      textDir: 'ltr',
+      fileFormat: 'epub',
+      filePath: 'zwei.epub',
+      chapters: const [
+        ImportedChapter(title: 'Anfang', text: 'Erster Satz. Zweiter Satz.'),
+        ImportedChapter(title: '', text: 'Dritter Satz.'),
+      ],
+    );
+    expect(await reader.chapterTitles(result.bookId), {0: 'Anfang', 1: ''});
+
+    final clipId = await reader.addClipFromChapter(
+      bookId: result.bookId,
+      chapterIndex: 0,
+    );
+    final clip = await reader.getClip(clipId);
+    expect(clip!.chapterTitle, 'Anfang');
+    expect(clip.title, 'Anfang');
+    expect(clip.fullText, contains('Erster Satz.'));
+
+    // A pasted clip keeps chapterTitle null.
+    final pastedId = await reader.addClip(title: 'Notiz', fullText: 'Text.');
+    expect((await reader.getClip(pastedId))!.chapterTitle, isNull);
+
+    await expectLater(
+      reader.addClipFromChapter(bookId: result.bookId, chapterIndex: 9),
+      throwsArgumentError,
+    );
+    await expectLater(
+      reader.addClipFromChapter(bookId: 999, chapterIndex: 0),
+      throwsArgumentError,
+    );
+  });
+
   test('bookFormats is honest: txt/epub/md, no pdf promise', () async {
     expect(ReaderService.bookFormats, ['txt', 'epub', 'md']);
     await expectLater(

@@ -766,7 +766,7 @@ class _CookModeSheetState extends State<_CookModeSheet> {
   /// Voice step control for this sheet (registered while it is open):
   /// next/previous move between steps, pause toggles the step timer.
   late final StepSessionHandle _stepHandle = StepSessionHandle(
-    kind: 'cooking',
+    kind: StepSessionKind.cooking,
     onNext: _voiceNext,
     onPrevious: _voicePrevious,
     onTogglePause: _voiceTogglePause,
@@ -793,7 +793,12 @@ class _CookModeSheetState extends State<_CookModeSheet> {
   StepPosition _position() => StepPosition(
         current: widget.steps.isEmpty ? 0 : _index + 1,
         total: widget.steps.length,
-        finished: false,
+        // Unified finished contract (step_session.dart): standing on
+        // the last step IS the cooking end state. This used to report
+        // false unconditionally, so voice "next" on the last step
+        // repeated it forever without the session ever ending.
+        finished:
+            widget.steps.isNotEmpty && _index >= widget.steps.length - 1,
       );
 
   Future<StepPosition?> _voiceNext() async {
@@ -814,7 +819,7 @@ class _CookModeSheetState extends State<_CookModeSheet> {
     return StepPosition(
       current: _index + 1,
       total: widget.steps.length,
-      finished: false,
+      finished: _position().finished,
       paused: wasRunning,
     );
   }

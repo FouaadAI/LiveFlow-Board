@@ -168,6 +168,29 @@ void main() {
       expect(() => health.logs(sinceDays: 0), throwsArgumentError);
       expect(() => health.logs(logType: 'nope'), throwsArgumentError);
     });
+
+    test(
+        'phase 4: medication is a registered extension type on the one '
+        'write/read path (senior confirmations no longer bypass it)',
+        () async {
+      // The registry keeps Python parity and the extension apart.
+      expect(HealthService.logTypes, isNot(contains('medication')));
+      expect(HealthService.extensionLogTypes, contains('medication'));
+      expect(
+        HealthService.allLogTypes,
+        containsAll([...HealthService.logTypes, 'medication']),
+      );
+      // Writing and filtering by 'medication' works through the
+      // service (this threw before the unification).
+      await health.log(logType: 'medication', note: 'Metformin');
+      final meds = await health.logs(logType: 'medication', sinceDays: 7);
+      expect(meds, hasLength(1));
+      expect(meds.single.note, 'Metformin');
+      // Unfiltered history carries it alongside the Python types.
+      await health.log(logType: 'water', numericValue: 0.3, unit: 'L');
+      final all = await health.logs(sinceDays: 7);
+      expect(all.map((e) => e.logType).toSet(), {'medication', 'water'});
+    });
   });
 
   group('weekly summary', () {

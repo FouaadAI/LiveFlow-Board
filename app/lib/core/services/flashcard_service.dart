@@ -40,6 +40,7 @@ class Flashcard {
     required this.intervalDays,
     required this.repetitions,
     this.nextReviewAt,
+    this.kind = 'text',
   });
 
   final int id;
@@ -55,6 +56,13 @@ class Flashcard {
   /// that has never been scheduled (new cards are always due).
   final String? nextReviewAt;
 
+  /// 'text' (default) or 'audio' (Phase 4): an audio card is reviewed
+  /// by LISTENING — its front is spoken (in the deck's front language)
+  /// instead of shown, and the back is spoken on reveal.
+  final String kind;
+
+  bool get isAudio => kind == 'audio';
+
   factory Flashcard.fromMap(Map<String, Object?> map) => Flashcard(
         id: (map['id'] as num).toInt(),
         deckId: (map['deck_id'] as num?)?.toInt(),
@@ -66,6 +74,7 @@ class Flashcard {
         intervalDays: (map['interval_days'] as num?)?.toInt() ?? 0,
         repetitions: (map['repetitions'] as num?)?.toInt() ?? 0,
         nextReviewAt: map['next_review_at'] as String?,
+        kind: (map['card_kind'] as String?) ?? 'text',
       );
 }
 
@@ -141,6 +150,24 @@ class FlashcardService {
   static const int maxQuality = 5;
   static const int maxIntervalDays = 365 * 2;
   static const int defaultDueLimit = 200;
+
+  /// Card kinds (schema v7 `flashcards.card_kind`).
+  static const String kindText = 'text';
+  static const String kindAudio = 'audio';
+  static const List<String> cardKinds = [kindText, kindAudio];
+
+  /// KV key (`update_state`) of the daily review goal (a plain integer
+  /// as text; 0/absent = no goal). The goal is a module setting, kept
+  /// next to the other module KV documents (prayer settings pattern).
+  static const String dailyGoalKvKey = 'flashcards.daily_goal';
+
+  /// Local-day key (`YYYY-MM-DD`) for the daily-progress table.
+  static String dayKey(DateTime at) {
+    final local = at.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${local.year.toString().padLeft(4, '0')}-${two(local.month)}-'
+        '${two(local.day)}';
+  }
 
   // --- pure SM-2 step ------------------------------------------------------
 
@@ -264,8 +291,12 @@ class FlashcardService {
     required String front,
     required String back,
     String? example,
+    String kind = kindText,
     DateTime? now,
   }) async {
+    if (!cardKinds.contains(kind)) {
+      throw ArgumentError.value(kind, 'kind', 'kind must be text|audio');
+    }
     _requireId(deckId, 'deckId');
     final trimmedFront = front.trim();
     if (trimmedFront.isEmpty) {
@@ -297,6 +328,7 @@ class FlashcardService {
       'interval_days': 0,
       'repetitions': 0,
       'next_review_at': stamp,
+      'card_kind': kind,
     });
   }
 
@@ -433,6 +465,13 @@ class FlashcardService {
       where: 'id = ?',
       whereArgs: [cardId],
     );
+    // Daily-goal progress (Phase 4): every completed review counts
+    // once towards the LOCAL day it happened on.
+    await _db.rawInsert(
+      'INSERT INTO flashcard_daily_progress (day, reviewed) VALUES (?, 1) '
+      'ON CONFLICT(day) DO UPDATE SET reviewed = reviewed + 1',
+      [dayKey(instant)],
+    );
     final updated = await getCard(cardId);
     if (updated == null) {
       throw StateError('card $cardId disappeared during review');
@@ -442,6 +481,19 @@ class FlashcardService {
       passed: quality >= 3,
       nextReviewAt: nextReviewIso,
     );
+  }
+
+  /// Reviews completed on the local day of [at] (daily-goal progress).
+  Future<int> reviewsOn(DateTime at) async {
+    final rows = await _db.query(
+      'flashcard_daily_progress',
+      columns: ['reviewed'],
+      where: 'day = ?',
+      whereArgs: [dayKey(at)],
+      limit: 1,
+    );
+    if (rows.isEmpty) return 0;
+    return (rows.first['reviewed'] as num?)?.toInt() ?? 0;
   }
 
   static void _requireId(int id, String field) {

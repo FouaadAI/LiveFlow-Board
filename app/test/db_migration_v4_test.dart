@@ -39,8 +39,8 @@ void main() {
       path: p.join(temp.path, 'liveflow.db'),
       factory: factory,
     );
-    expect(AppDatabase.schemaVersion, 6);
-    expect(await db.db.getVersion(), 6);
+    expect(AppDatabase.schemaVersion, 7);
+    expect(await db.db.getVersion(), 7);
 
     final chat = await tableInfo(db.db, 'chat_messages');
     expect(
@@ -90,7 +90,7 @@ void main() {
     await v3.close();
 
     final db = await AppDatabase.open(path: path, factory: factory);
-    expect(await db.db.getVersion(), 6);
+    expect(await db.db.getVersion(), 7);
 
     // Pre-existing data is intact.
     final diary = await db.db.query('diary_entries');

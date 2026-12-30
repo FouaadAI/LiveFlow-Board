@@ -308,6 +308,65 @@ void main() {
       expect(restored.hasPin, isFalse);
       expect(restored.locked, isFalse);
     });
+
+    test('phase 4: PIN management verifies the current PIN first',
+        () async {
+      final store = <String, String>{};
+      final lock = makeController(store);
+      await lock.setPin('1234');
+
+      expect(lock.verifyPin('1234'), isTrue);
+      expect(lock.verifyPin('0000'), isFalse);
+
+      // Wrong current PIN: nothing changes.
+      expect(
+        await lock.changePin(currentPin: '0000', newPin: '5555'),
+        isFalse,
+      );
+      expect(lock.verifyPin('1234'), isTrue);
+      expect(await lock.removePin('0000'), isFalse);
+      expect(lock.hasPin, isTrue);
+
+      // Right current PIN: change works, old PIN dies.
+      expect(
+        await lock.changePin(currentPin: '1234', newPin: '5555'),
+        isTrue,
+      );
+      expect(lock.verifyPin('1234'), isFalse);
+      expect(lock.verifyPin('5555'), isTrue);
+
+      // Removal needs the (new) current PIN too.
+      expect(await lock.removePin('5555'), isTrue);
+      expect(lock.hasPin, isFalse);
+      expect(lock.locked, isFalse);
+    });
+
+    test('phase 4: unlock throttles after 5 wrong attempts (30 s, '
+        'even the right PIN waits)', () async {
+      final store = <String, String>{};
+      var now = DateTime(2026, 12, 30, 12);
+      final lock = KidsLockController(
+        read: (key) async => store[key],
+        write: (key, value) async => store[key] = value,
+        clock: () => now,
+      );
+      await lock.setPin('1234');
+      lock.engage();
+      for (var i = 0; i < 4; i++) {
+        expect(lock.tryUnlock('0000'), isFalse);
+        expect(lock.isThrottled, isFalse);
+      }
+      expect(lock.tryUnlock('0000'), isFalse);
+      expect(lock.isThrottled, isTrue);
+      expect(lock.lockoutRemaining.inSeconds, 30);
+      // Even the correct PIN is refused during the lockout.
+      expect(lock.tryUnlock('1234'), isFalse);
+      expect(lock.locked, isTrue);
+      now = now.add(const Duration(seconds: 31));
+      expect(lock.isThrottled, isFalse);
+      expect(lock.tryUnlock('1234'), isTrue);
+      expect(lock.locked, isFalse);
+    });
   });
 
   group('A7 emergency dialer channel', () {

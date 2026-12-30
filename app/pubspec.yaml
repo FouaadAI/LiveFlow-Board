@@ -79,6 +79,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/data/cities.json
     - assets/data/i18n.json
     - assets/data/intents.json
     - assets/data/model_registry.json

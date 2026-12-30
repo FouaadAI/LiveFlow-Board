@@ -153,9 +153,13 @@ void main() {
 
     // The rates editor with its honesty lines is part of the screen.
     expect(find.text('Währungskurse (manuell)'), findsOneWidget);
-    // Manual rates — no live-rates claim anywhere.
+    // Reference/manual rates — no live-trading-rates claim anywhere
+    // (Phase 4 rewording: an optional ECB reference refresh exists,
+    // but it is still not a live rate feed).
     expect(
-      find.text('Manuelle Kurse — es gibt keine Live-Kurse in dieser App.'),
+      find.text(
+        'Referenzkurse (EZB) oder manuelle Werte — keine Live-Handelskurse.',
+      ),
       findsOneWidget,
     );
     // Seed state is labelled as default values.

@@ -164,6 +164,7 @@ class ReaderClip {
     required this.fullText,
     required this.currentSentence,
     required this.createdAt,
+    this.chapterTitle,
   });
 
   factory ReaderClip.fromRow(Map<String, Object?> row) {
@@ -176,6 +177,7 @@ class ReaderClip {
       fullText: (row['full_text'] as String?) ?? '',
       currentSentence: (row['current_sentence'] as num?)?.toInt() ?? 0,
       createdAt: (row['created_at'] as String?) ?? '',
+      chapterTitle: row['chapter_title'] as String?,
     );
   }
 
@@ -187,6 +189,10 @@ class ReaderClip {
   final String fullText;
   final int currentSentence;
   final String createdAt;
+
+  /// Chapter title this clip was taken from (schema v7), when the
+  /// clip came from a book chapter; null for pasted clips.
+  final String? chapterTitle;
 }
 
 class ClipSentence {
@@ -517,8 +523,37 @@ class ReaderService {
     for (var i = 0; i < readable.length; i++) {
       final result = await importSentences(bookId, i, readable[i].text);
       total = result.totalSentences;
+      // Phase 4 (schema v7): the chapter title is persisted too —
+      // until v7 it was extracted at import and then dropped.
+      await _conn.insert(
+        'book_chapters',
+        {
+          'book_id': bookId,
+          'chapter_index': i,
+          'title': readable[i].title,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
     }
     return (bookId: bookId, chapters: readable.length, totalSentences: total);
+  }
+
+  /// Chapter titles of a book (schema v7 `book_chapters`), keyed by
+  /// chapter index. Books imported before v7 have no rows and return
+  /// an empty map — the UI then shows no chapter heading, honestly.
+  Future<Map<int, String>> chapterTitles(int bookId) async {
+    final rows = await _conn.query(
+      'book_chapters',
+      columns: ['chapter_index', 'title'],
+      where: 'book_id = ?',
+      whereArgs: [bookId],
+      orderBy: 'chapter_index ASC',
+    );
+    return {
+      for (final row in rows)
+        (row['chapter_index'] as num).toInt():
+            (row['title'] as String?) ?? '',
+    };
   }
 
   // ---------------------------------------------------------------------
@@ -814,13 +849,15 @@ class ReaderService {
   // ---------------------------------------------------------------------
 
   /// Stores a reading clip (full text persisted; the split happens on read)
-  /// and returns its id.
+  /// and returns its id. [chapterTitle] (schema v7) records the book
+  /// chapter the clip came from, when it came from one.
   Future<int> addClip({
     required String title,
     required String fullText,
     String langCode = 'en',
     String textDir = 'ltr',
     String? sourceLabel,
+    String? chapterTitle,
   }) async {
     if (title.trim().isEmpty) {
       throw ArgumentError('title must be a non-empty string');
@@ -841,7 +878,42 @@ class ReaderService {
       'text_dir': textDir,
       'full_text': fullText,
       'created_at': _utcNowIso(),
+      'chapter_title': chapterTitle,
     });
+  }
+
+  /// Creates a clip from one chapter of an imported book: the
+  /// chapter's sentences become the clip text and the persisted
+  /// chapter title (schema v7) rides along on the clip. Throws
+  /// [ArgumentError] for an unknown book/chapter.
+  Future<int> addClipFromChapter({
+    required int bookId,
+    required int chapterIndex,
+  }) async {
+    final book = await getBook(bookId);
+    if (book == null) throw ArgumentError('unknown book id $bookId');
+    final rows = await _conn.query(
+      'book_sentences',
+      columns: ['text_content'],
+      where: 'book_id = ? AND chapter_index = ?',
+      whereArgs: [bookId, chapterIndex],
+      orderBy: 'sentence_index ASC',
+    );
+    if (rows.isEmpty) {
+      throw ArgumentError('book $bookId has no chapter $chapterIndex');
+    }
+    final titles = await chapterTitles(bookId);
+    final chapterTitle = titles[chapterIndex];
+    return addClip(
+      title: (chapterTitle != null && chapterTitle.isNotEmpty)
+          ? chapterTitle
+          : book.title,
+      fullText: rows.map((row) => (row['text_content'] as String?) ?? '').join(' '),
+      langCode: book.langCode ?? 'en',
+      textDir: book.textDir ?? 'ltr',
+      sourceLabel: book.title,
+      chapterTitle: chapterTitle,
+    );
   }
 
   Future<ReaderClip?> getClip(int clipId) async {

@@ -164,7 +164,8 @@ void main() {
       }
       final listed = await pins.pins();
       expect(listed, hasLength(scribePinMax)); // default limit = PIN_MAX
-      // All sort_order 0 -> newest (highest id) first.
+      // Inserts take descending sort_order -> newest (highest id) first,
+      // exactly the Python board's ORDER BY id DESC.
       expect(listed.first.content, 'pin 14');
       expect(listed.last.content, 'pin 3');
       final one = await pins.pins(limit: 0); // clamped up to 1
@@ -189,6 +190,34 @@ void main() {
       final listed = await fresh.pins();
       expect([for (final pin in listed) pin.content], ['c', 'a', 'b']);
       expect([for (final pin in listed) pin.sortOrder], [0, 1, 2]);
+    });
+
+    test(
+        'phase 4 alignment: a pin created after a manual reorder lands '
+        'on top and the manual order of the rest is preserved', () async {
+      final a = await pins.pinText(content: 'a');
+      final b = await pins.pinText(content: 'b');
+      final c = await pins.pinText(content: 'c');
+      // Default order is Python's id DESC (newest first).
+      expect(
+        [for (final pin in await pins.pins()) pin.content],
+        ['c', 'b', 'a'],
+      );
+      await pins.reorder([a.id, b.id, c.id]);
+      final d = await pins.pinText(content: 'd');
+      expect(d.sortOrder, -1);
+      expect(
+        [for (final pin in await pins.pins()) pin.content],
+        ['d', 'a', 'b', 'c'],
+      );
+      // Aya pins follow the same contract.
+      final aya = await pins.pinAya(
+        surah: 112,
+        ayah: 1,
+        lookup: (s, a2, l) async => (text: 'aya text', translation: null),
+      );
+      expect(aya.pin!.sortOrder, -2);
+      expect((await pins.pins()).first.content, 'aya text');
     });
 
     test('updateDisplayDim toggles and reports unknown ids', () async {

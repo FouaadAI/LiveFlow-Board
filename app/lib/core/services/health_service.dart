@@ -51,7 +51,8 @@ class HealthService {
     'focus',
   ];
 
-  /// All log types accepted by health_logs (Python LOG_TYPES).
+  /// The Python core's log types (Python LOG_TYPES) — parity list,
+  /// never extended silently.
   static const List<String> logTypes = [
     'weight',
     'workout',
@@ -61,6 +62,24 @@ class HealthService {
     'mood',
     'supplement',
     'other',
+  ];
+
+  /// App-extension log types (Phase 4 unification). The Python core
+  /// has no medication-confirmation concept in health_coach.py; the
+  /// senior medication flow (senior_mode) confirms intakes, and those
+  /// confirmations are health history. Until Phase 4 the screens wrote
+  /// them AROUND this service with direct inserts (because 'medication'
+  /// was not in [logTypes], `logs(logType: 'medication')` even threw).
+  /// Now 'medication' is a registered extension type: every write goes
+  /// through [log] and every read accepts it — ONE type registry and
+  /// ONE write path for `health_logs`.
+  static const List<String> extensionLogTypes = ['medication'];
+
+  /// Every log type [log] accepts and [logs] can filter by: the
+  /// Python parity list plus the documented app extensions.
+  static const List<String> allLogTypes = [
+    ...logTypes,
+    ...extensionLogTypes,
   ];
 
   static const int pomodoroWorkMin = 25;
@@ -272,8 +291,8 @@ class HealthService {
     int? routineId,
     String? loggedAt,
   }) async {
-    if (!logTypes.contains(logType)) {
-      throw ArgumentError('log_type must be one of $logTypes');
+    if (!allLogTypes.contains(logType)) {
+      throw ArgumentError('log_type must be one of $allLogTypes');
     }
     if (routineId != null && routineId < 1) {
       throw ArgumentError('routine_id must be >= 1 or null');
@@ -295,8 +314,8 @@ class HealthService {
     int sinceDays = 7,
     DateTime? now,
   }) async {
-    if (logType != null && !logTypes.contains(logType)) {
-      throw ArgumentError('log_type must be one of $logTypes or null');
+    if (logType != null && !allLogTypes.contains(logType)) {
+      throw ArgumentError('log_type must be one of $allLogTypes or null');
     }
     if (sinceDays < 1) throw ArgumentError('since_days must be >= 1');
     final cutoff = isoUtc((now ?? DateTime.now()).subtract(Duration(days: sinceDays)));

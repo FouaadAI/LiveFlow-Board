@@ -28,6 +28,7 @@ class AppSettings {
     this.ttsEngineOverrides = const {},
     this.blindMode = false,
     this.captionsEnabled = true,
+    this.weatherEnabled = false,
     this.seniorMode = false,
     this.readingRuler = false,
     this.readingRulerPosition = 40,
@@ -72,6 +73,15 @@ class AppSettings {
   final Map<String, String> ttsEngineOverrides;
   final bool blindMode;
   final bool captionsEnabled;
+
+  /// Optional weather line in the morning briefing (Phase 4). OFF by
+  /// default: while off, the app makes NO weather request at all.
+  /// While on, the briefing fetches the current conditions for the
+  /// prayer-location coordinates from Open-Meteo (keyless), caches
+  /// them with a timestamp, and shows the value WITH its age; offline
+  /// or failed fetches show the last cached value with its age or an
+  /// honest "unavailable" line — never an invented value.
+  final bool weatherEnabled;
 
   /// Senior start screen: when on, the app starts on the reduced,
   /// extra-large senior home (medication confirm, emergency, daily
@@ -186,6 +196,7 @@ class AppSettings {
     Map<String, String>? ttsEngineOverrides,
     bool? blindMode,
     bool? captionsEnabled,
+    bool? weatherEnabled,
     bool? seniorMode,
     bool? readingRuler,
     int? readingRulerPosition,
@@ -213,6 +224,7 @@ class AppSettings {
       ttsEngineOverrides: ttsEngineOverrides ?? this.ttsEngineOverrides,
       blindMode: blindMode ?? this.blindMode,
       captionsEnabled: captionsEnabled ?? this.captionsEnabled,
+      weatherEnabled: weatherEnabled ?? this.weatherEnabled,
       seniorMode: seniorMode ?? this.seniorMode,
       readingRuler: readingRuler ?? this.readingRuler,
       readingRulerPosition: readingRulerPosition == null
@@ -251,6 +263,7 @@ class AppSettings {
         'tts_engine_overrides': jsonEncode(ttsEngineOverrides),
         'blind_mode': blindMode.toString(),
         'captions_enabled': captionsEnabled.toString(),
+        'weather_enabled': weatherEnabled.toString(),
         'senior_mode': seniorMode.toString(),
         'reading_ruler': readingRuler.toString(),
         'reading_ruler_position': readingRulerPosition.toString(),
@@ -316,6 +329,7 @@ class AppSettings {
       ttsEngineOverrides: _decodeEngineOverrides(map['tts_engine_overrides']),
       blindMode: flag('blind_mode', false),
       captionsEnabled: flag('captions_enabled', true),
+      weatherEnabled: flag('weather_enabled', false),
       seniorMode: flag('senior_mode', false),
       readingRuler: flag('reading_ruler', false),
       readingRulerPosition: clampRulerPosition(
@@ -422,6 +436,9 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setCaptions(bool enabled) =>
       update(_value.copyWith(captionsEnabled: enabled));
+
+  Future<void> setWeatherEnabled(bool enabled) =>
+      update(_value.copyWith(weatherEnabled: enabled));
 
   Future<void> setSeniorMode(bool enabled) =>
       update(_value.copyWith(seniorMode: enabled));

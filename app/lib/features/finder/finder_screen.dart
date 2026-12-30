@@ -357,7 +357,19 @@ class _FinderScreenState extends State<FinderScreen> {
                     Card(
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
-                        title: Text(entry.item),
+                        title: Row(
+                          children: [
+                            Flexible(child: Text(entry.item)),
+                            if (entry.langCode.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              StatusPill(
+                                label: entry.langCode.toUpperCase(),
+                                color: theme.colorScheme.onSurfaceVariant,
+                                icon: Icons.language_outlined,
+                              ),
+                            ],
+                          ],
+                        ),
                         subtitle: Text(entry.place),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,

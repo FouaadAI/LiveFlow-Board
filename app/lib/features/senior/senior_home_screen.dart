@@ -102,11 +102,13 @@ class _SeniorHomeScreenState extends State<SeniorHomeScreen> {
       read: services.db.getUpdateState,
       write: services.db.setUpdateState,
       healthLog: ({required logType, note}) async {
-        await services.db.db.insert('health_logs', {
-          'log_type': logType,
-          'note': note,
-          'logged_at': HealthService.utcNowIso(),
-        });
+        // One write path for health_logs (Phase 4): through the
+        // service, which validates against the unified type registry
+        // ('medication' included as a registered extension type).
+        await HealthService(services.db.db).log(
+          logType: logType,
+          note: note,
+        );
       },
     );
     await senior.load();

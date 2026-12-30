@@ -4,6 +4,12 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Offline speech-to-text fallback (speech_to_text). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Qibla compass (Phase 4): a one-shot last-known location fix for
+         the live bearing. Requested at runtime only when the user opens
+         the Qibla screen and taps the permission button; without it the
+         compass works from the saved prayer coordinates and says so. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- Foreground service keeps pack/update downloads alive when minimized. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>

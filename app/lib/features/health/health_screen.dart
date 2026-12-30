@@ -72,19 +72,15 @@ class _HealthScreenState extends State<HealthScreen> {
     final summary = await _health.weeklySummary();
 
     // Senior mode service: KV-persisted med plan via update_state; every
-    // confirmation also lands in health_logs as log_type 'medication'
-    // (direct insert — 'medication' is not in HealthService.logTypes,
-    // which mirrors the Python LOG_TYPES, and health_logs has no CHECK
-    // constraint on log_type).
+    // confirmation also lands in health_logs as log_type 'medication',
+    // written through HealthService like every other health entry
+    // ('medication' is a registered app-extension type there since
+    // Phase 4 — no more direct inserts around the service).
     final senior = _senior ??= SeniorModeService(
       read: services.db.getUpdateState,
       write: services.db.setUpdateState,
       healthLog: ({required logType, note}) async {
-        await services.db.db.insert('health_logs', {
-          'log_type': logType,
-          'note': note,
-          'logged_at': HealthService.utcNowIso(),
-        });
+        await _health.log(logType: logType, note: note);
       },
     );
     await senior.load();
@@ -633,7 +629,8 @@ class _HealthSessionScreenState extends State<HealthSessionScreen> {
     // no pause: a completed step is already logged (progress cannot be
     // un-written) and a routine has no timer to pause — the executor
     // reports those two honestly as unsupported for this session.
-    final handle = StepSessionHandle(kind: 'health', onNext: _voiceNextStep);
+    final handle =
+        StepSessionHandle(kind: StepSessionKind.health, onNext: _voiceNextStep);
     _stepHandle = handle;
     _stepControls = AppScope.of(context).stepSessions..register(handle);
   }

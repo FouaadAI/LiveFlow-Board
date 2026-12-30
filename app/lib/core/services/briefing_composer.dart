@@ -5,9 +5,16 @@
 /// templates in the app language and meant to be READ ALOUD as well as
 /// shown. Sections without data are skipped (the Python contract:
 /// "degradiert ohne Services — leere Abschnitte statt Fehler"), never
-/// padded with invented content. There is deliberately NO weather
-/// section: offline there is no weather source, and the old static
-/// "offline" placeholder line pretended otherwise.
+/// padded with invented content.
+///
+/// Weather (Phase 4): the CS8 composer deliberately had NO weather
+/// section (offline there is no weather source, and the old static
+/// placeholder line pretended otherwise). Phase 4 adds weather as an
+/// OPT-IN online widget (Fouaad's work order): it appears only when
+/// the user enabled it (`BriefingInput.weatherRequested`), carries
+/// the fetched value WITH its age, and degrades to an explicit
+/// "unavailable" line — still never an invented or silently stale
+/// value. While the widget is off, the briefing stays fully offline.
 ///
 /// The composer is pure: data in, lines out. Texts are resolved through
 /// the injected [resolver] (key + args), exactly like the alert
@@ -17,6 +24,7 @@ library;
 
 import '../i18n/number_format.dart';
 import 'prayer_service.dart';
+import 'weather.dart';
 
 /// Everything the briefing is composed from. Assembled by the briefing
 /// screen from the real services (prayer service, user DB, senior
@@ -32,6 +40,8 @@ class BriefingInput {
     this.medsConfirmedToday = false,
     this.countdownRemaining,
     this.sleepRemaining,
+    this.weatherRequested = false,
+    this.weather,
   });
 
   final DateTime now;
@@ -55,6 +65,16 @@ class BriefingInput {
   /// True when at least one medication was due today and every due one
   /// is confirmed (the "all confirmed" line replaces the due line).
   final bool medsConfirmedToday;
+
+  /// True when the user enabled the optional weather widget. Only
+  /// then does the briefing carry a weather line at all: the fetched
+  /// [weather] value, or the honest unavailable line when [weather]
+  /// is null (offline and no usable cache).
+  final bool weatherRequested;
+
+  /// The current conditions as resolved by the weather service
+  /// (fresh fetch or timestamped cache), null when unavailable.
+  final WeatherNow? weather;
 
   /// Remaining time of the running countdown timer, if any.
   final Duration? countdownRemaining;
@@ -131,6 +151,32 @@ class BriefingComposer {
           'name': nextName,
           'time': nextClock,
         }));
+      }
+    }
+
+    // --- Weather (opt-in widget only): value WITH its age, or the
+    // honest unavailable line. Never shown while the widget is off. ---
+    if (input.weatherRequested) {
+      final weather = input.weather;
+      if (weather == null) {
+        lines.add(resolve('briefing.weather_unavailable'));
+      } else {
+        final condition = resolve(
+          'briefing.weather_${weatherConditionBucket(weather.weatherCode)}',
+        );
+        var line = resolve('briefing.weather_line', {
+          'temp': localizedDigits('${weather.temperatureC.round()}', lang),
+          'condition': condition,
+        });
+        if (!weather.isFresh(input.now)) {
+          line = '$line ${resolve('briefing.weather_stale', {
+                'hours': localizedDigits(
+                  '${weather.age(input.now).inHours}',
+                  lang,
+                ),
+              })}';
+        }
+        lines.add(line);
       }
     }
 

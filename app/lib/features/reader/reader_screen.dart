@@ -31,6 +31,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   int? _openBookId;
   ReaderPosition? _position;
+  Map<int, String> _chapterTitles = const {};
   bool _atBoundary = false;
 
   int? _openClipId;
@@ -215,12 +216,34 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Future<void> _openBook(ReaderBook book) async {
     final service = _service(context);
     final position = await service.openBook(book.id);
+    final titles = await service.chapterTitles(book.id);
     if (!mounted) return;
     setState(() {
       _openBookId = book.id;
       _position = position;
+      _chapterTitles = titles;
       _atBoundary = false;
     });
+  }
+
+  /// Saves the current chapter as a clip (Phase 4: the clip carries
+  /// the persisted chapter title).
+  Future<void> _saveChapterAsClip() async {
+    final bookId = _openBookId;
+    final position = _position;
+    if (bookId == null || position == null) return;
+    final service = _service(context);
+    try {
+      await service.addClipFromChapter(
+        bookId: bookId,
+        chapterIndex: position.chapter,
+      );
+    } on ArgumentError {
+      return;
+    }
+    if (!mounted) return;
+    showAppSnack(context, context.tr('reader.chapter_clip_saved'));
+    await _load();
   }
 
   Future<void> _navigate({required bool forward}) async {
@@ -526,6 +549,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                               leading: const Icon(Icons.content_cut_outlined),
                               title: Text(clip.title ?? ''),
                               subtitle: Text(
+                                '${(clip.chapterTitle ?? '').isNotEmpty ? '${clip.chapterTitle} · ' : ''}'
                                 '${clip.sourceLabel ?? ''} · '
                                 '${formatDateTimeForLang(clip.createdAt, AppScope.of(context).settings.lang)} · '
                                 '${t('reader.sentence_of', args: {
@@ -585,6 +609,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       color: theme.colorScheme.primary,
                     ),
                   ),
+                if (position != null &&
+                    (_chapterTitles[position.chapter] ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    _chapterTitles[position.chapter]!,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
                 const SizedBox(height: 12),
                 if (position != null && position.totalSentences > 0)
                   LinearProgressIndicator(
@@ -633,6 +665,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ),
                 ],
                 const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: position == null ? null : _saveChapterAsClip,
+                  icon: const Icon(Icons.content_cut_outlined),
+                  label: Text(t('reader.save_chapter_clip')),
+                ),
                 TextButton.icon(
                   onPressed: _closeBook,
                   icon: const Icon(Icons.close),

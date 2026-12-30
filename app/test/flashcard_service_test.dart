@@ -371,4 +371,50 @@ void main() {
       expect(await service.dueCount(now: now), 2);
     });
   });
+
+  group('Phase 4: audio cards + daily goal progress', () {
+    test('card kind persists; invalid kinds are rejected; text stays '
+        'the default', () async {
+      final deck = await service.createDeck(name: 'Audio');
+      final audioId = await service.addCard(
+        deckId: deck,
+        front: 'der Hund',
+        back: 'the dog',
+        kind: FlashcardService.kindAudio,
+      );
+      final textId = await service.addCard(
+        deckId: deck,
+        front: 'die Katze',
+        back: 'the cat',
+      );
+      expect((await service.getCard(audioId))!.isAudio, isTrue);
+      expect((await service.getCard(audioId))!.kind, 'audio');
+      expect((await service.getCard(textId))!.isAudio, isFalse);
+      expect(
+        () => service.addCard(
+          deckId: deck,
+          front: 'x',
+          back: 'y',
+          kind: 'video',
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('every review counts once towards its local day', () async {
+      final deck = await service.createDeck(name: 'Goal');
+      final a = await service.addCard(deckId: deck, front: 'a', back: 'a');
+      final b = await service.addCard(deckId: deck, front: 'b', back: 'b');
+      final today = DateTime(2026, 12, 30, 10, 30);
+      final tomorrow = DateTime(2026, 12, 31, 9, 0);
+      expect(await service.reviewsOn(today), 0);
+      await service.reviewCard(cardId: a, quality: 4, now: today);
+      await service.reviewCard(cardId: b, quality: 2, now: today);
+      expect(await service.reviewsOn(today), 2);
+      expect(await service.reviewsOn(tomorrow), 0);
+      await service.reviewCard(cardId: a, quality: 5, now: tomorrow);
+      expect(await service.reviewsOn(tomorrow), 1);
+      expect(await service.reviewsOn(today), 2);
+    });
+  });
 }

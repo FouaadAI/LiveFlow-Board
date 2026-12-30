@@ -135,14 +135,94 @@ class _KidsScreenState extends State<KidsScreen> {
     final services = AppScope.of(context);
     final lock = services.kidsLock;
     final t = context.tr;
+    if (lock.isThrottled) {
+      showAppSnack(
+        context,
+        t('kids.lock_throttled', args: {
+          'seconds': '${lock.lockoutRemaining.inSeconds + 1}',
+        }),
+      );
+      return;
+    }
     final pin = await _askPin(title: t('kids.lock_enter_pin'));
     if (pin == null || !mounted) return;
     if (lock.tryUnlock(pin)) {
       if (!mounted) return;
       setState(() {});
       if (popAfter) Navigator.of(context).pop();
+    } else if (lock.isThrottled) {
+      showAppSnack(
+        context,
+        t('kids.lock_throttled', args: {
+          'seconds': '${lock.lockoutRemaining.inSeconds + 1}',
+        }),
+      );
     } else {
       showAppSnack(context, t('kids.lock_wrong'));
+    }
+  }
+
+  /// Parent PIN management (Phase 4): change or remove the kids PIN —
+  /// its own management, separate from the guest PIN. Both flows ask
+  /// for the CURRENT PIN first; the controller verifies it before
+  /// anything changes.
+  Future<void> _managePin() async {
+    final services = AppScope.of(context);
+    final lock = services.kidsLock;
+    final t = context.tr;
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(t('kids.pin_manage')),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(dialogContext).pop('change'),
+            child: ListTile(
+              leading: const Icon(Icons.pin_outlined),
+              title: Text(t('kids.pin_change')),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(dialogContext).pop('remove'),
+            child: ListTile(
+              leading: const Icon(Icons.remove_circle_outline),
+              title: Text(t('kids.pin_remove')),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (action == null || !mounted) return;
+    final current = await _askPin(title: t('kids.pin_current'));
+    if (current == null || !mounted) return;
+    if (!lock.verifyPin(current)) {
+      showAppSnack(context, t('kids.lock_wrong'));
+      return;
+    }
+    if (action == 'change') {
+      final next = await _askPin(title: t('kids.lock_set_pin'));
+      if (next == null || !mounted) return;
+      try {
+        final changed = await lock.changePin(
+          currentPin: current,
+          newPin: next,
+        );
+        if (!mounted) return;
+        showAppSnack(
+          context,
+          t(changed ? 'kids.pin_changed' : 'kids.lock_wrong'),
+        );
+      } on ArgumentError {
+        if (mounted) showAppSnack(context, t('guest.pin_hint'));
+      }
+    } else {
+      final removed = await lock.removePin(current);
+      if (!mounted) return;
+      setState(() {});
+      showAppSnack(
+        context,
+        t(removed ? 'kids.pin_removed' : 'kids.lock_wrong'),
+      );
     }
   }
 
@@ -334,6 +414,12 @@ class _KidsScreenState extends State<KidsScreen> {
       appBar: AppBar(
         title: Text(t('kids.title')),
         actions: [
+          if (services.kidsLock.hasPin && !services.kidsLock.locked)
+            IconButton(
+              tooltip: t('kids.pin_manage'),
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              onPressed: _managePin,
+            ),
           IconButton(
             tooltip: t(services.kidsLock.locked ? 'kids.lock_exit' : 'kids.lock'),
             icon: Icon(

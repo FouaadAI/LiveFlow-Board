@@ -29,6 +29,55 @@ void main() {
     } catch (_) {}
   });
 
+  group('phase 4 stroke smoothing + width feedback (smoothStroke)', () {
+    test('empty and single-point strokes stay stable', () {
+      expect(smoothStroke(const []), isEmpty);
+      final single = smoothStroke(const [KidsPoint(10, 10)]);
+      expect(single, hasLength(1));
+      expect(single.single.widthFactor, maxStrokeWidthFactor);
+    });
+
+    test('jitter points collapse; endpoints stay exact', () {
+      final samples = smoothStroke(const [
+        KidsPoint(0, 0),
+        KidsPoint(0.5, 0.5),
+        KidsPoint(1, 1),
+        KidsPoint(50, 0),
+        KidsPoint(100, 0),
+      ]);
+      expect(samples.first.point, const KidsPoint(0, 0));
+      expect(samples.last.point, const KidsPoint(100, 0));
+      expect(samples.length, lessThan(5));
+    });
+
+    test('slow drawing is thick, fast drawing is thin', () {
+      final slow = smoothStroke(const [
+        KidsPoint(0, 0),
+        KidsPoint(3, 0),
+        KidsPoint(6, 0),
+      ]);
+      final fast = smoothStroke(const [
+        KidsPoint(0, 0),
+        KidsPoint(60, 0),
+        KidsPoint(120, 0),
+      ]);
+      expect(slow[1].widthFactor, greaterThan(fast[1].widthFactor));
+      expect(fast[1].widthFactor, closeTo(minStrokeWidthFactor, 1e-9));
+      expect(slow[1].widthFactor, lessThanOrEqualTo(maxStrokeWidthFactor));
+      expect(slow[1].widthFactor, greaterThan(minStrokeWidthFactor));
+    });
+
+    test('interior points are averaged (corner rounding)', () {
+      final samples = smoothStroke(const [
+        KidsPoint(0, 0),
+        KidsPoint(10, 10),
+        KidsPoint(20, 0),
+      ]);
+      // (0*1 + 10*2 + 20) / 4 = 10, (0 + 20 + 0) / 4 = 5.
+      expect(samples[1].point, const KidsPoint(10, 5));
+    });
+  });
+
   group('validation (Python ValueError -> ArgumentError)', () {
     setUp(() => service.enter());
 

@@ -163,6 +163,69 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('phase 4: a typo finds the entry as fuzzy, ranked below real '
+        'word matches', () async {
+      await finder.remember(item: 'Reisepass', place: 'blaue Mappe');
+      await finder.remember(item: 'Passfoto', place: 'Schublade');
+
+      // One wrong letter (not a substring): the typo tier finds
+      // Reisepass as a fuzzy hit.
+      final typo = await finder.where('Reisepax');
+      expect(typo.kind, FinderMatchKind.fuzzy);
+      expect(typo.entry!.item, 'Reisepass');
+
+      // Transposed letters are one Damerau step away.
+      final swapped = await finder.where('Reiseapss');
+      expect(swapped.kind, FinderMatchKind.fuzzy);
+      expect(swapped.entry!.item, 'Reisepass');
+
+      // A substring query still outranks the typo tier: "Pass" is a
+      // real substring of both, Reisepass wins by the longer overlap
+      // rule (same score class, then most recently updated first).
+      final partial = await finder.where('Pass');
+      expect(partial.kind, FinderMatchKind.fuzzy);
+      expect(partial.matches.map((e) => e.item),
+          containsAll(['Reisepass', 'Passfoto']));
+
+      // A word far from everything stays unknown.
+      final unknown = await finder.where('Winterreifen');
+      expect(unknown.kind, FinderMatchKind.unknown);
+    });
+
+    test('phase 4: Damerau-Levenshtein distances are exact', () {
+      expect(QuickFinderService.damerauLevenshtein('pass', 'pass'), 0);
+      expect(QuickFinderService.damerauLevenshtein('pas', 'pass'), 1);
+      expect(QuickFinderService.damerauLevenshtein('psas', 'pass'), 1);
+      expect(QuickFinderService.damerauLevenshtein('pxss', 'pass'), 1);
+      expect(QuickFinderService.damerauLevenshtein('hund', 'katze'), 5);
+      expect(QuickFinderService.damerauLevenshtein('', 'ab'), 2);
+    });
+
+    test('phase 4: utterances are language-tagged (heuristic), the tag '
+        'survives and never filters', () async {
+      final de = await finder.rememberUtterance(
+        'Merke: Reisepass in der blauen Mappe',
+      );
+      expect(de!.langCode, 'de');
+      final en = await finder.rememberUtterance(
+        'Remember: keys in the kitchen drawer',
+      );
+      expect(en!.langCode, 'en');
+      final ar = await finder.rememberUtterance(
+        'تذكر: جواز السفر في الحقيبة الزرقاء',
+      );
+      expect(ar!.langCode, 'ar');
+      // Field-based remember without a language keeps the tag empty,
+      // and a language-less upsert does not erase a known tag.
+      final manual = await finder.remember(item: 'Brille', place: 'Bad');
+      expect(manual.langCode, '');
+      final reRemembered =
+          await finder.remember(item: 'Reisepass', place: 'Schreibtisch');
+      expect(reRemembered.langCode, 'de');
+      expect(QuickFinderService.detectUtteranceLang(''), '');
+      expect(QuickFinderService.detectUtteranceLang('أين المفتاح'), 'ar');
+    });
   });
 
   group('Quick notes (separate from the diary)', () {

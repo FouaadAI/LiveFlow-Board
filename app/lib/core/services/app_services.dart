@@ -43,6 +43,9 @@ import 'intent_actions.dart';
 import 'notification_scheduler.dart';
 import 'panic_stop.dart';
 import 'prayer_service.dart';
+import 'currency_rates.dart';
+import 'qibla.dart';
+import 'weather.dart';
 import 'senior_mode.dart';
 import 'step_session.dart';
 import 'timer_service.dart';
@@ -114,6 +117,9 @@ class AppServices {
     required sqflite.DatabaseFactory? dbFactory,
     required this.deviceProbe,
     required this.dialer,
+    required this.compass,
+    required this.weatherPort,
+    required this.exchangeRatePort,
     required this.deviceSpecs,
     required this.registry,
     required this.compatibility,
@@ -160,6 +166,17 @@ class AppServices {
 
   /// System-dialer opener for the emergency contact (A7).
   final PhoneDialer dialer;
+
+  /// Location + compass port for the Qibla compass (Phase 4).
+  final CompassPort compass;
+
+  /// Current-conditions port for the optional briefing weather
+  /// (Phase 4; only ever called while the user enabled the widget).
+  final WeatherPort weatherPort;
+
+  /// Reference-rate port for the calculator's explicit refresh tap
+  /// (Phase 4; only ever called from that tap).
+  final ExchangeRatePort exchangeRatePort;
   DeviceSpecs deviceSpecs;
   final ModelRegistry registry;
   final ModelCompatibilityEngine compatibility;
@@ -271,6 +288,9 @@ class AppServices {
     sqflite.DatabaseFactory? dbFactory,
     DeviceProbe? deviceProbe,
     PhoneDialer? dialer,
+    CompassPort? compass,
+    WeatherPort? weatherPort,
+    ExchangeRatePort? exchangeRatePort,
     DownloadManager? downloadManager,
     UpdateService? updateService,
     TtsBackend? tts,
@@ -542,6 +562,9 @@ class AppServices {
       dbFactory: dbFactory,
       deviceProbe: probe,
       dialer: dialer ?? MethodChannelPhoneDialer(),
+      compass: compass ?? MethodChannelCompassPort(),
+      weatherPort: weatherPort ?? OpenMeteoWeatherPort(),
+      exchangeRatePort: exchangeRatePort ?? EcbExchangeRatePort(),
       deviceSpecs: specs,
       registry: registry,
       compatibility: compatibility,

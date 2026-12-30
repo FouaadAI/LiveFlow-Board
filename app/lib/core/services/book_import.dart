@@ -24,8 +24,8 @@ import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 
 /// One imported chapter: its title (from the document's own heading, may
-/// be empty) and its plain text. Only the chapter split is persisted by
-/// the reader (its tables have no chapter-title column).
+/// be empty) and its plain text. Since schema v7 the reader persists
+/// the title too (`book_chapters`, Phase 4).
 class ImportedChapter {
   const ImportedChapter({required this.title, required this.text});
 

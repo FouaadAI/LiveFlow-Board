@@ -472,17 +472,45 @@ class _KidsCanvasPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
 
+    // Phase 4 stroke feedback: drawing tools render through
+    // smoothStroke — smoothed points with a speed-based width per
+    // segment (slow = thick, fast = thin), drawn segment by segment
+    // with round caps so the joins stay round. The eraser keeps its
+    // fixed width (a tapering eraser would leave streaks).
+    void drawSmoothed(double baseWidth, double alpha, {double blur = 0}) {
+      final samples = smoothStroke(points);
+      if (samples.length == 1) {
+        final sample = samples.single;
+        canvas.drawCircle(
+          Offset(sample.point.x, sample.point.y),
+          baseWidth * sample.widthFactor / 2,
+          Paint()..color = color.withValues(alpha: alpha),
+        );
+        return;
+      }
+      for (var i = 1; i < samples.length; i++) {
+        final paint = strokePaint(baseWidth * samples[i].widthFactor, alpha);
+        if (blur > 0) {
+          paint.maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
+        }
+        canvas.drawLine(
+          Offset(samples[i - 1].point.x, samples[i - 1].point.y),
+          Offset(samples[i].point.x, samples[i].point.y),
+          paint,
+        );
+      }
+    }
+
     switch (stroke.tool) {
       case 'crayon':
-        drawPath(strokePaint(11, 0.5));
+        drawSmoothed(11, 0.5);
       case 'neon':
-        drawPath(strokePaint(10, 0.3)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
-        drawPath(strokePaint(5, 1.0));
+        drawSmoothed(10, 0.3, blur: 6);
+        drawSmoothed(5, 1.0);
       case 'eraser':
         drawPath(strokePaint(20, 1.0));
       default: // felt_pen
-        drawPath(strokePaint(6, 1.0));
+        drawSmoothed(6, 1.0);
     }
   }
 

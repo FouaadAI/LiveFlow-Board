@@ -11,13 +11,14 @@ import '../common/widgets.dart';
 
 /// The offline calculator of `quick_notes_calc` (Python Phase 8): one
 /// parsed input for cooking-unit conversions ("200 g in Tassen"),
-/// percentage-of ("20 % von 80"), currency conversion over MANUAL
+/// percentage-of ("20 % von 80"), currency conversion over user-owned
 /// factors (EUR pivot, ten currencies) and plain arithmetic.
 ///
-/// The currency factors are user data, never a rate feed — the app
-/// has no external provider APIs (Fouaad's rule), so the rates section
-/// says plainly that these are manual rates, shows when they were
-/// last set, and marks the shipped defaults as values to check.
+/// The currency factors are user data, never a live rate feed: the
+/// rates section shows their source and date (built-in defaults /
+/// saved by hand / ECB daily reference rates fetched on an explicit
+/// tap) and says plainly that these are reference rates, not live
+/// trading rates. The manual fallback always remains.
 class CalculatorScreen extends StatefulWidget {
   const CalculatorScreen({super.key});
 
@@ -33,6 +34,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   CurrencyRates _rates = CurrencyRates.seed;
   bool _loading = true;
   bool _listening = false;
+  bool _refreshing = false;
   CalcResult? _result;
 
   QuickNotesCalcService get _calcService =>
@@ -162,6 +164,34 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     showAppSnack(context, t('calc.rates_saved'));
   }
 
+  /// Explicit refresh tap: fetch the ECB daily reference rates and
+  /// store them as the user's factors (source 'ecb', stamped with
+  /// today). A failed fetch changes nothing and says so — the manual
+  /// factors stay in place.
+  Future<void> _refreshRates() async {
+    final services = AppScope.of(context);
+    final t = context.tr;
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      final fetched = await services.exchangeRatePort.fetchPerEur();
+      if (!mounted) return;
+      if (fetched == null) {
+        showAppSnack(context, t('calc.rates_refresh_failed'));
+        return;
+      }
+      final saved = await _calcService.saveRates(fetched, source: 'ecb');
+      if (!mounted) return;
+      setState(() {
+        _rates = saved;
+        _syncRateFields(saved);
+      });
+      showAppSnack(context, t('calc.rates_refreshed'));
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
   String _unitLabel(String unit, BuildContext context) {
     final t = context.tr;
     final key = switch (unit) {
@@ -289,15 +319,20 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                       Text(
                         updatedAt == null
                             ? t('calc.rates_defaults_note')
-                            : t('calc.rates_updated', args: {
-                                'date': localizedDigits(
-                                  updatedAt
-                                      .toLocal()
-                                      .toIso8601String()
-                                      .substring(0, 10),
-                                  services.settings.lang,
-                                ),
-                              }),
+                            : t(
+                                _rates.source == 'ecb'
+                                    ? 'calc.rates_ecb_updated'
+                                    : 'calc.rates_updated',
+                                args: {
+                                  'date': localizedDigits(
+                                    updatedAt
+                                        .toLocal()
+                                        .toIso8601String()
+                                        .substring(0, 10),
+                                    services.settings.lang,
+                                  ),
+                                },
+                              ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -332,13 +367,21 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                             ],
                           ),
                         ),
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: FilledButton.icon(
-                          onPressed: _saveRates,
-                          icon: const Icon(Icons.save_outlined),
-                          label: Text(t('common.save')),
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _refreshing ? null : _refreshRates,
+                            icon: const Icon(Icons.refresh_outlined),
+                            label: Text(t('calc.rates_refresh')),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton.icon(
+                            onPressed: _saveRates,
+                            icon: const Icon(Icons.save_outlined),
+                            label: Text(t('common.save')),
+                          ),
+                        ],
                       ),
                     ],
                   ),

@@ -6,6 +6,7 @@ import '../../core/services/app_services.dart';
 import '../../core/services/briefing_composer.dart';
 import '../../core/services/prayer_service.dart';
 import '../../core/services/senior_mode.dart';
+import '../../core/services/weather.dart';
 import '../common/widgets.dart';
 import 'lists_screen.dart';
 
@@ -200,6 +201,12 @@ class _BriefingScreenState extends State<BriefingScreen> {
   List<String> _dueMeds = const [];
   bool _medsConfirmedToday = false;
 
+  // Optional weather widget (Phase 4): requested = the user's switch;
+  // the value comes from the cache-first weather service (or stays
+  // null -> the composer shows the honest unavailable line).
+  bool _weatherRequested = false;
+  WeatherNow? _weather;
+
   @override
   void initState() {
     super.initState();
@@ -242,8 +249,9 @@ class _BriefingScreenState extends State<BriefingScreen> {
     // honestly drops the prayer section instead of inventing times.
     PrayerTimes? todayTimes;
     PrayerTimes? tomorrowTimes;
+    EffectivePrayerSettings? effective;
     try {
-      final effective = await services.resolvePrayerSettings();
+      effective = await services.resolvePrayerSettings();
       const prayerService = PrayerService();
       final offset = now.timeZoneOffset.inMinutes / 60.0;
       try {
@@ -273,6 +281,23 @@ class _BriefingScreenState extends State<BriefingScreen> {
     } catch (_) {
       todayTimes = null;
       tomorrowTimes = null;
+    }
+
+    // Weather (opt-in only): while the switch is off NO request and
+    // no cache read happens — the briefing stays fully offline. While
+    // on, the cache-first service resolves fresh-or-cached values for
+    // the prayer-location coordinates.
+    final weatherRequested = services.settings.weatherEnabled;
+    WeatherNow? weather;
+    if (weatherRequested && effective != null) {
+      weather = await WeatherService(
+        port: services.weatherPort,
+        readCache: services.db.getUpdateState,
+        writeCache: services.db.setUpdateState,
+      ).current(
+        latitude: effective.latitude,
+        longitude: effective.longitude,
+      );
     }
 
     // Medication state from the senior plan (same KV document the
@@ -308,11 +333,14 @@ class _BriefingScreenState extends State<BriefingScreen> {
       _openTaskCount = openTaskCount;
       _dueMeds = dueMeds;
       _medsConfirmedToday = medsConfirmedToday;
+      _weatherRequested = weatherRequested;
+      _weather = weather;
     });
   }
 
   /// The composed briefing over the loaded inputs + the live timer
-  /// state (change-set 8): real data only, no weather, no model.
+  /// state (change-set 8): real data only, no model; weather only as
+  /// the opt-in, timestamped widget (Phase 4).
   ComposedBriefing _compose(AppServices services) {
     final lang = services.settings.lang;
     final timers = services.timers;
@@ -328,6 +356,8 @@ class _BriefingScreenState extends State<BriefingScreen> {
         countdownRemaining:
             timers.countdownActive ? timers.countdownRemaining : null,
         sleepRemaining: timers.sleepActive ? timers.sleepRemaining : null,
+        weatherRequested: _weatherRequested,
+        weather: _weather,
       ),
       resolve: (key, [args]) => services.i18n.resolve(key, lang, args: args),
       lang: lang,
@@ -476,7 +506,11 @@ class _BriefingScreenState extends State<BriefingScreen> {
           children: [
             SectionCard(
               title: t('briefing.greeting'),
-              subtitle: t('briefing.offline_note'),
+              // The note stays honest with the weather widget on: the
+              // weather line is the ONE online part of this screen.
+              subtitle: services.settings.weatherEnabled
+                  ? t('briefing.weather_note_short')
+                  : t('briefing.offline_note'),
               icon: Icons.wb_sunny_outlined,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -495,8 +529,8 @@ class _BriefingScreenState extends State<BriefingScreen> {
             // The composed briefing (change-set 8): next prayer,
             // today's appointments, open tasks, due medications and
             // running timers — real local data, read-aloud included.
-            // (No weather line: offline there is no weather source,
-            // and the old static placeholder pretended otherwise.)
+            // Plus the opt-in weather line (Phase 4) when the user
+            // enabled it below.
             SectionCard(
               title: t('briefing.today'),
               icon: Icons.today_outlined,
@@ -526,6 +560,20 @@ class _BriefingScreenState extends State<BriefingScreen> {
                       ),
                     ],
                   );
+                },
+              ),
+            ),
+            SectionCard(
+              title: t('briefing.weather_title'),
+              icon: Icons.cloud_outlined,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(t('briefing.weather_enable')),
+                subtitle: Text(t('briefing.weather_note')),
+                value: services.settings.weatherEnabled,
+                onChanged: (value) async {
+                  await services.settingsController.setWeatherEnabled(value);
+                  if (mounted) await _load();
                 },
               ),
             ),

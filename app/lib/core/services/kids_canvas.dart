@@ -39,6 +39,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show sqrt;
 import 'dart:typed_data';
 import 'dart:ui' show Color;
 
@@ -126,6 +127,80 @@ class KidsStroke {
         'points': [for (final point in points) point.toJson()],
         if (stamp != null) 'stamp': stamp,
       };
+}
+
+/// One sample of a smoothed stroke: a point plus the stroke-width
+/// FACTOR that applies at that point (Phase 4 stroke feedback).
+class StrokeSample {
+  const StrokeSample(this.point, this.widthFactor);
+
+  final KidsPoint point;
+
+  /// Multiplier on the tool's base width: slow drawing is thick
+  /// (up to [maxStrokeWidthFactor]), fast drawing thin (down to
+  /// [minStrokeWidthFactor]) — like a real felt pen.
+  final double widthFactor;
+}
+
+/// Width factor bounds for [smoothStroke].
+const double minStrokeWidthFactor = 0.45;
+const double maxStrokeWidthFactor = 1.6;
+
+/// Smooths a raw pan-point list and computes per-point width factors
+/// (Phase 4 visual stroke/swing feedback). Pure and deterministic —
+/// the canvas painter renders committed and in-progress strokes
+/// through exactly this, so the saved PNG matches what the child saw.
+///
+/// * Consecutive points closer than 1.5 logical px collapse (pan
+///   jitter never reaches the picture).
+/// * Interior points are replaced by the midpoint average of their
+///   neighbours (a light moving-average pass that rounds corners
+///   without shrinking the stroke's extent); the endpoints stay exact.
+/// * The width factor derives from the distance to the previous kept
+///   point — pan updates arrive at roughly regular intervals, so
+///   distance is the speed proxy: 0 px → [maxStrokeWidthFactor],
+///   ≥ 46 px → [minStrokeWidthFactor], linear between.
+List<StrokeSample> smoothStroke(List<KidsPoint> raw) {
+  if (raw.isEmpty) return const [];
+  final kept = <KidsPoint>[raw.first];
+  for (final point in raw.skip(1)) {
+    final last = kept.last;
+    final dx = point.x - last.x;
+    final dy = point.y - last.y;
+    if (dx * dx + dy * dy >= 2.25) kept.add(point);
+  }
+  if (kept.length == 1) {
+    return [StrokeSample(kept.single, maxStrokeWidthFactor)];
+  }
+  final samples = <StrokeSample>[];
+  for (var i = 0; i < kept.length; i++) {
+    final point = kept[i];
+    final KidsPoint smoothed;
+    if (i == 0 || i == kept.length - 1) {
+      smoothed = point;
+    } else {
+      final prev = kept[i - 1];
+      final next = kept[i + 1];
+      smoothed = KidsPoint(
+        (prev.x + point.x * 2 + next.x) / 4,
+        (prev.y + point.y * 2 + next.y) / 4,
+      );
+    }
+    final double factor;
+    if (i == 0) {
+      factor = maxStrokeWidthFactor;
+    } else {
+      final prev = kept[i - 1];
+      final dx = point.x - prev.x;
+      final dy = point.y - prev.y;
+      final distance = sqrt(dx * dx + dy * dy);
+      final t = (distance / 46).clamp(0.0, 1.0);
+      factor =
+          maxStrokeWidthFactor - t * (maxStrokeWidthFactor - minStrokeWidthFactor);
+    }
+    samples.add(StrokeSample(smoothed, factor));
+  }
+  return samples;
 }
 
 /// Result of `clearAll` (Python returns `{"ok": ..., ...}` dicts).

@@ -6,6 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.hardware.GeomagneticField
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.LocationManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
@@ -32,14 +38,22 @@ class MainActivity : FlutterActivity() {
         private const val RECORDER_CHANNEL = "com.fouaadai.liveflow/recorder"
         private const val SECURE_STORAGE_CHANNEL = "com.fouaadai.liveflow/secure_storage"
         private const val BACKGROUND_DOWNLOAD_CHANNEL = "com.fouaadai.liveflow/background_download"
+        private const val COMPASS_CHANNEL = "com.fouaadai.liveflow/compass"
         private const val REQUEST_RECORD_AUDIO = 4711
+        private const val REQUEST_LOCATION = 4712
     }
 
     private var audioPlayer: AudioPlayerController? = null
     private var ttsAudioPlayer: AudioPlayerController? = null
     private var audioRecorder: AudioRecorderController? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingLocationPermissionResult: MethodChannel.Result? = null
     private var secureTokenStore: SecureTokenStore? = null
+
+    // Qibla compass: the rotation-vector listener lives only while the
+    // Dart side listens on the compass EventChannel.
+    private var compassListener: SensorEventListener? = null
+    private var compassAccuracy: Int = SensorManager.SENSOR_STATUS_UNRELIABLE
 
     // Streaming chat: generation runs on this single background thread so
     // the UI thread stays free and the user can cancel; events are posted
@@ -65,6 +79,46 @@ class MainActivity : FlutterActivity() {
                             result.success(readDeviceSpecs())
                         } catch (error: Exception) {
                             result.error("DEVICE_PROBE_FAILED", error.message, null)
+                        }
+                    }
+                    // Qibla compass support (Phase 4): sensor presence,
+                    // location permission and the freshest last-known
+                    // fix. Everything degrades as DATA (false / null) —
+                    // the Dart side owns the honest state model and
+                    // never gets a fabricated position.
+                    "compassAvailable" -> {
+                        val sensorManager =
+                            getSystemService(Context.SENSOR_SERVICE) as SensorManager
+                        result.success(
+                            sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null,
+                        )
+                    }
+                    "hasLocationPermission" -> {
+                        result.success(hasLocationPermission())
+                    }
+                    "requestLocationPermission" -> {
+                        when {
+                            hasLocationPermission() -> result.success(true)
+                            pendingLocationPermissionResult != null ->
+                                result.success(false)
+                            else -> {
+                                pendingLocationPermissionResult = result
+                                ActivityCompat.requestPermissions(
+                                    this,
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                    ),
+                                    REQUEST_LOCATION,
+                                )
+                            }
+                        }
+                    }
+                    "getLocationFix" -> {
+                        try {
+                            result.success(readLastKnownFix())
+                        } catch (error: Exception) {
+                            result.error("LOCATION_FAILED", error.message, null)
                         }
                     }
                     // Opens the SYSTEM dialer with the number prefilled
@@ -96,6 +150,126 @@ class MainActivity : FlutterActivity() {
         configureRecorderChannel(MethodChannel(messenger, RECORDER_CHANNEL))
         configureSecureStorageChannel(MethodChannel(messenger, SECURE_STORAGE_CHANNEL))
         configureBackgroundDownloadChannel(MethodChannel(messenger, BACKGROUND_DOWNLOAD_CHANNEL))
+        configureCompassChannel(EventChannel(messenger, COMPASS_CHANNEL))
+    }
+
+    private fun hasLocationPermission(): Boolean {
+        return ActivityCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ActivityCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /// The freshest last-known fix across providers, or null when there
+    /// is no permission or no fix was ever recorded. One-shot read —
+    /// no listener is registered, so nothing here can block or drain;
+    /// the fix's timestamp travels with it and the UI shows its age.
+    private fun readLastKnownFix(): Map<String, Any>? {
+        if (!hasLocationPermission()) return null
+        val locationManager =
+            getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        var best: android.location.Location? = null
+        for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+            try {
+                val candidate = locationManager.getLastKnownLocation(provider)
+                if (candidate != null && (best == null || candidate.time > best.time)) {
+                    best = candidate
+                }
+            } catch (error: Exception) {
+                // Provider disabled/unavailable: the other one may work.
+            }
+        }
+        val fix = best ?: return null
+        return mapOf(
+            "latitude" to fix.latitude,
+            "longitude" to fix.longitude,
+            "accuracyMeters" to if (fix.hasAccuracy()) fix.accuracy.toDouble() else null,
+            "timeMs" to fix.time,
+        )
+    }
+
+    /// Live compass headings from TYPE_ROTATION_VECTOR. Emits the
+    /// heading relative to TRUE north when the listen arguments carry
+    /// the coordinates (declination via GeomagneticField), otherwise
+    /// the magnetic heading with `trueNorth=false` — the Dart side
+    /// labels it honestly either way. Accuracy events are forwarded
+    /// verbatim (mapped to words) so magnetic disturbance is visible.
+    private fun configureCompassChannel(channel: EventChannel) {
+        channel.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                val sensorManager =
+                    getSystemService(Context.SENSOR_SERVICE) as SensorManager
+                val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+                if (sensor == null || events == null) {
+                    events?.error("COMPASS_UNAVAILABLE", "no rotation vector sensor", null)
+                    return
+                }
+                val args = arguments as? Map<*, *>
+                val lat = (args?.get("latitude") as? Number)?.toDouble()
+                val lon = (args?.get("longitude") as? Number)?.toDouble()
+                val listener = object : SensorEventListener {
+                    override fun onSensorChanged(event: SensorEvent) {
+                        compassAccuracy = event.accuracy
+                        val rotationMatrix = FloatArray(9)
+                        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                        val orientation = FloatArray(3)
+                        SensorManager.getOrientation(rotationMatrix, orientation)
+                        var heading = Math.toDegrees(orientation[0].toDouble())
+                        var trueNorth = false
+                        if (lat != null && lon != null) {
+                            val declination = GeomagneticField(
+                                lat.toFloat(),
+                                lon.toFloat(),
+                                0f,
+                                System.currentTimeMillis(),
+                            ).declination.toDouble()
+                            heading += declination
+                            trueNorth = true
+                        }
+                        heading = (heading + 360.0) % 360.0
+                        val payload = mapOf(
+                            "headingDeg" to heading,
+                            "trueNorth" to trueNorth,
+                            "accuracy" to accuracyName(compassAccuracy),
+                        )
+                        mainHandler.post {
+                            try {
+                                events.success(payload)
+                            } catch (_: Throwable) {
+                                // Listener went away mid-event.
+                            }
+                        }
+                    }
+
+                    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                        compassAccuracy = accuracy
+                    }
+                }
+                compassListener = listener
+                sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            }
+
+            override fun onCancel(arguments: Any?) {
+                val sensorManager =
+                    getSystemService(Context.SENSOR_SERVICE) as SensorManager
+                compassListener?.let { sensorManager.unregisterListener(it) }
+                compassListener = null
+            }
+        })
+    }
+
+    private fun accuracyName(accuracy: Int): String {
+        return when (accuracy) {
+            SensorManager.SENSOR_STATUS_UNRELIABLE -> "unreliable"
+            SensorManager.SENSOR_STATUS_ACCURACY_LOW -> "low"
+            SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "medium"
+            SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "high"
+            else -> "unknown"
+        }
     }
 
     private fun configureAiChannel(channel: MethodChannel) {
@@ -449,6 +623,13 @@ class MainActivity : FlutterActivity() {
             pendingPermissionResult?.success(granted)
             pendingPermissionResult = null
         }
+        if (requestCode == REQUEST_LOCATION) {
+            val granted = grantResults.any {
+                it == PackageManager.PERMISSION_GRANTED
+            }
+            pendingLocationPermissionResult?.success(granted)
+            pendingLocationPermissionResult = null
+        }
     }
 
     private fun configureSecureStorageChannel(channel: MethodChannel) {
@@ -504,6 +685,12 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        compassListener?.let {
+            val sensorManager =
+                getSystemService(Context.SENSOR_SERVICE) as SensorManager
+            sensorManager.unregisterListener(it)
+        }
+        compassListener = null
         audioRecorder?.cancel()
         audioRecorder = null
         audioPlayer?.release()

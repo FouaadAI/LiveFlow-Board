@@ -11,6 +11,7 @@ class FinderEntry {
     required this.place,
     required this.createdAt,
     required this.updatedAt,
+    this.langCode = '',
   });
 
   factory FinderEntry.fromRow(Map<String, Object?> row) => FinderEntry(
@@ -19,6 +20,7 @@ class FinderEntry {
         place: (row['place'] as String?) ?? '',
         createdAt: (row['created_at'] as String?) ?? '',
         updatedAt: (row['updated_at'] as String?) ?? '',
+        langCode: (row['lang_code'] as String?) ?? '',
       );
 
   final int id;
@@ -26,6 +28,14 @@ class FinderEntry {
   final String place;
   final String createdAt;
   final String updatedAt;
+
+  /// Language tag of the entry (schema v7): the language its
+  /// remember-utterance was spoken/typed in — 'de' | 'en' | 'ar' from
+  /// [QuickFinderService.detectUtteranceLang] (a documented heuristic)
+  /// or an explicitly passed tag. '' when the entry predates v7 or no
+  /// language could be attributed. Display-only: it never filters or
+  /// hides entries.
+  final String langCode;
 }
 
 /// How a [QuickFinderService.where] lookup resolved — the Python
@@ -84,6 +94,7 @@ class QuickFinderService {
     'place',
     'created_at',
     'updated_at',
+    'lang_code',
   ];
 
   static String _utcNowIso() {
@@ -145,16 +156,105 @@ class QuickFinderService {
   static List<String> _tokens(String key) =>
       key.split(' ').where((token) => token.isNotEmpty).toList();
 
+  /// Edit-distance tolerance for the typo tier, by token length:
+  /// short words forgive one slip, longer words two.
+  static int _typoThreshold(int length) => length <= 4 ? 1 : 2;
+
+  /// The smallest Damerau–Levenshtein distance (optimal string
+  /// alignment: insertion, deletion, substitution and one adjacent
+  /// transposition) between any query token and any entry token that
+  /// lies within the token's tolerance — or null when no token pair
+  /// is close enough. Whole-key comparison is the single-token case.
+  static int? _bestTypoDistance(String queryKey, String entryKey) {
+    int? best;
+    for (final queryToken in _tokens(queryKey)) {
+      for (final entryToken in _tokens(entryKey)) {
+        if (queryToken == entryToken) continue;
+        final threshold = _typoThreshold(
+          queryToken.length > entryToken.length
+              ? queryToken.length
+              : entryToken.length,
+        );
+        final distance = damerauLevenshtein(queryToken, entryToken);
+        if (distance <= threshold && (best == null || distance < best)) {
+          best = distance;
+        }
+      }
+    }
+    return best;
+  }
+
+  /// Damerau–Levenshtein distance (optimal string alignment variant).
+  static int damerauLevenshtein(String a, String b) {
+    final m = a.length;
+    final n = b.length;
+    if (m == 0) return n;
+    if (n == 0) return m;
+    var prevPrev = List<int>.generate(n + 1, (j) => j);
+    var prev = List<int>.generate(n + 1, (j) => j);
+    for (var i = 1; i <= m; i++) {
+      final current = List<int>.filled(n + 1, 0);
+      current[0] = i;
+      for (var j = 1; j <= n; j++) {
+        final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+        var value = [
+          prev[j] + 1, // deletion
+          current[j - 1] + 1, // insertion
+          prev[j - 1] + cost, // substitution / match
+        ].reduce((x, y) => x < y ? x : y);
+        if (i > 1 &&
+            j > 1 &&
+            a[i - 1] == b[j - 2] &&
+            a[i - 2] == b[j - 1]) {
+          final transposed = prevPrev[j - 2] + 1;
+          if (transposed < value) value = transposed;
+        }
+        current[j] = value;
+      }
+      prevPrev = prev;
+      prev = current;
+    }
+    return prev[n];
+  }
+
+  /// Heuristic language of an utterance in the module's three
+  /// languages (Phase 4 language tags): Arabic script → 'ar'; German
+  /// markers (umlauts/ß or the module's German trigger words) → 'de';
+  /// everything else → 'en'. A HEURISTIC, documented as such — it
+  /// tags entries for display, it never routes or filters anything.
+  static String detectUtteranceLang(String utterance) {
+    final text = utterance.trim();
+    if (text.isEmpty) return '';
+    for (final rune in text.runes) {
+      if ((rune >= 0x0600 && rune <= 0x06FF) ||
+          (rune >= 0x0750 && rune <= 0x077F)) {
+        return 'ar';
+      }
+    }
+    final lower = text.toLowerCase();
+    if (RegExp(r'[äöüß]').hasMatch(lower) ||
+        RegExp(
+          r'\b(merke|merk|notiere|speichere|wo|liegt|ist|im|auf|der|die|das)\b',
+        ).hasMatch(lower)) {
+      return 'de';
+    }
+    return 'en';
+  }
+
   // ---------------------------------------------------------------------
   // CRUD + upsert
   // ---------------------------------------------------------------------
 
   /// Python `remember(item, place)`: stores where [item] is. Storing
   /// the same item again (same normalized key) updates its place —
-  /// one row per item, never a duplicate.
+  /// one row per item, never a duplicate. [langCode] (Phase 4) tags
+  /// the entry with the utterance's language; on an upsert it only
+  /// overwrites the stored tag when non-empty, so a language-less
+  /// edit never erases a known tag.
   Future<FinderEntry> remember({
     required String item,
     required String place,
+    String langCode = '',
   }) async {
     final cleanItem = item.trim();
     final cleanPlace = place.trim();
@@ -186,7 +286,12 @@ class QuickFinderService {
       final id = (existing.first['id'] as num).toInt();
       await _db.update(
         'finder_items',
-        {'item': cleanItem, 'place': cleanPlace, 'updated_at': now},
+        {
+          'item': cleanItem,
+          'place': cleanPlace,
+          'updated_at': now,
+          if (langCode.isNotEmpty) 'lang_code': langCode,
+        },
         where: 'id = ?',
         whereArgs: [id],
       );
@@ -198,6 +303,7 @@ class QuickFinderService {
       'item_key': key,
       'created_at': now,
       'updated_at': now,
+      'lang_code': langCode,
     });
     return get(id);
   }
@@ -279,7 +385,9 @@ class QuickFinderService {
   /// Answers "where is X?" for the item text [query]:
   /// * exact — a stored item with the same normalized key;
   /// * fuzzy — stored items whose key contains the query key (or vice
-  ///   versa) or that share a word with it, best first;
+  ///   versa), that share a word with it, or that are a small typo
+  ///   away from it (Damerau–Levenshtein tier, ranked last), best
+  ///   first;
   /// * unknown — nothing remembered matches.
   Future<FinderLookup> where(String query) async {
     final clean = query.trim();
@@ -312,6 +420,15 @@ class QuickFinderService {
       } else {
         final shared = queryTokens.intersection(_tokens(entryKey).toSet());
         if (shared.isNotEmpty) score = shared.length * 10;
+      }
+      if (score == 0) {
+        // Typo tier (Phase 4): a small edit distance to any stored
+        // token still counts as fuzzy — ranked BELOW every substring
+        // and shared-word hit, so a typo can never outrank a real
+        // word match ("Reisepas" finds "Reisepass", but "Pass" still
+        // wins by substring).
+        final distance = _bestTypoDistance(key, entryKey);
+        if (distance != null) score = 5 - distance;
       }
       if (score > 0) scored.add((entry, score));
     }
@@ -426,10 +543,19 @@ class QuickFinderService {
 
   /// Remembers from a spoken/typed utterance ([parseRemember] +
   /// [remember]); null when the utterance is not a remember-form.
-  Future<FinderEntry?> rememberUtterance(String utterance) async {
+  /// The entry is tagged with [langCode] when given, else with the
+  /// heuristic [detectUtteranceLang] of the utterance.
+  Future<FinderEntry?> rememberUtterance(
+    String utterance, {
+    String? langCode,
+  }) async {
     final parsed = parseRemember(utterance);
     if (parsed == null) return null;
-    return remember(item: parsed.item, place: parsed.place);
+    return remember(
+      item: parsed.item,
+      place: parsed.place,
+      langCode: langCode ?? detectUtteranceLang(utterance),
+    );
   }
 
   /// Answers from a spoken/typed utterance ([parseWhere] + [where]);

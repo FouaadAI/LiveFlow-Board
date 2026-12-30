@@ -14,7 +14,7 @@ class AppDatabase {
   final Database db;
   final String path;
 
-  static const int schemaVersion = 6;
+  static const int schemaVersion = 7;
 
   static Future<AppDatabase> open({
     required String path,
@@ -31,7 +31,7 @@ class AppDatabase {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: (db, version) async {
-          await _createV6Schema(db);
+          await _createV7Schema(db);
           await _seed(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
@@ -49,6 +49,9 @@ class AppDatabase {
           }
           if (oldVersion < 6) {
             await _migrateV5ToV6(db);
+          }
+          if (oldVersion < 7) {
+            await _migrateV6ToV7(db);
           }
         },
       ),
@@ -364,6 +367,29 @@ class AppDatabase {
     return rows.isNotEmpty;
   }
 
+  static Future<bool> _columnExists(
+    DatabaseExecutor db,
+    String table,
+    String column,
+  ) async {
+    final rows = await db.rawQuery('PRAGMA table_info($table)');
+    return rows.any((row) => row['name'] == column);
+  }
+
+  /// Runs [alterSql] only when [table] exists and [column] does not —
+  /// keeps column-adding migrations idempotent and tolerant of the
+  /// partial historical schemas (see _createV7Additions).
+  static Future<void> _addColumnIfMissing(
+    DatabaseExecutor db,
+    String table,
+    String column,
+    String alterSql,
+  ) async {
+    if (!await _tableExists(db, table)) return;
+    if (await _columnExists(db, table, column)) return;
+    await db.execute(alterSql);
+  }
+
   /// Migration 2 -> 3: add the v3 tables and indices, then migrate the
   /// kids-progress JSON document (KV key `kids_progress_v1`, see
   /// core/services/kids_progress.dart) into the `kids_progress` table.
@@ -610,6 +636,82 @@ class AppDatabase {
   /// additive; no existing user data is touched.
   static Future<void> _migrateV5ToV6(DatabaseExecutor db) async {
     await _createV6Additions(db);
+  }
+
+  /// Test helper: creates the complete v6 schema (WITHOUT the v7
+  /// additions) so migration tests can build a genuine v6 database file.
+  static Future<void> createV6SchemaForTest(DatabaseExecutor db) async {
+    await _createV6Schema(db);
+  }
+
+  /// Fresh-create path for schema v7: the complete v6 schema plus the v7
+  /// additions, so a fresh database and a migrated one are identical.
+  static Future<void> _createV7Schema(DatabaseExecutor db) async {
+    await _createV6Schema(db);
+    await _createV7Additions(db);
+  }
+
+  /// Schema v7 additions (Phase 4, module depth):
+  ///
+  /// * `finder_items.lang_code` — the language tag of a remembered item
+  ///   (the language its remember-utterance was spoken in; '' when the
+  ///   entry predates v7 or no language could be attributed). The
+  ///   QuickFinder list shows it as a tag; it never filters silently.
+  /// * `reading_clips.chapter_title` — the title of the book chapter a
+  ///   clip was taken from (null for pasted/free clips).
+  /// * `book_chapters` — the chapter titles the importer extracts from
+  ///   the document's own headings (`ImportedChapter.title`) but used to
+  ///   drop, because no table carried them. One row per (book, chapter).
+  /// * `flashcards.card_kind` — 'text' (default) or 'audio': an audio
+  ///   card is reviewed by listening (its front is spoken, not shown).
+  /// * `flashcard_daily_progress` — one row per local day counting the
+  ///   reviews done that day; backs the flashcards daily goal.
+  ///
+  /// Like the v3 additions, every ALTER is guarded (table exists +
+  /// column missing): the migration chain must stay idempotent and
+  /// must tolerate the partial historical schemas the migration tests
+  /// build (a v1-era database legitimately has no `reading_clips`
+  /// table until the v2 core schema exists).
+  static Future<void> _createV7Additions(DatabaseExecutor db) async {
+    await _addColumnIfMissing(
+      db,
+      'finder_items',
+      'lang_code',
+      "ALTER TABLE finder_items ADD COLUMN lang_code TEXT NOT NULL DEFAULT ''",
+    );
+    await _addColumnIfMissing(
+      db,
+      'reading_clips',
+      'chapter_title',
+      'ALTER TABLE reading_clips ADD COLUMN chapter_title TEXT',
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS book_chapters (
+        book_id INTEGER NOT NULL,
+        chapter_index INTEGER NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (book_id, chapter_index),
+        FOREIGN KEY (book_id) REFERENCES books_library(id) ON DELETE CASCADE
+      )
+    ''');
+    await _addColumnIfMissing(
+      db,
+      'flashcards',
+      'card_kind',
+      "ALTER TABLE flashcards ADD COLUMN card_kind TEXT NOT NULL DEFAULT 'text'",
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS flashcard_daily_progress (
+        day TEXT PRIMARY KEY,
+        reviewed INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+  }
+
+  /// Migration 6 -> 7: Phase-4 additions. Purely additive; no existing
+  /// user data is touched.
+  static Future<void> _migrateV6ToV7(DatabaseExecutor db) async {
+    await _createV7Additions(db);
   }
 
   /// Test helper: creates the v1 baseline schema (core tables only).
@@ -935,6 +1037,7 @@ class AppDatabase {
     String listType = 'todo',
     String? quantity,
     String langCode = 'en',
+    String? category,
   }) {
     final now = DateTime.now().toUtc().toIso8601String();
     return db.insert('lists_items', {
@@ -944,6 +1047,7 @@ class AppDatabase {
       'is_done': 0,
       'priority': 0,
       'lang_code': langCode,
+      'category': ?category,
       'created_at': now,
       'updated_at': now,
     });
@@ -998,18 +1102,22 @@ class AppDatabase {
         orderBy: 'is_done ASC, list_type ASC, created_at DESC',
       );
 
-  /// Rewrites a list item's title and quantity text (the lists view's
-  /// edit path). Returns false for an unknown id.
+  /// Rewrites a list item's title, quantity text and supermarket
+  /// category (the lists view's edit path; Phase 4 — [category] is one
+  /// of the `shoppingCategoryKeys` or null for uncategorized, and is
+  /// always rewritten by this path). Returns false for an unknown id.
   Future<bool> updateListItem({
     required int id,
     required String title,
     String? quantity,
+    String? category,
   }) async {
     final changed = await db.update(
       'lists_items',
       {
         'title': title,
         'quantity': quantity,
+        'category': category,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       },
       where: 'id = ?',

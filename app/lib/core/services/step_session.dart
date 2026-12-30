@@ -10,6 +10,14 @@ library;
 
 import 'dart:async';
 
+/// The two step-session kinds ([StepSessionHandle.kind] values).
+/// One shared constant set for both session screens — the voice layer
+/// and any diagnostics read exactly these strings.
+abstract final class StepSessionKind {
+  static const String cooking = 'cooking';
+  static const String health = 'health';
+}
+
 /// Where a step session stands after a move (1-based [current] for display).
 class StepPosition {
   const StepPosition({
@@ -21,6 +29,16 @@ class StepPosition {
 
   final int current;
   final int total;
+
+  /// THE unified finished contract (Phase 4): true exactly when the
+  /// session has reached its end state and a further "next" cannot
+  /// move it forward — "next" at the end is an idempotent no-op that
+  /// reports the same finished position, so the voice layer announces
+  /// the session end instead of looping. The end state follows each
+  /// session's mechanics, the MEANING is one:
+  /// - cooking (positional): the cook stands on the LAST step.
+  /// - health (completion-based): every step has been completed or
+  ///   skipped (`current` advanced past the last step).
   final bool finished;
 
   /// Pause state after a pause toggle; null when the move says nothing
@@ -42,7 +60,8 @@ class StepSessionHandle {
     this.onTogglePause,
   });
 
-  /// 'health' | 'cooking' — diagnostic label only.
+  /// [StepSessionKind.cooking] | [StepSessionKind.health] — diagnostic
+  /// label only.
   final String kind;
 
   final Future<StepPosition?> Function()? onNext;

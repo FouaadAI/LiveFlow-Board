@@ -6,10 +6,13 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../core/db/content_repository.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/i18n/number_format.dart';
 import '../../core/services/adhan_catalog.dart';
 import '../../core/services/app_services.dart';
+import '../../core/services/city_directory.dart';
 import '../../core/services/prayer_service.dart';
 import '../common/widgets.dart';
+import 'qibla_screen.dart';
 
 /// Prayer times for today, calculated fully offline by [PrayerService].
 ///
@@ -39,6 +42,14 @@ class _PrayerScreenState extends State<PrayerScreen> {
   final TextEditingController _latController = TextEditingController();
   final TextEditingController _lonController = TextEditingController();
   final TextEditingController _cityController = TextEditingController();
+
+  /// Offline city directory (bundled GeoNames excerpt) + its picker
+  /// state. Null directory = the asset failed to load; the picker then
+  /// stays hidden and the raw coordinate fields remain the way in —
+  /// the search is a convenience, never the only path.
+  final TextEditingController _citySearchController = TextEditingController();
+  CityDirectory? _cityDirectory;
+  List<CityEntry> _cityResults = const [];
 
   /// Scheduler state as last read from `AppServices.scheduler`: which
   /// prayer alerts are really planned (keys `prayer.<name>.<day>`), how
@@ -77,6 +88,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
     _latController.dispose();
     _lonController.dispose();
     _cityController.dispose();
+    _citySearchController.dispose();
     super.dispose();
   }
 
@@ -102,6 +114,11 @@ class _PrayerScreenState extends State<PrayerScreen> {
       content: content,
       user: user,
     );
+    try {
+      _cityDirectory = await CityDirectory.load();
+    } catch (_) {
+      _cityDirectory = null;
+    }
     if (!mounted) return;
     setState(() {
       _contentSettings = content;
@@ -183,6 +200,26 @@ class _PrayerScreenState extends State<PrayerScreen> {
         _loading = false;
       });
     }
+  }
+
+  void _onCityQueryChanged(String query) {
+    final directory = _cityDirectory;
+    setState(() {
+      _cityResults = directory == null ? const [] : directory.search(query);
+    });
+  }
+
+  /// Fill the coordinate + city fields from a directory hit. Nothing
+  /// is saved yet — the normal settings save persists it, exactly
+  /// like a hand-typed coordinate.
+  void _pickCity(CityEntry entry) {
+    setState(() {
+      _latController.text = entry.latitude.toString();
+      _lonController.text = entry.longitude.toString();
+      _cityController.text = entry.name;
+      _citySearchController.clear();
+      _cityResults = const [];
+    });
   }
 
   Future<void> _saveSettings() async {
@@ -441,6 +478,27 @@ class _PrayerScreenState extends State<PrayerScreen> {
               icon: Icons.alarm_outlined,
               child: _alertStatusBody(context),
             ),
+            SectionCard(
+              title: t('prayer.qibla_title'),
+              icon: Icons.explore_outlined,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const QiblaScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.explore_outlined),
+                  label: Text(t('prayer.qibla_open')),
+                ),
+              ),
+            ),
           ],
           SectionCard(
             title: t('prayer.settings'),
@@ -455,6 +513,42 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (_cityDirectory != null) ...[
+                  TextField(
+                    controller: _citySearchController,
+                    decoration: InputDecoration(
+                      labelText: t('prayer.city_search'),
+                      prefixIcon: const Icon(Icons.search),
+                    ),
+                    onChanged: _onCityQueryChanged,
+                  ),
+                  if (_cityResults.isNotEmpty)
+                    Card(
+                      margin: const EdgeInsets.only(top: 4),
+                      child: Column(
+                        children: [
+                          for (final entry in _cityResults)
+                            ListTile(
+                              dense: true,
+                              title: Text(entry.label),
+                              subtitle: Text(
+                                '${entry.latitude}, ${entry.longitude} · '
+                                '${formatIntForLang(entry.population, context.lang)}',
+                              ),
+                              onTap: () => _pickCity(entry),
+                            ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(
+                    t('prayer.city_search_note'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   controller: _latController,
                   keyboardType: const TextInputType.numberWithOptions(

@@ -8,6 +8,15 @@
 /// reordering via [reorder]; [pins] therefore orders by
 /// `sort_order ASC, id DESC`.
 ///
+/// Phase-4 alignment contract with the Python board (which returns
+/// `ORDER BY id DESC`, newest first): as long as the user never
+/// reorders, the visible order is EXACTLY Python's — every insert
+/// takes `sort_order = MIN(sort_order) - 1`, so a new pin always
+/// sorts before all existing ones (newest first), tie-broken by
+/// `id DESC`. A manual [reorder] renumbers the given pins 0..n-1;
+/// pins created afterwards still land on top (Python-consistent)
+/// without disturbing the manual order of the rest.
+///
 /// Python quirks kept visible:
 /// - `pin_aya` in Python STORES `source` as `"<surah>:<ayah>\naya"`
 ///   (a literal newline + "aya" suffix in the INSERT) while RETURNING
@@ -202,6 +211,17 @@ class ScribePinsService {
         '${two(now.second)}Z';
   }
 
+  /// The `sort_order` for a newly inserted pin: one below the
+  /// current minimum (0 on an empty board), so the newest pin always
+  /// heads the board — the alignment contract in the library doc.
+  Future<int> _nextSortOrder() async {
+    final rows = await _db.rawQuery(
+      'SELECT MIN(sort_order) AS m FROM scribe_pins',
+    );
+    final min = (rows.first['m'] as num?)?.toInt();
+    return min == null ? 0 : min - 1;
+  }
+
   Future<ScribePin> _getById(int id) async {
     final rows = await _db.query(
       'scribe_pins',
@@ -258,6 +278,7 @@ class ScribePinsService {
       'source': source,
       'display_dim': displayDim ? 1 : 0,
       'created_at': _utcNowIso(),
+      'sort_order': await _nextSortOrder(),
     });
     return _getById(id);
   }
@@ -302,6 +323,7 @@ class ScribePinsService {
       'source': '$surah:$ayah',
       'display_dim': displayDim ? 1 : 0,
       'created_at': _utcNowIso(),
+      'sort_order': await _nextSortOrder(),
     });
     return PinAyaResult(ok: true, pin: await _getById(id));
   }

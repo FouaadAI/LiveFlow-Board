@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/i18n/number_format.dart';
 import '../../core/services/flashcard_service.dart';
 import '../common/widgets.dart';
 
@@ -22,6 +23,12 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
   List<FlashcardDeckSummary> _summaries = const [];
   bool _loading = true;
 
+  /// Daily goal (Phase 4): reviews done today vs. the user's goal
+  /// (0 = no goal). The goal lives in the module KV document.
+  int _dailyGoal = 0;
+  int _reviewsToday = 0;
+  static const List<int> _goalOptions = [0, 5, 10, 20, 30, 50];
+
   FlashcardService _service(BuildContext context) =>
       FlashcardService(AppScope.of(context).db.db);
 
@@ -40,13 +47,29 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
   }
 
   Future<void> _load() async {
+    final services = AppScope.of(context);
     final service = _service(context);
     final summaries = await service.deckSummaries();
+    final goalRaw =
+        await services.db.getUpdateState(FlashcardService.dailyGoalKvKey);
+    final reviewsToday = await service.reviewsOn(DateTime.now());
     if (!mounted) return;
     setState(() {
       _summaries = summaries;
       _loading = false;
+      _dailyGoal = int.tryParse(goalRaw ?? '') ?? 0;
+      _reviewsToday = reviewsToday;
     });
+  }
+
+  Future<void> _setDailyGoal(int goal) async {
+    final services = AppScope.of(context);
+    await services.db.setUpdateState(
+      FlashcardService.dailyGoalKvKey,
+      '$goal',
+    );
+    if (!mounted) return;
+    setState(() => _dailyGoal = goal);
   }
 
   Future<void> _createDeck() async {
@@ -112,6 +135,71 @@ class _FlashcardsScreenState extends State<FlashcardsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
+          SectionCard(
+            title: t('flashcards.daily_goal'),
+            icon: Icons.flag_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _dailyGoal > 0
+                      ? t('flashcards.daily_progress', args: {
+                          'done': formatIntForLang(
+                            _reviewsToday,
+                            context.lang,
+                          ),
+                          'goal': formatIntForLang(
+                            _dailyGoal,
+                            context.lang,
+                          ),
+                        })
+                      : t('flashcards.daily_progress_nogoal', args: {
+                          'done': formatIntForLang(
+                            _reviewsToday,
+                            context.lang,
+                          ),
+                        }),
+                  style: theme.textTheme.bodyLarge,
+                ),
+                if (_dailyGoal > 0) ...[
+                  const SizedBox(height: 8),
+                  LinearProgressIndicator(
+                    value: (_reviewsToday / _dailyGoal).clamp(0.0, 1.0),
+                    minHeight: 6,
+                  ),
+                  if (_reviewsToday >= _dailyGoal) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      t('flashcards.daily_goal_reached'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final option in _goalOptions)
+                      ChoiceChip(
+                        label: Text(
+                          option == 0
+                              ? t('flashcards.goal_off')
+                              : formatIntForLang(
+                                  option,
+                                  context.lang,
+                                ),
+                        ),
+                        selected: _dailyGoal == option,
+                        onSelected: (_) => _setDailyGoal(option),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
           SectionCard(
             title: t('flashcards.new_deck'),
             icon: Icons.library_add_outlined,
@@ -239,6 +327,7 @@ class _ManageCardsScreenState extends State<_ManageCardsScreen> {
   final TextEditingController _exampleController = TextEditingController();
   List<Flashcard> _cards = const [];
   bool _loading = true;
+  String _newKind = FlashcardService.kindText;
 
   FlashcardService _service(BuildContext context) =>
       FlashcardService(AppScope.of(context).db.db);
@@ -281,6 +370,7 @@ class _ManageCardsScreenState extends State<_ManageCardsScreen> {
         example: _exampleController.text.trim().isEmpty
             ? null
             : _exampleController.text.trim(),
+        kind: _newKind,
       );
     } on ArgumentError {
       if (mounted) showAppSnack(context, t('flashcards.invalid_input'));
@@ -341,6 +431,34 @@ class _ManageCardsScreenState extends State<_ManageCardsScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(
+                      value: FlashcardService.kindText,
+                      icon: const Icon(Icons.text_fields_outlined),
+                      label: Text(t('flashcards.kind_text')),
+                    ),
+                    ButtonSegment(
+                      value: FlashcardService.kindAudio,
+                      icon: const Icon(Icons.headphones_outlined),
+                      label: Text(t('flashcards.kind_audio')),
+                    ),
+                  ],
+                  selected: {_newKind},
+                  onSelectionChanged: (selection) {
+                    setState(() => _newKind = selection.first);
+                  },
+                ),
+                if (_newKind == FlashcardService.kindAudio) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    t('flashcards.kind_audio_hint'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
                 FilledButton.icon(
                   onPressed: _addCard,
                   icon: const Icon(Icons.add),
@@ -364,7 +482,11 @@ class _ManageCardsScreenState extends State<_ManageCardsScreen> {
                           for (final card in _cards)
                             ListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.credit_card_outlined),
+                              leading: Icon(
+                                card.isAudio
+                                    ? Icons.headphones_outlined
+                                    : Icons.credit_card_outlined,
+                              ),
                               title: Text(card.front),
                               subtitle: Text(
                                 card.back,
@@ -425,6 +547,23 @@ class _StudyScreenState extends State<_StudyScreen> {
       _revealed = false;
       _loading = false;
     });
+  }
+
+  /// Speak a card side in the deck's language for that side (falling
+  /// back to the app language when the deck names none).
+  Future<void> _speakSide(String text, String? lang) async {
+    final services = AppScope.of(context);
+    await services.tts.speak(text, lang: lang ?? services.settings.lang);
+  }
+
+  void _reveal() {
+    final card = _due[_index];
+    setState(() => _revealed = true);
+    if (card.isAudio) {
+      // Audio card: the answer is HEARD on reveal (the front text is
+      // shown too, so the spelling can be checked afterwards).
+      _speakSide(card.back, widget.deck.backLang);
+    }
   }
 
   Future<void> _answer(int quality) async {
@@ -510,17 +649,40 @@ class _StudyScreenState extends State<_StudyScreen> {
                     minHeight: 6,
                   ),
                   const SizedBox(height: 16),
-                  Text(
-                    t('flashcards.front'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  if (_due[_index].isAudio && !_revealed) ...[
+                    // Audio card: the front is a listening task — the
+                    // text stays hidden until the reveal.
+                    const Icon(Icons.headphones_outlined, size: 40),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: () => _speakSide(
+                        _due[_index].front,
+                        widget.deck.frontLang,
+                      ),
+                      icon: const Icon(Icons.volume_up_outlined),
+                      label: Text(t('flashcards.listen_front')),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _due[_index].front,
-                    style: theme.textTheme.headlineSmall,
-                  ),
+                    const SizedBox(height: 8),
+                    Text(
+                      t('flashcards.audio_front_hidden'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ] else ...[
+                    Text(
+                      t('flashcards.front'),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _due[_index].front,
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                  ],
                   if (_revealed) ...[
                     const Divider(height: 24),
                     Text(
@@ -546,7 +708,7 @@ class _StudyScreenState extends State<_StudyScreen> {
                   ] else ...[
                     const SizedBox(height: 16),
                     FilledButton.icon(
-                      onPressed: () => setState(() => _revealed = true),
+                      onPressed: _reveal,
                       icon: const Icon(Icons.visibility_outlined),
                       label: Text(t('flashcards.reveal')),
                     ),

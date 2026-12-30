@@ -205,7 +205,21 @@ class _QuickNotesScreenState extends State<QuickNotesScreen> {
                     Card(
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
-                        title: Text(note.text),
+                        title: Row(
+                          children: [
+                            Flexible(child: Text(note.text)),
+                            if (note.langCode.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              StatusPill(
+                                label: note.langCode.toUpperCase(),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                icon: Icons.language_outlined,
+                              ),
+                            ],
+                          ],
+                        ),
                         subtitle: Text(
                           t('quicknotes.reads', args: {
                             'count': formatIntForLang(note.readCount, lang),
