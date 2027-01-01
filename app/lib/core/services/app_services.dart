@@ -1081,9 +1081,11 @@ class AppServices {
     // Desktop expansion (privacy rules D4): on Windows the daemon is a
     // PanicStop component too — a panic command stops it (and with it,
     // from Phase 2 on, every vision lane) like any other component.
+    // panicStop() cuts the lanes first (immediate lane-level stop) and
+    // then runs the full clean daemon shutdown.
     final supervisor = daemonSupervisor;
     if (supervisor != null) {
-      panic.register('daemon', supervisor.stop);
+      panic.register('daemon', supervisor.panicStop);
     }
     return panic.stopAll();
   }

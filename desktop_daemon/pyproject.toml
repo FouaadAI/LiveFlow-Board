@@ -4,19 +4,29 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "liveflow-daemon"
-version = "0.1.0"
-description = "LiveFlow desktop daemon: loopback-only local vision/tool daemon for the LiveFlow Windows desktop shell (Phase 1 skeleton: lifecycle + auth + health/status/shutdown)."
+version = "0.2.0"
+description = "LiveFlow desktop daemon: loopback-only local vision/tool daemon for the LiveFlow Windows desktop shell (Phase 1: lifecycle + auth; Phase 2: Lane A camera + Lane B screen/ROI behind lazy vision adapters)."
 requires-python = ">=3.11"
 license = { text = "Proprietary - LiveFlow project" }
-# Phase 1 deliberately has ZERO runtime dependencies: the skeleton needs
-# nothing beyond the Python standard library (http.server). Fewer
-# dependencies = smaller supply-chain surface (plan K8). Any future
-# runtime dependency must be pinned exactly here and locked before it
-# lands; see README.md ("Dependency discipline").
+# The daemon CORE stays dependency-free (stdlib only): it starts,
+# authenticates and reports honest lane unavailability with zero
+# installs. The Phase 2 vision engines are an OPTIONAL extra, loaded
+# lazily by their adapters (vision/detector.py, vision/capture.py,
+# vision/ocr.py); without them the lanes degrade to "unavailable",
+# never to a crash. Pins are exact (plan K8) and are installed on the
+# target machine only - never required to run the core or its tests.
 dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest==8.3.4"]
+vision = [
+    "numpy==1.26.4",
+    "opencv-python-headless==4.10.0.84",
+    "openvino==2024.6.0",
+    "onnxruntime==1.20.1",
+    "mss==9.0.2",
+    "rapidocr-onnxruntime==1.4.4",
+]
 
 [project.scripts]
 liveflow-daemon = "liveflow_daemon.main:main"

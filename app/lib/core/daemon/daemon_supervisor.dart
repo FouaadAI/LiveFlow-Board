@@ -360,6 +360,27 @@ class DaemonSupervisor {
 
   // -- stop -----------------------------------------------------------------
 
+  /// PanicStop path (plan §5.5, D4): the vision lanes stop FIRST and
+  /// immediately (dedicated daemon call, short timeout, best effort),
+  /// then the full clean shutdown of [stop] runs. Registered as the
+  /// daemon component of `AppServices.panicStopAll`.
+  Future<void> panicStop() async {
+    final client = _client;
+    if (client != null &&
+        (_state == DaemonSupervisorState.running ||
+            _state == DaemonSupervisorState.unreachable)) {
+      try {
+        await client
+            .panicStopLanes()
+            .timeout(const Duration(seconds: 1));
+      } catch (_) {
+        // Best effort: the full stop below still ends the daemon
+        // (and with it every lane) even if the panic call failed.
+      }
+    }
+    await stop();
+  }
+
   /// Clean shutdown (plan §5.2(4)): ask the daemon over its own API
   /// first, wait for the process to end, and only then force-kill the
   /// process tree. Also the PanicStop path for the daemon (D4).

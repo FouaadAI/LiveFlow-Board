@@ -6,11 +6,16 @@ spricht mit dem Daemon ausschließlich über das Loopback-Protokoll in
 [`docs/liveflow_desktop_daemon.md`](../docs/liveflow_desktop_daemon.md)
 (dort steht auch die dokumentierte Architektur-Ausnahme).
 
-**Phase 1 (dieser Stand):** Lebenszyklus + Sicherheitsskelett —
-Loopback-Bind, Session-Token-Auth, `/v1/health`, `/v1/status`,
-`/v1/shutdown`, Laufzeit-Datei. Vision-Lanes folgen in Phase 2/4, die
-Tool-Registry in Phase 3. `/v1/status` meldet ehrlich
-`capabilities: {lanes: [], tools: []}`.
+**Phase 2 (dieser Stand):** Lane A (Kamera) + Lane B
+(Bildschirm/ROI) auf dem Phase-1-Skelett — Routen
+`/v1/lanes/a/start|stop`, `/v1/screen/query`, `/v1/panic`,
+WebSocket-Event-Kanal `/v1/events`, Lane-Detail im `/v1/status`.
+Die Vision-Abhängigkeiten sind ein **optionales** Extra
+(`pip install -e ".[vision]"`, exakt gepinnt): Ohne sie startet
+der Daemon normal und meldet die Lanes ehrlich als `unavailable`
+mit Grund. Das YOLO-Modell ist ein Download-Asset
+(`models/manifest.json`), **nicht** Teil des Repos.
+Benchmark-Harness: `tools/bench_lanes.py` (echte Zahlen = Laptop).
 
 ## Sicherheitsmodell (nicht verhandelbar)
 
@@ -59,7 +64,11 @@ Beenden selbst.
 | Route | Zweck |
 |---|---|
 | `GET /v1/health` | Liveness: `{status, protocol, version, uptime_s, request_id}` |
-| `GET /v1/status` | Zustand: Daemon-Infos, Degradations-Stufe 0–3, Domains, Fähigkeiten |
+| `GET /v1/status` | Zustand: Daemon-Infos, Degradations-Stufe 0–3, Domains, Fähigkeiten, Lane-Details (Phase 2) |
+| `POST /v1/lanes/a/start` / `stop` | Lane A (Kamera) explizit starten/stoppen — Default aus (D4) |
+| `POST /v1/screen/query` | Lane B: Bildschirm/ROI analysieren (Cache → OCR; VLM deaktiviert, D5) |
+| `POST /v1/panic` | PanicStop: beide Lanes sofort stoppen, Daemon läuft weiter |
+| `GET /v1/events` | WebSocket: Event-Hüllen (Domain `vision`/`system`) nach Bearer-Auth |
 | `POST /v1/shutdown` | Sauberes Selbst-Beenden |
 
 Die verbindlichen JSON-Schemas liegen in [`contracts/`](contracts/) und
@@ -75,10 +84,13 @@ python -m pytest
 
 ## Dependency-Disziplin
 
-Phase 1 hat **null Laufzeit-Abhängigkeiten** (nur stdlib) — bewusst:
-`http.server` trägt die drei Phase-1-Routen, und jede zusätzliche
-Abhängigkeit wäre Angriffs- und Wartungsfläche ohne Gegenwert
-(Plan-Regel K8). Künftige Laufzeit-Abhängigkeiten werden in
-`pyproject.toml` **exakt gepinnt** und vor dem Merge per Lockfile
-eingefroren; ungeprüfte Binaries sind verboten. Die einzige
-Dev-Abhängigkeit (`pytest==8.3.4`) ist exakt gepinnt.
+Der Daemon-Kern bleibt **stdlib-only** — auch in Phase 2. Die
+Vision-Adapter (OpenCV, OpenVINO, ONNX Runtime, mss, RapidOCR)
+sind ein exakt gepinntes optionales Extra (`vision` in
+`pyproject.toml`) und werden **lazy** importiert: Fehlen sie, sind
+die Lanes `unavailable` (Status mit Grund), der Daemon startet und
+alle Kern-Tests laufen weiter. Kamera-Frames werden nie auf Disk
+geschrieben; der Lane-B-Cache speichert nur OCR-Ergebnisse.
+Ungeprüfte Binaries sind verboten; das YOLO-Modell kommt als
+geprüfter Download nach `models/manifest.json` (SHA-256 wird beim
+ersten Laptop-Lauf fest verdrahtet).

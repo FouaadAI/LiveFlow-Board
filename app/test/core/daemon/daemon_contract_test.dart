@@ -228,5 +228,122 @@ void main() {
         isEmpty,
       );
     });
+
+    test('Phase 2: camera detection payload fits its schema', () {
+      final payload = {
+        'track_id': 3,
+        'label': 'person',
+        'direction': 'center',
+        'distance_band': 'mid',
+        'distance_m': null,
+        'confidence': 0.87,
+        'bbox_norm': [0.40, 0.30, 0.60, 0.80],
+        'event_kind': 'appeared',
+      };
+      final schema = _loadSchema('camera_detection.schema.json');
+      expect(_validate(payload, schema), isEmpty);
+      final bad = Map<String, dynamic>.of(payload)..['direction'] = 'up';
+      expect(_validate(bad, schema), isNotEmpty);
+    });
+
+    test('Phase 2: screen query request/response samples fit their schemas',
+        () {
+      final request = {
+        'type': 'screen.query',
+        'request_id': '11111111-1111-4111-8111-111111111111',
+        'mode': 'roi',
+        'roi': {'x': 10, 'y': 20, 'width': 300, 'height': 200},
+        'question': null,
+        'allow_vlm': true,
+      };
+      expect(
+        _validate(request, _loadSchema('screen_query_request.schema.json')),
+        isEmpty,
+      );
+      final response = {
+        'request_id': '11111111-1111-4111-8111-111111111111',
+        'status': 'ok',
+        'source': 'ocr',
+        'text': 'Hello',
+        'blocks': [
+          {
+            'text': 'Hello',
+            'bbox_norm': [0.0, 0.0, 0.5, 0.2],
+            'confidence': 0.9,
+          },
+        ],
+        'description': null,
+        'elapsed_ms': 42.5,
+        'cache_hit': false,
+        'engine': 'rapidocr-onnx',
+        'notes': <String>[],
+      };
+      final responseSchema = _loadSchema('screen_query_response.schema.json');
+      expect(_validate(response, responseSchema), isEmpty);
+      final bad = Map<String, dynamic>.of(response)..['source'] = 'magic';
+      expect(_validate(bad, responseSchema), isNotEmpty);
+    });
+
+    test('Phase 2: a status sample WITH lane detail validates', () {
+      final status = {
+        'status': 'ok',
+        'request_id': 'srv-9',
+        'daemon': {
+          'version': '0.2.0',
+          'pid': 4321,
+          'started_at': '2027-01-01T00:00:00.000Z',
+          'uptime_s': 42.5,
+        },
+        'degradation_level': 0,
+        'domains': ['vision', 'system'],
+        'capabilities': {
+          'lanes': ['lane_a'],
+          'tools': <String>[],
+        },
+        'lanes': {
+          'lane_a': {
+            'available': true,
+            'state': 'running',
+            'camera_on': true,
+            'engine': 'openvino',
+            'capture_engine': 'opencv',
+            'reason': null,
+            'fps_cap': 10,
+            'frames_captured': 100,
+            'frames_dropped': 2,
+            'inference_count': 98,
+            'events_emitted': 4,
+            'active_tracks': 1,
+            'metadata_history_enabled': false,
+          },
+          'lane_b': {
+            'available': false,
+            'state': 'unavailable',
+            'engine': null,
+            'reason': 'mss is not installed',
+            'vlm': 'disabled',
+            'queries': 0,
+            'busy_answers': 0,
+            'cache_entries': 0,
+            'cache_hits': 0,
+            'cache_misses': 0,
+          },
+        },
+      };
+      expect(
+        _validate(status, _loadSchema('status_response.schema.json')),
+        isEmpty,
+      );
+      // The standalone lane schemas describe the same objects.
+      final lanes = status['lanes'] as Map<String, dynamic>;
+      expect(
+        _validate(lanes['lane_a'], _loadSchema('lane_a_state.schema.json')),
+        isEmpty,
+      );
+      expect(
+        _validate(lanes['lane_b'], _loadSchema('lane_b_state.schema.json')),
+        isEmpty,
+      );
+    });
   });
 }

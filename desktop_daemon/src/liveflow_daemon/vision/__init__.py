@@ -1,5 +1,7 @@
-"""Vision primitives (capture, detector, tracker, OCR, hashing).
+"""Vision primitives (capture, detector, tracker, OCR, cache, VLM).
 
-Phase 1 ships none of these; they land with the lanes in Phases 2/4
-(plan SS7.5). No placeholder logic lives here.
+Every real engine sits behind an adapter in this package and imports
+its third-party runtime lazily; the daemon core starts - and reports
+honest unavailability - without any of them (Phase 2 dependency
+discipline, plan K8). Deterministic fakes for tests live in fakes.py.
 """

@@ -2,11 +2,14 @@
 
 Loopback-only local daemon for the LiveFlow Windows desktop shell.
 Phase 1 scope: lifecycle (bind 127.0.0.1:0, runtime file), session-token
-auth, /v1/health, /v1/status, /v1/shutdown. Vision lanes and the tool
-registry arrive in later phases (see docs/liveflow_desktop_daemon.md).
+auth, /v1/health, /v1/status, /v1/shutdown. Phase 2 adds Lane A
+(camera) and Lane B (screen/ROI) behind lazily-loaded vision adapters,
+the WebSocket event stream and /v1/panic. The tool registry arrives
+in Phase 3, the Lane C scanner in Phase 4 (see
+docs/liveflow_desktop_daemon.md).
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 #: Wire protocol version; the REST surface lives under /v1/.
 PROTOCOL_VERSION = 1

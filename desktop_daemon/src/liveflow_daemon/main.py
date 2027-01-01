@@ -16,13 +16,16 @@ import sys
 import threading
 
 from .api.server import DaemonServer
+from .lanes.manager import LaneManager
 from .runtime.config import ConfigError, DaemonConfig
 from .runtime.lifecycle import DaemonState, remove_runtime_file, write_runtime_file
 
 
-def create_server(config: DaemonConfig) -> DaemonServer:
+def create_server(config: DaemonConfig, lanes: LaneManager | None = None) -> DaemonServer:
     state = DaemonState()
-    server = DaemonServer(config, state)
+    if lanes is None:
+        lanes = LaneManager.from_env(config.runtime_dir)
+    server = DaemonServer(config, state, lanes=lanes)
     state.port = server.port
     return server
 

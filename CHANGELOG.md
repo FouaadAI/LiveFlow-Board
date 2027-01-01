@@ -6,6 +6,39 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Windows-Desktop-Erweiterung Phase 2: Lane A (Kamera) + Lane B (Bildschirm/ROI) – 2027-01-01:
+
+- **Lane A im Daemon:** Kamera-Capture (OpenCV) in einen
+  Drop-oldest-Ringpuffer (nur RAM), YOLO-n/s-ONNX-Inferenz hinter
+  einem Adapter (OpenVINO bevorzugt, ONNX-Runtime-Fallback;
+  Modell = Download-Asset, nicht im Repo), IoU-Tracker mit stabilen
+  Track-IDs, Richtung (`left|center|right` mit Hysterese) +
+  Distanzband (`near|mid|far`), 5-s-Cooldown pro Track,
+  `camera.detection`-Events (Domain `vision`) über den neuen
+  WebSocket-Kanal `/v1/events`. Kamera **Default aus** (D4): Start
+  nur per explizitem App-Befehl, permanenter Indikator in
+  Status/Tray/Panel, Frames werden **nie** auf Disk geschrieben
+  (per Test bewiesen), Metadaten-Historie nur per Opt-in-Flag.
+- **Lane B im Daemon:** On-demand-Bildschirm/ROI-Capture (mss),
+  SHA-256-Raster-Cache (SQLite, LRU 500/TTL 30 Tage, speichert nur
+  Ergebnisse), OCR-first mit RapidOCR-ONNX als Default-Adapter
+  (Windows-OCR ehrlich als nicht erreichbar gemeldet), VLM nur als
+  deaktivierter Stub mit hartem Timeout (D5). Einzel-Worker mit
+  Latest-wins-`busy`-Antwort statt Warteschlangen-Stau.
+- **Ehrliche Degradation:** Der Daemon-Kern bleibt stdlib-only;
+  die Vision-Pakete sind ein exakt gepinntes optionales Extra und
+  werden lazy importiert — ohne sie startet der Daemon und meldet
+  die Lanes als `unavailable` mit Grund.
+- **App-Seite:** `DaemonClient` um Lane-Methoden +
+  WebSocket-Events erweitert; `DaemonSupervisor.panicStop()`
+  schneidet die Lanes per `/v1/panic` **vor** dem Daemon-Shutdown
+  (in `AppServices.panicStopAll` verdrahtet); Vision-Panel in den
+  Einstellungen (nur Windows), Tray zeigt den Kamera-Zustand inkl.
+  „Kamera stoppen". Neue Verträge in `desktop_daemon/contracts/`
+  (camera.detection, Lane-Zustände, Screen-Query), beidseitig
+  getestet. Benchmark-Harness `desktop_daemon/tools/bench_lanes.py`
+  für die Laptop-Messung (FPS/OCR/Cache/RAM).
+
 Windows-Desktop-Erweiterung Phase 1: Desktop-Gerüst + Daemon-Skelett – 2027-01-01:
 
 - **Windows-Runner für `app/`** (neue Plattform, Android unverändert):

@@ -34,6 +34,21 @@ def http_request(port: int, method: str, path: str, token: str | None = None,
         return error.code, json.loads(error.read().decode("utf-8"))
 
 
+def http_post_json(port: int, path: str, body: dict | None,
+                   token: str | None = None) -> tuple[int, dict]:
+    url = f"http://127.0.0.1:{port}{path}"
+    raw = json.dumps(body).encode("utf-8") if body is not None else b""
+    req = urllib.request.Request(url, data=raw, method="POST")
+    req.add_header("Content-Type", "application/json")
+    if token is not None:
+        req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read().decode("utf-8"))
+
+
 @pytest.fixture()
 def daemon(tmp_path: Path):
     """A real DaemonServer serving on an ephemeral loopback port."""
@@ -44,6 +59,53 @@ def daemon(tmp_path: Path):
     try:
         yield server
     finally:
-        server.shutdown()
+        server.initiate_shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def make_fake_manager(tmp_path: Path, *, ocr_delay: float = 0.0,
+                      camera_fps: float = 120.0, lane_a_fps: float = 50.0,
+                      history_enabled: bool = False):
+    """A LaneManager wired to the deterministic fake adapters."""
+    from liveflow_daemon.lanes.lane_a_camera import LaneA
+    from liveflow_daemon.lanes.lane_b_screen import LaneB
+    from liveflow_daemon.lanes.manager import LaneManager
+    from liveflow_daemon.runtime.event_hub import EventHub
+    from liveflow_daemon.vision.cache import ScreenResultCache
+    from liveflow_daemon.vision.fakes import (
+        FakeCameraSource,
+        FakeDetector,
+        FakeOcrEngine,
+        FakeScreenCapture,
+    )
+    from liveflow_daemon.vision.vlm import DisabledVlm
+
+    hub = EventHub()
+    lane_a = LaneA(
+        FakeCameraSource(fps=camera_fps), FakeDetector(), hub,
+        fps_cap=lane_a_fps,
+        metadata_history_dir=tmp_path,
+        metadata_history_enabled=history_enabled,
+    )
+    lane_b = LaneB(
+        FakeScreenCapture(), FakeOcrEngine(delay_s=ocr_delay), DisabledVlm(),
+        ScreenResultCache(tmp_path / "lane_b_cache.sqlite3"),
+    )
+    return LaneManager(lane_a=lane_a, lane_b=lane_b, hub=hub)
+
+
+@pytest.fixture()
+def fake_daemon(tmp_path: Path):
+    """A DaemonServer whose lanes run on fake adapters (all available)."""
+    config = DaemonConfig(token=TEST_TOKEN, runtime_dir=tmp_path)
+    manager = make_fake_manager(tmp_path)
+    server = create_server(config, lanes=manager)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server, manager
+    finally:
+        server.initiate_shutdown()
         server.server_close()
         thread.join(timeout=5)

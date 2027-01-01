@@ -1,7 +1,8 @@
 # LiveFlow Desktop-Daemon — Protokoll-Vertrag & Architektur-Ausnahme
 
-Stand: 2027-01-01 · Status: **Phase 1 umgesetzt** (Desktop-Gerüst +
-Daemon-Skelett), auf Basis des genehmigten Architektur-Plans
+Stand: 2027-01-01 · Status: **Phase 2 umgesetzt** (Lane A Kamera +
+Lane B Bildschirm/ROI; Phase 1: Desktop-Gerüst + Daemon-Skelett),
+auf Basis des genehmigten Architektur-Plans
 (`liveflow-desktop-architektur-plan.md` im Goal-Arbeitsbereich) und
 Fouaads GO vom 2027-01-01 inkl. der Entscheidungen D1–D5.
 
@@ -104,6 +105,58 @@ Phase 1 meldet ehrlich `capabilities: {lanes: [], tools: []}` — Lanes
 kommen in Phase 2/4, die Tool-Registry in Phase 3. Unbekannte Routen
 antworten mit strukturiertem `404` (`code: "not_found"`).
 
+### Phase 2 (Lane A + Lane B)
+
+| Route | Zweck | Schema |
+|---|---|---|
+| `POST /v1/lanes/a/start` | Lane A starten (Kamera **nur** auf diesen expliziten Befehl, D4); `503 lane_unavailable` mit ehrlichem Grund, wenn Adapter/Modell fehlen | `contracts/lane_a_state.schema.json` |
+| `POST /v1/lanes/a/stop` | Lane A stoppen (idempotent) | `contracts/lane_a_state.schema.json` |
+| `POST /v1/screen/query` | Lane-B-Analyse: Body = `screen.query` (Modus `fullscreen`\|`roi`, optionale Frage); Antwort: Cache → OCR → (VLM deaktiviert) mit `source`-Angabe | `contracts/screen_query_request.schema.json`, `contracts/screen_query_response.schema.json` |
+| `POST /v1/panic` | PanicStop: stoppt beide Lanes sofort, der Daemon selbst bleibt laufen | — |
+| `GET /v1/events` | WebSocket-Upgrade (nach Bearer-Auth): Event-Hüllen (§6) als Text-Frames; Heartbeat `system.heartbeat` alle 2 s | `contracts/event_envelope.schema.json`, `contracts/camera_detection.schema.json` |
+
+`GET /v1/status` trägt ab Phase 2 zusätzlich das optionale Feld
+`lanes` mit den Detail-Zuständen beider Lanes (`lane_a_state` /
+`lane_b_state`); `capabilities.lanes` listet nur tatsächlich
+verfügbare Lanes. Fehlen die optionalen Vision-Abhängigkeiten
+(OpenCV/OpenVINO/mss/RapidOCR), startet der Daemon trotzdem und
+meldet die Lanes ehrlich als `unavailable` mit Grund — nie einen
+Crash, nie eine falsche Verfügbarkeit.
+
+**Lane A** (Plan §5.1): Capture-Thread → Drop-oldest-Ringpuffer
+(nur RAM) → Inferenz-Thread (YOLO-n/s-ONNX über OpenVINO, Fallback
+ONNX Runtime; Modell = Download-Asset aus `models/manifest.json`,
+**nicht** im Repo) → IoU-Tracker (ByteTrack-Prinzip, stabile
+`track_id`s) → `camera.detection`-Events mit Richtung
+(`left|center|right`, Hysterese), Distanzband (`near|mid|far` aus
+der Box-Fläche; `distance_m` bleibt `null`, bis eine Kalibrierung
+existiert) und 5-s-Cooldown pro Track. Frames werden **niemals**
+auf Disk geschrieben (per Test bewiesen); eine Metadaten-Historie
+existiert nur hinter dem Opt-in `LIVEFLOW_DAEMON_METADATA_HISTORY=1`
+(Default aus) und speichert ausschließlich JSON-Zeilen ohne
+Bilddaten.
+
+**Lane B** (Plan §5.2): Einzel-Worker, ein wartender Slot,
+Latest-wins (neue Anfrage ersetzt eine wartende → ehrliche
+`busy`-Antwort). Pipeline: SHA-256-Perceptual-Key über das
+herunterskalierte Raster → SQLite-Cache (LRU 500, TTL 30 Tage,
+Ziel: Treffer < 50 ms; der Cache speichert **Ergebnisse**, nie
+Bilddaten) → OCR. OCR-Auswahl (Plan-Kriterien Offline/Tempo/
+Sprachen): **RapidOCR-ONNX** ist der Default (offline, ONNX,
+mehrsprachig); die Windows-OCR-Engine wäre der schnellste Pfad,
+ist aber ohne WinRT-Bridge aus Python nicht erreichbar — der
+Adapter meldet das ehrlich als `unavailable` statt zu raten
+(erzwungen testbar via `LIVEFLOW_DAEMON_OCR_ENGINE`). Die
+VLM-Stufe ist ein **deaktivierter Stub** (D5: kein VLM vor dem
+Laptop-Benchmark) mit hartem 20-s-Timeout-Konstantenwert; Lane B
+antwortet dann mit `notes: ["vlm_disabled"]`.
+
+**Benchmark:** `desktop_daemon/tools/bench_lanes.py` misst auf dem
+Laptop Lane-A-FPS @640, Lane-B-OCR-Latenz, Cache-Treffer-Latenz und
+RAM (`--fake` prüft nur die Harness-Mechanik deterministisch).
+Die echten Zahlen sind Laptop-Schritte; ohne Vision-Extra meldet
+das Skript die Lanes ehrlich als nicht verfügbar.
+
 ## 6. Event-Hülle (Domain-Tag)
 
 Alle Events (ab Phase 2 per WebSocket, app-seitig schon heute für die
@@ -186,3 +239,25 @@ Supervisor, Protokoll und Tests bleiben gleich.
   App-Beenden“ unter Windows. Die CI baut weiterhin nur Android
   (`.github/workflows/android-build.yml`: analyze, test, APK) — ein
   Windows-CI-Build ist ein eigener, späterer Schritt.
+
+## 11. Verifikationsstand Phase 2
+
+- Daemon: pytest-Suite erweitert um Vision-Units (Ringpuffer, NMS,
+  Tracker inkl. Richtung/Bänder/Cooldown, Hash-Cache), Lane A/B
+  gegen die deterministischen Fakes (Start/Stopp, Events,
+  Busy-Verhalten, Cache-Treffer), WebSocket-Event-Kanal (Handshake,
+  Auth-Ablehnung, Heartbeat) und den Beweis „keine Datei unter dem
+  Daemon-Arbeitsverzeichnis nach einem Lane-Lauf“ (keine
+  Frame-Persistenz).
+- App: Client-Tests für die Lane-Fläche (Status-Parsing mit
+  `lanes`-Block, Lane-Start, Screen-Query-Body/Antwort,
+  `lane_unavailable`-Mapping, Panic-Route, echter WebSocket-Event-
+  Empfang), Supervisor-Test „PanicStop schneidet die Lanes VOR dem
+  Daemon-Shutdown“, Contract-Tests für alle Phase-2-Schemas,
+  Widget-Test des Vision-Panels (Indikator folgt dem Daemon-Zustand).
+- **Nicht** auf der Linux-VM verifizierbar (Laptop-Schritte): echte
+  Kamera-/Bildschirm-Pfade (OpenCV/mss), OpenVINO-/ONNX-Inferenz mit
+  dem echten YOLO-Modell, RapidOCR auf echten Screenshots, alle
+  Performance-Zahlen (FPS, OCR-Latenz, Cache-Treffer, RAM) — dafür
+  liegt `tools/bench_lanes.py` bereit. Der Windows-Build-Beweis aus
+  Phase 1 (`flutter run -d windows`) steht weiterhin aus.

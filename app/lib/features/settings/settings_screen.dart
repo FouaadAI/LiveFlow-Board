@@ -18,6 +18,7 @@ import '../../core/services/app_services.dart';
 import '../../core/services/user_backup.dart';
 import '../common/coverage_badges.dart';
 import '../common/widgets.dart';
+import '../desktop/vision_panel.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -358,6 +359,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         Text(t('settings.title'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
+        // Windows only (desktop expansion Phase 2): the vision lanes
+        // panel. Android has no daemon supervisor, so nothing is shown.
+        if (services.daemonSupervisor != null) ...[
+          VisionPanel(supervisor: services.daemonSupervisor!),
+          const SizedBox(height: 12),
+        ],
         SectionCard(
           title: t('settings.language'),
           icon: Icons.language,

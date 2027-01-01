@@ -136,6 +136,68 @@ class FakeClient implements DaemonClient {
     if (exitOnShutdown) _handle?.completeExit(0);
   }
 
+  // -- Phase 2 lane surface (scripted lane A state) ----------------------
+
+  /// Ordered record of lane-level calls: 'panic', 'lane_start',
+  /// 'lane_stop', 'shutdown' — the panic-order test asserts on this.
+  final List<String> laneCalls = [];
+  bool laneACameraOn = false;
+
+  LaneAState _laneA() => LaneAState(
+        available: true,
+        state: laneACameraOn ? 'running' : 'off',
+        cameraOn: laneACameraOn,
+        engine: 'fake',
+        captureEngine: 'fake',
+        reason: null,
+        fpsCap: 10,
+        framesCaptured: 0,
+        framesDropped: 0,
+        inferenceCount: 0,
+        eventsEmitted: 0,
+        activeTracks: 0,
+        metadataHistoryEnabled: false,
+      );
+
+  @override
+  Future<LaneAState> startLaneA() async {
+    laneCalls.add('lane_start');
+    laneACameraOn = true;
+    return _laneA();
+  }
+
+  @override
+  Future<LaneAState> stopLaneA() async {
+    laneCalls.add('lane_stop');
+    laneACameraOn = false;
+    return _laneA();
+  }
+
+  @override
+  Future<ScreenQueryResult> screenQuery(ScreenQueryRequest request) async {
+    return ScreenQueryResult(
+      requestId: request.requestId,
+      status: 'ok',
+      source: 'ocr',
+      text: 'fake',
+      blocks: const [],
+      description: null,
+      elapsedMs: 1,
+      cacheHit: false,
+      engine: 'fake-ocr',
+      notes: const [],
+    );
+  }
+
+  @override
+  Future<void> panicStopLanes() async {
+    laneCalls.add('panic');
+    laneACameraOn = false;
+  }
+
+  @override
+  Stream<DaemonEvent> events() => const Stream<DaemonEvent>.empty();
+
   @override
   void close() => closed = true;
 }
@@ -294,6 +356,23 @@ void main() {
       supervisor.dispose();
     });
 
+    test('panicStop cuts the lanes BEFORE the full daemon shutdown',
+        () async {
+      final supervisor = buildSupervisor();
+      await supervisor.start();
+      final client = clients.single;
+      await client.startLaneA();
+      expect(client.laneACameraOn, isTrue);
+      await supervisor.panicStop();
+      // The lane-level panic reached the daemon before shutdown did,
+      // the camera is off, and the daemon ended fully stopped.
+      expect(client.laneCalls, ['lane_start', 'panic']);
+      expect(client.laneACameraOn, isFalse);
+      expect(client.shutdownCalled, isTrue);
+      expect(supervisor.state, DaemonSupervisorState.stopped);
+      supervisor.dispose();
+    });
+
     test('stop force-kills a daemon that ignores the shutdown request',
         () async {
       final supervisor = buildSupervisor();
@@ -393,6 +472,24 @@ class _UnauthorizedProbeClient implements DaemonClient {
   Future<void> shutdown() async {}
 
   @override
+  Future<LaneAState> startLaneA() async =>
+      throw const DaemonException('unauthorized', 'no', statusCode: 401);
+
+  @override
+  Future<LaneAState> stopLaneA() async =>
+      throw const DaemonException('unauthorized', 'no', statusCode: 401);
+
+  @override
+  Future<ScreenQueryResult> screenQuery(ScreenQueryRequest request) async =>
+      throw const DaemonException('unauthorized', 'no', statusCode: 401);
+
+  @override
+  Future<void> panicStopLanes() async {}
+
+  @override
+  Stream<DaemonEvent> events() => const Stream<DaemonEvent>.empty();
+
+  @override
   void close() {}
 }
 
@@ -410,6 +507,24 @@ class _UnreachableProbeClient implements DaemonClient {
 
   @override
   Future<void> shutdown() async {}
+
+  @override
+  Future<LaneAState> startLaneA() async =>
+      throw const DaemonException('connection_failed', 'refused');
+
+  @override
+  Future<LaneAState> stopLaneA() async =>
+      throw const DaemonException('connection_failed', 'refused');
+
+  @override
+  Future<ScreenQueryResult> screenQuery(ScreenQueryRequest request) async =>
+      throw const DaemonException('connection_failed', 'refused');
+
+  @override
+  Future<void> panicStopLanes() async {}
+
+  @override
+  Stream<DaemonEvent> events() => const Stream<DaemonEvent>.empty();
 
   @override
   void close() {}

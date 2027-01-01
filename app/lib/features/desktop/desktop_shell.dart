@@ -44,6 +44,13 @@ class DesktopShell with WindowListener, TrayListener {
   DaemonSupervisor? _supervisor;
   StreamSubscription<DaemonSupervisorState>? _stateSubscription;
 
+  /// Phase 2: the daemon-reported camera state for the tray (D4 —
+  /// the permanent camera indicator). Null until the first successful
+  /// status read; refreshed by [_cameraRefreshTimer] while the shell
+  /// runs and after every tray action that touches Lane A.
+  bool? _cameraOn;
+  Timer? _cameraRefreshTimer;
+
   /// Human-readable note about shell pieces that failed to initialise
   /// (tray icon missing, hotkey already taken, …). Empty = all well.
   String statusNote = '';
@@ -178,6 +185,13 @@ class DesktopShell with WindowListener, TrayListener {
 
   Future<void> _initTray(String dataRoot) async {
     trayManager.addListener(this);
+    // Phase 2: poll the daemon status so the tray's camera indicator
+    // (D4) follows the real Lane A state even while the app window is
+    // hidden in the tray.
+    _cameraRefreshTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => unawaited(_refreshCameraState()),
+    );
     try {
       final iconPath = await _resolveTrayIconPath(dataRoot);
       if (iconPath == null) {
@@ -190,11 +204,42 @@ class DesktopShell with WindowListener, TrayListener {
     }
   }
 
+  String get _cameraStatusLabel => switch (_cameraOn) {
+        true => 'Kamera: AN (Lane A läuft)',
+        false => 'Kamera: aus',
+        null => 'Kamera: Status unbekannt',
+      };
+
+  /// Reads the daemon-reported camera state (never local optimism)
+  /// and refreshes the tray when it changed.
+  Future<void> _refreshCameraState() async {
+    final client = _supervisor?.client;
+    if (client == null) return;
+    try {
+      final status = await client.status();
+      final cameraOn = status.laneStates?.laneA.cameraOn;
+      if (cameraOn != null && cameraOn != _cameraOn) {
+        _cameraOn = cameraOn;
+        await _refreshTrayStatus();
+      }
+    } catch (_) {
+      // Daemon unreachable: the daemon status line already shows it;
+      // the camera state stays at its last known value.
+    }
+  }
+
   Future<void> _refreshTrayStatus() async {
     try {
       await trayManager.setToolTip('LiveFlow — $_daemonStatusLabel');
       await trayManager.setContextMenu(Menu(items: [
         MenuItem(key: 'status', label: _daemonStatusLabel, disabled: true),
+        MenuItem(
+            key: 'camera', label: _cameraStatusLabel, disabled: true),
+        MenuItem(
+          key: 'camera_stop',
+          label: 'Kamera stoppen',
+          disabled: _cameraOn != true,
+        ),
         MenuItem.separator(),
         MenuItem(key: 'show', label: 'Öffnen'),
         MenuItem(key: 'panic', label: 'PanicStop'),
@@ -217,11 +262,25 @@ class DesktopShell with WindowListener, TrayListener {
     switch (menuItem.key) {
       case 'show':
         unawaited(_showWindow());
+      case 'camera_stop':
+        unawaited(_stopCameraFromTray());
       case 'panic':
         unawaited(_panic());
       case 'quit':
         unawaited(_quit());
     }
+  }
+
+  /// Tray shortcut: stop Lane A immediately (the camera goes dark
+  /// without opening the app) and reflect the new state in the tray.
+  Future<void> _stopCameraFromTray() async {
+    try {
+      final state = await _supervisor?.client?.stopLaneA();
+      if (state != null) _cameraOn = state.cameraOn;
+    } catch (_) {
+      // Daemon unreachable — the panic item remains the hard stop.
+    }
+    await _refreshTrayStatus();
   }
 
   Future<void> _showWindow() async {
@@ -241,6 +300,7 @@ class DesktopShell with WindowListener, TrayListener {
   /// daemon over its API, waits, force-kills only as the last step),
   /// then destroy the window despite prevent-close.
   Future<void> _quit() async {
+    _cameraRefreshTimer?.cancel();
     await _supervisor?.stop();
     await _stateSubscription?.cancel();
     trayManager.removeListener(this);

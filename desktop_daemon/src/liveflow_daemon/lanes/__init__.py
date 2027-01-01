@@ -1,7 +1,8 @@
-"""Vision lanes (plan SS5.4). Phase 1 ships NO lane implementation.
+"""Vision lanes (plan SS5.4).
 
-Lane A (camera) and Lane B (screen/ROI) land in Phase 2, Lane C
-(full-screen scanner) in Phase 4. This package exists so the target
-structure from the approved plan (SS7.5) is in place; it contains no
-placeholder logic and nothing in Phase 1 imports from here.
+Phase 2 implements Lane A (camera, lane_a_camera.py) and Lane B
+(screen/ROI, lane_b_screen.py) behind the LaneManager; Lane C
+(full-screen scanner) lands in Phase 4. The lanes are isolated from
+each other and from the API layer: they communicate through the
+runtime EventHub and their status payloads only.
 """
