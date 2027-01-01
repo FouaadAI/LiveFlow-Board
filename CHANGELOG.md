@@ -6,6 +6,34 @@ Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Windows-Desktop-Erweiterung Phase 1: Desktop-Gerüst + Daemon-Skelett – 2027-01-01:
+
+- **Windows-Runner für `app/`** (neue Plattform, Android unverändert):
+  Single-Instance-Mutex im Runner, System-Tray mit Daemon-Status und
+  Kontextmenü (Öffnen, PanicStop, Beenden), ein globaler Hotkey
+  (Ctrl+Alt+L), Close-to-Tray. Pakete exakt gepinnt (`tray_manager`
+  0.5.3, `window_manager` 0.5.2, `hotkey_manager` 0.2.3);
+  `sqflite_common_ffi` ist jetzt Laufzeit-Abhängigkeit (DB unter
+  Windows per FFI-Factory).
+- **`desktop_daemon/` (neue, eigenständige Komponente):** Python-Daemon
+  nur mit Standardbibliothek — Bind `127.0.0.1:0` (ephemer),
+  Session-Token-Auth (256 Bit, nur per Umgebung), `/v1/health`,
+  `/v1/status`, `/v1/shutdown`, Laufzeit-Datei `daemon.json` (ohne
+  Token). pytest-Suite inkl. Auth-, Loopback-, Lifecycle- (kein
+  verwaister Prozess) und Schema-Contract-Tests.
+- **App-seitige Daemon-Anbindung:** `core/daemon/` mit `DaemonClient`,
+  `DaemonSupervisor` (Spawn, Heartbeat 2 s, Neustart max. 3× mit
+  Backoff 1/4/16 s, Orphan-Behandlung, sauberer Shutdown),
+  Domain-getaggter Event-Hülle (`quran`, `health`, `kids`, `notes`,
+  `calendar`, `live_show`, `vision`, `tools`, `system`); Daemon als
+  PanicStop-Komponente verdrahtet (D4). Kanonische JSON-Schemas in
+  `desktop_daemon/contracts/`, von beiden Seiten getestet.
+- **Doku:** Protokoll-Vertrag + dokumentierte Architektur-Ausnahme in
+  `docs/liveflow_desktop_daemon.md`; vollständige Modul-Matrix der
+  Desktop-Mitnahme (kein „Desktop light") in
+  `docs/desktop_module_matrix.md`. Windows-Build-Beweis ist ein
+  Laptop-Schritt; die CI bleibt Android (analyze/test/APK).
+
 Pack-Titel-Lokalisierung – 2026-12-30 (Manifest 2026.12.30.1):
 
 - **Alle 55 Pack-Titel in allen 40 App-Sprachen:** Additives

@@ -54,6 +54,17 @@ dependencies:
   # is extracted by the app's own XHTML-to-text converter.
   file_picker: 8.3.7
   xml: 7.0.1
+  # Windows desktop shell (Phase 1 of the desktop expansion): tray icon,
+  # window behaviour (close-to-tray) and one global hotkey. Exact pins —
+  # the desktop surface must not drift silently. All calls are guarded
+  # behind Platform.isWindows; Android never touches them.
+  tray_manager: 0.5.3
+  window_manager: 0.5.2
+  hotkey_manager: 0.2.3
+  # Database on Windows runs through the FFI factory (the Android path
+  # uses the platform sqflite plugin). A runtime dependency since the
+  # Windows runner shipped in Phase 1 — it was a dev-dependency before.
+  sqflite_common_ffi: 2.4.0+3
 
 dev_dependencies:
   flutter_test:
@@ -65,7 +76,6 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
-  sqflite_common_ffi: 2.4.0+3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -79,11 +89,14 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/data/cities.json
     - assets/data/i18n.json
     - assets/data/intents.json
     - assets/data/model_registry.json
     - assets/data/liveflow_manifest.json
+    - assets/data/cities.json
+    # Windows tray icon (desktop expansion Phase 1); resolved by the
+    # desktop shell from the bundled flutter_assets directory.
+    - assets/desktop/tray_icon.ico
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

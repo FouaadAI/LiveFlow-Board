@@ -12,6 +12,7 @@ import '../audio/mushaf_audio_controller.dart';
 import '../audio/quran_audio_service.dart';
 import '../db/app_database.dart';
 import '../db/content_repository.dart';
+import '../daemon/daemon_supervisor.dart';
 import '../device/device_probe.dart';
 import '../download/background_downloads.dart';
 import '../download/download_manager.dart';
@@ -233,6 +234,12 @@ class AppServices {
 
   /// User-data backup (export/import of the user DB, change-set 8).
   final UserBackupService backup;
+
+  /// Windows-desktop daemon supervisor (desktop expansion, Phase 1).
+  /// Null on Android, in tests, and until the Windows desktop shell
+  /// assigns it — the daemon exists only as the shell's companion, and
+  /// the app core never depends on it being present.
+  DaemonSupervisor? daemonSupervisor;
 
   /// Last error seen while deriving alert plans, if any. Planning is
   /// best-effort infrastructure: a failure degrades to "no alerts
@@ -1071,6 +1078,13 @@ class AppServices {
         await mushafPlayer.stop();
         await audioBackend.stop();
       });
+    // Desktop expansion (privacy rules D4): on Windows the daemon is a
+    // PanicStop component too — a panic command stops it (and with it,
+    // from Phase 2 on, every vision lane) like any other component.
+    final supervisor = daemonSupervisor;
+    if (supervisor != null) {
+      panic.register('daemon', supervisor.stop);
+    }
     return panic.stopAll();
   }
 

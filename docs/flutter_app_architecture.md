@@ -18,6 +18,8 @@ Bestehender Python-Kern (`core/`, `modules/`, `ui/server.py`, `tests/`) bleibt *
 
 **Regel:** Keine Datei unter `app/` importiert Python-Code zur Laufzeit. Die App ist ein eigenständiges Dart/Flutter-Artefakt; der Python-Kern bleibt Referenz und Test-Suite. Die Python-Tests werden nach den Änderungen erneut ausgeführt (siehe §9).
 
+**Ausnahme (2027-01-01, per Fouaad-GO zur Desktop-Erweiterung):** Der Windows-Desktop bekommt einen eigenständigen Python-Daemon in `desktop_daemon/` (Loopback-Protokoll, Session-Token). Er ist eine eigene Komponente — kein Teil von `app/`, kein Ausbau des Python-Kerns — und die App spricht mit ihm ausschließlich über das Protokoll, ohne Python-Code zu importieren. Vertrag, Sicherheitsmodell und Begründung: `docs/liveflow_desktop_daemon.md`; Modul-Inventar der Desktop-Mitnahme: `docs/desktop_module_matrix.md`.
+
 ---
 
 ## 2. Pflicht-Recherche (Dokumentation & Lizenzen)

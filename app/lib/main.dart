@@ -1,16 +1,36 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'app.dart';
 import 'core/services/app_services.dart';
+import 'features/desktop/desktop_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final documents = await getApplicationDocumentsDirectory();
     final dataRoot = p.join(documents.path, 'liveflow');
-    final services = await AppServices.bootstrap(dataRoot: dataRoot);
+    final isWindows = Platform.isWindows;
+    if (isWindows) {
+      // Windows has no platform sqflite plugin: the databases run
+      // through the FFI factory (desktop expansion, Phase 1). Android
+      // keeps its platform path untouched.
+      sqfliteFfiInit();
+    }
+    final services = await AppServices.bootstrap(
+      dataRoot: dataRoot,
+      dbFactory: isWindows ? databaseFactoryFfi : null,
+    );
+    if (isWindows) {
+      // Tray, close-to-tray, the global hotkey and the daemon
+      // supervisor live in the desktop shell; it never throws for
+      // plugin failures, so the app starts regardless.
+      await DesktopShell.initialize(services: services, dataRoot: dataRoot);
+    }
     runApp(LiveFlowApp(services: services));
   } catch (error, stack) {
     runApp(_BootstrapErrorApp(error: error, stack: stack));

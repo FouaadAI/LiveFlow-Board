@@ -1,0 +1,232 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:liveflow/core/daemon/daemon_event.dart';
+
+/// Contract tests against the canonical wire schemas in
+/// `desktop_daemon/contracts/` — the SAME files the daemon's pytest
+/// suite validates against, read from the repo so the two sides cannot
+/// drift apart silently. (flutter test runs with the package root as
+/// CWD, hence the ../desktop_daemon path.)
+Map<String, dynamic> _loadSchema(String name) {
+  final file = File('../desktop_daemon/contracts/$name');
+  if (!file.existsSync()) {
+    fail('canonical contract schema missing: ${file.path}');
+  }
+  return jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+}
+
+/// Minimal JSON-Schema subset validator mirroring the daemon-side
+/// tests/_schemacheck.py (type, required, properties,
+/// additionalProperties, const, enum, minimum/maximum, minLength,
+/// pattern, items, uniqueItems, format=date-time shape).
+List<String> _validate(Object? instance, Map<String, dynamic> schema,
+    [String path = r'$']) {
+  final errors = <String>[];
+  if (schema.containsKey('const') && instance != schema['const']) {
+    errors.add('$path: expected const ${schema['const']}, got $instance');
+  }
+  final enumValues = schema['enum'];
+  if (enumValues is List && !enumValues.contains(instance)) {
+    errors.add('$path: $instance not in enum $enumValues');
+  }
+  final declared = schema['type'];
+  if (declared != null) {
+    final types = declared is List ? declared : [declared];
+    if (!types.any((t) => _typeOk(instance, '$t'))) {
+      errors.add('$path: expected type $declared, got ${instance.runtimeType}');
+      return errors;
+    }
+  }
+  if (instance is num) {
+    final min = schema['minimum'];
+    final max = schema['maximum'];
+    if (min is num && instance < min) errors.add('$path: $instance < $min');
+    if (max is num && instance > max) errors.add('$path: $instance > $max');
+  }
+  if (instance is String) {
+    final minLength = schema['minLength'];
+    if (minLength is int && instance.length < minLength) {
+      errors.add('$path: shorter than minLength $minLength');
+    }
+    final pattern = schema['pattern'];
+    if (pattern is String && !RegExp(pattern).hasMatch(instance)) {
+      errors.add('$path: $instance does not match $pattern');
+    }
+    if (schema['format'] == 'date-time' &&
+        DateTime.tryParse(instance) == null) {
+      errors.add('$path: $instance is not a date-time');
+    }
+  }
+  if (instance is List) {
+    if (schema['uniqueItems'] == true &&
+        instance.map((e) => '$e').toSet().length != instance.length) {
+      errors.add('$path: items are not unique');
+    }
+    final items = schema['items'];
+    if (items is Map<String, dynamic>) {
+      for (var i = 0; i < instance.length; i++) {
+        errors.addAll(_validate(instance[i], items, '$path[$i]'));
+      }
+    }
+  }
+  if (instance is Map<String, dynamic>) {
+    final required = schema['required'];
+    if (required is List) {
+      for (final key in required) {
+        if (!instance.containsKey(key)) {
+          errors.add('$path: missing required property $key');
+        }
+      }
+    }
+    final properties = schema['properties'];
+    for (final entry in instance.entries) {
+      if (properties is Map<String, dynamic> &&
+          properties.containsKey(entry.key)) {
+        errors.addAll(_validate(
+            entry.value, properties[entry.key] as Map<String, dynamic>,
+            '$path.${entry.key}'));
+      } else if (schema['additionalProperties'] == false) {
+        errors.add('$path: additional property ${entry.key} not allowed');
+      }
+    }
+  }
+  return errors;
+}
+
+bool _typeOk(Object? value, String type) {
+  return switch (type) {
+    'object' => value is Map<String, dynamic>,
+    'array' => value is List,
+    'string' => value is String,
+    'integer' => value is int,
+    'number' => value is num,
+    'boolean' => value is bool,
+    'null' => value == null,
+    _ => true,
+  };
+}
+
+void main() {
+  group('daemon wire contracts (canonical schemas)', () {
+    test('envelope schema domain enum equals the Dart domain set', () {
+      final schema = _loadSchema('event_envelope.schema.json');
+      final enumValues = ((schema['properties'] as Map)['domain']
+          as Map)['enum'] as List;
+      expect(
+        enumValues.cast<String>(),
+        unorderedEquals(DaemonDomain.values.map((d) => d.wireName)),
+      );
+    });
+
+    test('a serialized DaemonEvent validates against the envelope schema',
+        () {
+      final schema = _loadSchema('event_envelope.schema.json');
+      final event = DaemonEvent.now('daemon.started', DaemonDomain.system, {
+        'pid': 4321,
+        'port': 51234,
+      });
+      expect(_validate(event.toJson(), schema), isEmpty);
+    });
+
+    test('the envelope schema rejects an unknown domain and extra fields',
+        () {
+      final schema = _loadSchema('event_envelope.schema.json');
+      final badDomain = {
+        'type': 'camera.detection',
+        'domain': 'bogus',
+        'ts': '2027-01-01T00:00:00.000Z',
+        'payload': <String, dynamic>{},
+      };
+      expect(_validate(badDomain, schema), isNotEmpty);
+      final extra = DaemonEvent.now('daemon.status', DaemonDomain.system)
+          .toJson()
+        ..['surprise'] = true;
+      expect(_validate(extra, schema), isNotEmpty);
+    });
+
+    test('health and status sample payloads validate', () {
+      final health = {
+        'status': 'ok',
+        'protocol': 1,
+        'version': '0.1.0',
+        'uptime_s': 42.5,
+        'request_id': 'srv-1',
+      };
+      expect(
+        _validate(health, _loadSchema('health_response.schema.json')),
+        isEmpty,
+      );
+      final status = {
+        'status': 'ok',
+        'request_id': 'srv-2',
+        'daemon': {
+          'version': '0.1.0',
+          'pid': 4321,
+          'started_at': '2027-01-01T00:00:00.000Z',
+          'uptime_s': 42.5,
+        },
+        'degradation_level': 0,
+        'domains': ['quran', 'system'],
+        'capabilities': {'lanes': <String>[], 'tools': <String>[]},
+      };
+      expect(
+        _validate(status, _loadSchema('status_response.schema.json')),
+        isEmpty,
+      );
+      final error = {
+        'error': {'code': 'unauthorized', 'message': 'no token'},
+        'request_id': 'srv-3',
+      };
+      expect(
+        _validate(error, _loadSchema('error_response.schema.json')),
+        isEmpty,
+      );
+    });
+
+    test('status schema rejects a degradation level outside 0-3', () {
+      final status = {
+        'status': 'ok',
+        'request_id': 'srv-2',
+        'daemon': {
+          'version': '0.1.0',
+          'pid': 4321,
+          'started_at': '2027-01-01T00:00:00.000Z',
+          'uptime_s': 1.0,
+        },
+        'degradation_level': 9,
+        'domains': <String>[],
+        'capabilities': {'lanes': <String>[], 'tools': <String>[]},
+      };
+      expect(
+        _validate(status, _loadSchema('status_response.schema.json')),
+        isNotEmpty,
+      );
+    });
+
+    test('the planned window_focus registry entry fits the SS7.4 schema',
+        () {
+      final entry = {
+        'name': 'window_focus',
+        'version': 1,
+        'description': 'Focus an existing window by title',
+        'input_schema': {'type': 'object', 'required': ['title']},
+        'risk_level': 'side_effect_confirm',
+        'dry_run_supported': false,
+        'timeout_ms': 2000,
+        'allowed_roots': <String>[],
+        'network': 'none',
+        'implementation': {
+          'kind': 'in_process',
+          'entry': 'liveflow_daemon.registry.tools.window_focus:focus',
+        },
+        'audit': true,
+      };
+      expect(
+        _validate(entry, _loadSchema('tool_registry_entry.schema.json')),
+        isEmpty,
+      );
+    });
+  });
+}
