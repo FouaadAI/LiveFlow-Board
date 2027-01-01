@@ -21,10 +21,11 @@
 library;
 
 import 'dart:async';
+import 'dart:convert' show base64Decode;
 import 'dart:io';
 import 'dart:ui' show Size;
 
-import 'package:flutter/services.dart' show PhysicalKeyboardKey;
+import 'package:flutter/services.dart' show PhysicalKeyboardKey, rootBundle;
 import 'package:hotkey_manager/hotkey_manager.dart';
 import 'package:path/path.dart' as p;
 import 'package:tray_manager/tray_manager.dart';
@@ -66,7 +67,7 @@ class DesktopShell with WindowListener, TrayListener {
     final shell = DesktopShell._(services, daemonDir: daemonDir);
     await shell._initWindow();
     shell._initSupervisor(dataRoot);
-    await shell._initTray();
+    await shell._initTray(dataRoot);
     await shell._initHotkey();
     return shell;
   }
@@ -123,14 +124,42 @@ class DesktopShell with WindowListener, TrayListener {
 
   // -- tray -------------------------------------------------------------------
 
-  String get _trayIconPath => p.join(
-        p.dirname(Platform.resolvedExecutable),
-        'data',
-        'flutter_assets',
-        'assets',
-        'desktop',
-        'tray_icon.ico',
-      );
+  /// Resolves the tray icon to a real file path, or null (with a
+  /// [statusNote]) when it cannot be produced.
+  ///
+  /// The icon ships as a base64 TEXT asset
+  /// (`assets/desktop/tray_icon.ico.b64`): the repository tooling
+  /// transports UTF-8 text only, so the binary .ico cannot travel as
+  /// a repo file yet — and a binary asset declared in pubspec.yaml
+  /// but absent from a checkout fails the whole asset bundle (CI run
+  /// #47 proved exactly that). The decoded icon is written once into
+  /// the app data directory because tray_manager needs a file path.
+  /// The Windows runner's own `app_icon.ico` (exe/window icon) is a
+  /// separate file that still arrives via a binary upload.
+  Future<String?> _resolveTrayIconPath(String dataRoot) async {
+    try {
+      final encoded =
+          await rootBundle.loadString('assets/desktop/tray_icon.ico.b64');
+      final bytes = base64Decode(encoded.replaceAll(RegExp(r'\s'), ''));
+      final isIco = bytes.length >= 6 &&
+          bytes[0] == 0 &&
+          bytes[1] == 0 &&
+          bytes[2] == 1 &&
+          bytes[3] == 0;
+      if (!isIco) {
+        statusNote = 'Tray-Icon beschädigt (kein ICO-Format)';
+        return null;
+      }
+      final target = File(p.join(dataRoot, 'tray_icon.ico'));
+      if (!await target.exists() || await target.length() != bytes.length) {
+        await target.writeAsBytes(bytes, flush: true);
+      }
+      return target.path;
+    } catch (error) {
+      statusNote = 'Tray-Icon nicht verfügbar: $error';
+      return null;
+    }
+  }
 
   String get _daemonStatusLabel {
     final state = _supervisor?.state;
@@ -147,14 +176,14 @@ class DesktopShell with WindowListener, TrayListener {
     };
   }
 
-  Future<void> _initTray() async {
+  Future<void> _initTray(String dataRoot) async {
     trayManager.addListener(this);
     try {
-      if (!await File(_trayIconPath).exists()) {
-        statusNote = 'Tray-Icon nicht gefunden ($_trayIconPath)';
-        return;
+      final iconPath = await _resolveTrayIconPath(dataRoot);
+      if (iconPath == null) {
+        return; // statusNote already set by the resolver
       }
-      await trayManager.setIcon(_trayIconPath);
+      await trayManager.setIcon(iconPath);
       await _refreshTrayStatus();
     } catch (error) {
       statusNote = 'Tray nicht verfügbar: $error';

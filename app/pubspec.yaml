@@ -94,9 +94,11 @@ flutter:
     - assets/data/model_registry.json
     - assets/data/liveflow_manifest.json
     - assets/data/cities.json
-    # Windows tray icon (desktop expansion Phase 1); resolved by the
-    # desktop shell from the bundled flutter_assets directory.
-    - assets/desktop/tray_icon.ico
+    # Windows tray icon (desktop expansion Phase 1) as a base64 TEXT
+    # asset: the binary .ico cannot travel through the repo tooling,
+    # and a declared-but-absent binary asset fails the asset bundle
+    # (CI #47). The desktop shell decodes it to a file at runtime.
+    - assets/desktop/tray_icon.ico.b64
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
