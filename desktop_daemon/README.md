@@ -6,8 +6,23 @@ spricht mit dem Daemon ausschließlich über das Loopback-Protokoll in
 [`docs/liveflow_desktop_daemon.md`](../docs/liveflow_desktop_daemon.md)
 (dort steht auch die dokumentierte Architektur-Ausnahme).
 
-**Phase 2 (dieser Stand):** Lane A (Kamera) + Lane B
-(Bildschirm/ROI) auf dem Phase-1-Skelett — Routen
+**Phase 3 (dieser Stand):** Tool-Registry + Policy-Gate auf dem
+Phase-2-Stand — Routen `/v1/tools`, `/v1/tools/{name}/invoke`,
+`/v1/confirmations/{id}`, `/v1/tools/audit`. Jedes Tool ist
+klassifiziert (`read_only` / `side_effect_confirm` / `blocked`);
+Side-Effect-Tools laufen **nur** nach App-seitiger Bestätigung
+(60 s, Ablauf = Ablehnung, D3). Aktiv: `system_info`, `calculator`,
+`window_list`, `dir_list`, `file_read` (read_only), `window_focus`
+(einziges Confirm-Tool), `shell_exec`/`code_exec` (blocked, ohne
+Handler). Datei-Tools sind fail-closed: ohne konfigurierte
+`LIVEFLOW_DAEMON_TOOL_ROOTS` (OS-Pfadliste) wird jeder Pfad
+abgelehnt; sensible Orte (Schlüssel, Credentials, `.env`) sind
+immer gesperrt. Jeder Aufruf und jede Ablehnung landet im
+Audit-Log (`tools_audit.jsonl` im Runtime-Verzeichnis — nur
+SHA-256 der Parameter, nie Werte). PanicStop löscht zusätzlich
+alle offenen Bestätigungen und die Tool-Warteschlange.
+
+**Phase 2:** Lane A (Kamera) + Lane B (Bildschirm/ROI) — Routen
 `/v1/lanes/a/start|stop`, `/v1/screen/query`, `/v1/panic`,
 WebSocket-Event-Kanal `/v1/events`, Lane-Detail im `/v1/status`.
 Die Vision-Abhängigkeiten sind ein **optionales** Extra
@@ -67,8 +82,12 @@ Beenden selbst.
 | `GET /v1/status` | Zustand: Daemon-Infos, Degradations-Stufe 0–3, Domains, Fähigkeiten, Lane-Details (Phase 2) |
 | `POST /v1/lanes/a/start` / `stop` | Lane A (Kamera) explizit starten/stoppen — Default aus (D4) |
 | `POST /v1/screen/query` | Lane B: Bildschirm/ROI analysieren (Cache → OCR; VLM deaktiviert, D5) |
-| `POST /v1/panic` | PanicStop: beide Lanes sofort stoppen, Daemon läuft weiter |
-| `GET /v1/events` | WebSocket: Event-Hüllen (Domain `vision`/`system`) nach Bearer-Auth |
+| `POST /v1/panic` | PanicStop: beide Lanes sofort stoppen, offene Tool-Bestätigungen löschen, Daemon läuft weiter |
+| `GET /v1/tools` | Tool-Registry: Einträge (Schema `tool_registry_entry`) + Live-Verfügbarkeit |
+| `POST /v1/tools/{name}/invoke` | Tool durch das Policy-Gate aufrufen; Confirm-Tools antworten `confirmation_required` und führen nichts aus |
+| `POST /v1/confirmations/{id}` | Bestätigung annehmen/ablehnen (`{decision}`); Ablauf (60 s) = Ablehnung, Antwort `410` |
+| `GET /v1/tools/audit` | Letzte Audit-Einträge (nur Parameter-Hashes) |
+| `GET /v1/events` | WebSocket: Event-Hüllen (Domain `vision`/`system`/`tools`) nach Bearer-Auth |
 | `POST /v1/shutdown` | Sauberes Selbst-Beenden |
 
 Die verbindlichen JSON-Schemas liegen in [`contracts/`](contracts/) und

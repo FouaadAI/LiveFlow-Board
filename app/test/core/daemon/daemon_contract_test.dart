@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liveflow/core/daemon/daemon_client.dart';
 import 'package:liveflow/core/daemon/daemon_event.dart';
 
 /// Contract tests against the canonical wire schemas in
@@ -225,6 +226,133 @@ void main() {
       };
       expect(
         _validate(entry, _loadSchema('tool_registry_entry.schema.json')),
+        isEmpty,
+      );
+    });
+
+    test('Phase 3: invoke request, result and confirmation samples fit',
+        () {
+      final invoke = {
+        'params': {'hwnd': 101},
+        'dry_run': false,
+      };
+      expect(
+        _validate(invoke, _loadSchema('tool_invoke_request.schema.json')),
+        isEmpty,
+      );
+      // Extra keys in the invoke body are rejected by the contract.
+      expect(
+        _validate(
+          {
+            'params': <String, dynamic>{},
+            'surprise': true,
+          },
+          _loadSchema('tool_invoke_request.schema.json'),
+        ),
+        isNotEmpty,
+      );
+
+      final confirmation = {
+        'id': 'conf-1',
+        'tool': 'window_focus',
+        'risk_level': 'side_effect_confirm',
+        'params': {'hwnd': 101},
+        'created_at': '2027-01-02T10:00:00.000Z',
+        'expires_at': '2027-01-02T10:01:00.000Z',
+        'status': 'pending',
+      };
+      expect(
+        _validate(confirmation, _loadSchema('confirmation.schema.json')),
+        isEmpty,
+      );
+
+      final result = {
+        'tool': 'window_focus',
+        'status': 'confirmation_required',
+        'dry_run': false,
+        'result': null,
+        'error': null,
+        'elapsed_ms': 1.5,
+        'confirmation': confirmation,
+        'request_id': 'srv-1',
+      };
+      expect(
+        _validate(result, _loadSchema('tool_result.schema.json')),
+        isEmpty,
+      );
+
+      // The Dart model parses the same sample into the same values.
+      final parsed = ToolResult.fromJson(result);
+      expect(parsed.needsConfirmation, isTrue);
+      expect(parsed.confirmation!.tool, 'window_focus');
+
+      final decision = {'decision': 'approve'};
+      expect(
+        _validate(
+            decision, _loadSchema('confirmation_decision.schema.json')),
+        isEmpty,
+      );
+      expect(
+        _validate(
+          {'decision': 'maybe'},
+          _loadSchema('confirmation_decision.schema.json'),
+        ),
+        isNotEmpty,
+      );
+    });
+
+    test('Phase 3: tools list and audit samples fit their schemas', () {
+      final listing = {
+        'status': 'ok',
+        'request_id': 'srv-2',
+        'tools': [
+          {
+            'entry': {
+              'name': 'calculator',
+              'version': 1,
+              'description': 'Evaluate an arithmetic expression.',
+              'input_schema': {'type': 'object'},
+              'risk_level': 'read_only',
+              'dry_run_supported': true,
+              'timeout_ms': 1000,
+              'allowed_roots': <String>[],
+              'network': 'none',
+              'implementation': {
+                'kind': 'in_process',
+                'entry': 'liveflow_daemon.registry.tools:_calculator',
+              },
+              'audit': true,
+            },
+            'available': true,
+            'unavailable_reason': null,
+          },
+        ],
+      };
+      expect(
+        _validate(listing, _loadSchema('tools_list_response.schema.json')),
+        isEmpty,
+      );
+      final tools = listing['tools'] as List<dynamic>;
+      final entry = (tools.single as Map<String, dynamic>)['entry'];
+      expect(
+        _validate(entry, _loadSchema('tool_registry_entry.schema.json')),
+        isEmpty,
+      );
+      final info = ToolEntryInfo.fromJson(
+          tools.single as Map<String, dynamic>);
+      expect(info.name, 'calculator');
+      expect(info.available, isTrue);
+
+      final audit = {
+        'ts': '2027-01-02T10:00:01.000Z',
+        'tool': 'window_focus',
+        'action': 'confirmation_requested',
+        'outcome': 'pending',
+        'params_sha256': 'a' * 64,
+        'confirmation_id': 'conf-1',
+      };
+      expect(
+        _validate(audit, _loadSchema('audit_entry.schema.json')),
         isEmpty,
       );
     });

@@ -8,6 +8,7 @@ the Dart side tests against the same files (app/test/core/daemon/).
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from _schemacheck import validate
@@ -43,7 +44,14 @@ def test_status_reports_all_domains_and_consistent_capabilities(daemon):
     status, body = http_request(daemon.port, "GET", "/v1/status", token=TEST_TOKEN)
     assert status == 200
     assert body["domains"] == list(DOMAINS)
-    assert body["capabilities"]["tools"] == []
+    # Phase 3: the registry advertises its tools. The window tools
+    # are available only where the Win32 backend exists; the blocked
+    # entries (shell_exec/code_exec) are always visible by design.
+    expected_tools = {"system_info", "calculator", "dir_list",
+                      "file_read", "shell_exec", "code_exec"}
+    if sys.platform == "win32":
+        expected_tools |= {"window_list", "window_focus"}
+    assert set(body["capabilities"]["tools"]) == expected_tools
     assert body["degradation_level"] == 0
     # Phase 2: the per-lane detail block exists, and the capability
     # list names exactly the lanes that report themselves available

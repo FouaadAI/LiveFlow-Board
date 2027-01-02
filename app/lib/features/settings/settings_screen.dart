@@ -18,6 +18,7 @@ import '../../core/services/app_services.dart';
 import '../../core/services/user_backup.dart';
 import '../common/coverage_badges.dart';
 import '../common/widgets.dart';
+import '../desktop/tools_panel.dart';
 import '../desktop/vision_panel.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -363,6 +364,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // panel. Android has no daemon supervisor, so nothing is shown.
         if (services.daemonSupervisor != null) ...[
           VisionPanel(supervisor: services.daemonSupervisor!),
+          const SizedBox(height: 12),
+          // Phase 3: the tool registry + confirmation flow, in the
+          // new Aurora Glass desktop design (Fouaad's directive
+          // 2027-01-02 — the desktop design is its own language,
+          // not a port of the mobile look).
+          ToolsPanel(supervisor: services.daemonSupervisor!),
           const SizedBox(height: 12),
         ],
         SectionCard(

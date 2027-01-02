@@ -1,8 +1,11 @@
-"""Tool registry + policy gate (plan SS7.4). Phase 3 scope.
+"""Tool registry + policy gate (plan SS7.4), Phase 3.
 
-Phase 1 registers NO tools: /v1/status honestly reports an empty tool
-capability list. The registry, executor, policy gate and audit log are
-built in Phase 3; the entry schema contract already lives in
-contracts/tool_registry_entry.schema.json and is contract-tested from
-Phase 1 on so the shape cannot drift before the code arrives.
+The registry (registry.py) catalogues every tool with its risk
+classification; the executor (executor.py) is the single path a call
+takes - schema + path policy first, then either direct execution
+(read_only), a 60-second app-side confirmation (side_effect_confirm)
+or a visible, audited refusal (blocked). Every transition lands in
+the audit log (audit.py). The entry schema contract lives in
+contracts/tool_registry_entry.schema.json and is contract-tested
+from both sides.
 """

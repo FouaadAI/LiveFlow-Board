@@ -300,6 +300,181 @@ void main() {
       client.close();
     });
 
+    test('listTools parses entries with availability', () async {
+      late http.Request captured;
+      final client = clientWith((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'request_id': 'srv-t1',
+            'tools': [
+              {
+                'entry': {
+                  'name': 'window_focus',
+                  'version': 1,
+                  'description': 'Bring a window to the foreground.',
+                  'input_schema': {
+                    'type': 'object',
+                    'properties': {
+                      'hwnd': {'type': 'integer'},
+                    },
+                  },
+                  'risk_level': 'side_effect_confirm',
+                  'dry_run_supported': false,
+                  'timeout_ms': 2000,
+                  'allowed_roots': <String>[],
+                  'network': 'none',
+                  'implementation': {
+                    'kind': 'in_process',
+                    'entry': 'liveflow_daemon.registry.tools:_window_focus',
+                  },
+                  'audit': true,
+                },
+                'available': true,
+                'unavailable_reason': null,
+              },
+              {
+                'entry': {
+                  'name': 'shell_exec',
+                  'version': 1,
+                  'description': 'BLOCKED.',
+                  'input_schema': {'type': 'object'},
+                  'risk_level': 'blocked',
+                  'dry_run_supported': false,
+                  'timeout_ms': 1000,
+                  'allowed_roots': <String>[],
+                  'network': 'none',
+                  'implementation': {'kind': 'in_process', 'entry': 'b:s'},
+                  'audit': true,
+                },
+                'available': true,
+                'unavailable_reason': null,
+              },
+            ],
+          }),
+          200,
+        );
+      });
+      final tools = await client.listTools();
+      expect(captured.url.path, '/v1/tools');
+      expect(tools, hasLength(2));
+      expect(tools.first.name, 'window_focus');
+      expect(tools.first.needsConfirmation, isTrue);
+      expect(tools.first.timeoutMs, 2000);
+      expect(tools.last.isBlocked, isTrue);
+      client.close();
+    });
+
+    test('invokeTool returns confirmation_required without a result',
+        () async {
+      late http.Request captured;
+      final client = clientWith((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'tool': 'window_focus',
+            'status': 'confirmation_required',
+            'dry_run': false,
+            'result': null,
+            'error': null,
+            'elapsed_ms': 1.5,
+            'confirmation': {
+              'id': 'conf-1',
+              'tool': 'window_focus',
+              'risk_level': 'side_effect_confirm',
+              'params': {'hwnd': 101},
+              'created_at': '2027-01-02T10:00:00.000Z',
+              'expires_at': '2027-01-02T10:01:00.000Z',
+              'status': 'pending',
+            },
+            'request_id': 'srv-t2',
+          }),
+          200,
+        );
+      });
+      final result = await client.invokeTool('window_focus', {'hwnd': 101});
+      expect(captured.url.path, '/v1/tools/window_focus/invoke');
+      final sent = jsonDecode(captured.body) as Map<String, dynamic>;
+      expect(sent['params'], {'hwnd': 101});
+      expect(sent['dry_run'], isFalse);
+      expect(result.needsConfirmation, isTrue);
+      expect(result.isOk, isFalse);
+      expect(result.confirmation!.id, 'conf-1');
+      expect(
+        result.confirmation!.remainingAt(
+          DateTime.parse('2027-01-02T10:00:30.000Z'),
+        ),
+        const Duration(seconds: 30),
+      );
+      client.close();
+    });
+
+    test('decideConfirmation posts the decision and parses the result',
+        () async {
+      late http.Request captured;
+      final client = clientWith((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'tool': 'window_focus',
+            'status': 'ok',
+            'dry_run': false,
+            'result': {'focused': true, 'hwnd': 101},
+            'error': null,
+            'elapsed_ms': 3.0,
+            'confirmation': {
+              'id': 'conf-1',
+              'tool': 'window_focus',
+              'risk_level': 'side_effect_confirm',
+              'params': {'hwnd': 101},
+              'created_at': '2027-01-02T10:00:00.000Z',
+              'expires_at': '2027-01-02T10:01:00.000Z',
+              'status': 'executed',
+            },
+            'request_id': 'srv-t3',
+          }),
+          200,
+        );
+      });
+      final result =
+          await client.decideConfirmation('conf-1', approve: true);
+      expect(captured.url.path, '/v1/confirmations/conf-1');
+      final sent = jsonDecode(captured.body) as Map<String, dynamic>;
+      expect(sent, {'decision': 'approve'});
+      expect(result.isOk, isTrue);
+      expect((result.result as Map<String, dynamic>)['focused'], isTrue);
+      expect(result.confirmation!.status, 'executed');
+      client.close();
+    });
+
+    test('a 410 decision maps to isConfirmationExpired', () async {
+      final client = clientWith((request) async {
+        return http.Response(
+          jsonEncode({
+            'tool': 'window_focus',
+            'status': 'error',
+            'dry_run': false,
+            'result': null,
+            'error': {
+              'code': 'confirmation_expired',
+              'message': 'the 60-second window has expired',
+            },
+            'elapsed_ms': 0.5,
+            'confirmation': null,
+            'request_id': 'srv-t4',
+          }),
+          410,
+        );
+      });
+      await expectLater(
+        client.decideConfirmation('conf-1', approve: true),
+        throwsA(isA<DaemonException>()
+            .having((e) => e.isConfirmationExpired, 'expired', isTrue)),
+      );
+      client.close();
+    });
+
     test('panicStopLanes posts to /v1/panic', () async {
       late http.Request captured;
       final client = clientWith((request) async {

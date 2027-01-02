@@ -165,6 +165,19 @@ class _FakeClient implements DaemonClient {
   }
 
   @override
+  Future<List<ToolEntryInfo>> listTools() async => const [];
+
+  @override
+  Future<ToolResult> invokeTool(String name, Map<String, dynamic> params,
+          {bool dryRun = false}) =>
+      throw UnimplementedError('no tools in this fake');
+
+  @override
+  Future<ToolResult> decideConfirmation(String confirmationId,
+          {required bool approve}) =>
+      throw UnimplementedError('no tools in this fake');
+
+  @override
   Stream<DaemonEvent> events() => eventBus.stream;
 
   @override

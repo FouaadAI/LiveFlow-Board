@@ -9,6 +9,15 @@ Routes (all under /v1, all require `Authorization: Bearer <token>`):
   POST /v1/lanes/a/start   start Lane A (camera; default is OFF, D4)
   POST /v1/lanes/a/stop    stop Lane A (idempotent)
   POST /v1/screen/query    Lane B screen/ROI analysis (JSON body)
+  GET  /v1/tools           tool registry (entries + availability)
+  POST /v1/tools/{name}/invoke
+                           run a tool through the policy gate; a
+                           side_effect_confirm tool answers
+                           `confirmation_required` and runs nothing
+  POST /v1/confirmations/{id}
+                           approve/deny a pending confirmation
+                           (60 s window; expiry = denial)
+  GET  /v1/tools/audit     recent audit-log records (hashes only)
   GET  /v1/events          WebSocket event stream (envelope events,
                            domain-tagged; token in the header, never
                            in the URL)
@@ -36,6 +45,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .. import PROTOCOL_VERSION, __version__
 from ..lanes.lane_a_camera import LaneUnavailableError
 from ..lanes.manager import LaneManager
+from ..registry.executor import ToolService
 from ..runtime.config import DaemonConfig
 from ..runtime.events import DOMAINS
 from ..runtime.lifecycle import DaemonState, remove_runtime_file
@@ -53,10 +63,12 @@ class DaemonServer(ThreadingHTTPServer):
     allow_reuse_address = False
 
     def __init__(self, config: DaemonConfig, state: DaemonState,
-                 lanes: LaneManager | None = None):
+                 lanes: LaneManager | None = None,
+                 tools: ToolService | None = None):
         self.config = config
         self.state = state
         self.lanes = lanes
+        self.tools = tools
         super().__init__((config.host, 0), _Handler)
 
     @property
@@ -72,6 +84,8 @@ class DaemonServer(ThreadingHTTPServer):
         if self.state.shutting_down:
             return
         self.state.shutting_down = True
+        if self.tools is not None:
+            self.tools.shutdown()
         if self.lanes is not None:
             self.lanes.shutdown()
         remove_runtime_file(self.config.runtime_dir)
@@ -157,6 +171,18 @@ class _Handler(BaseHTTPRequestHandler):
             self._handle_lane_a_stop(request_id)
         elif route == ("POST", f"{API_PREFIX}/screen/query"):
             self._handle_screen_query(request_id)
+        elif route == ("GET", f"{API_PREFIX}/tools"):
+            self._handle_tools_list(request_id)
+        elif route == ("GET", f"{API_PREFIX}/tools/audit"):
+            self._handle_tools_audit(request_id)
+        elif self.command == "POST" and path.startswith(
+                f"{API_PREFIX}/tools/") and path.endswith("/invoke"):
+            name = path[len(f"{API_PREFIX}/tools/"):-len("/invoke")]
+            self._handle_tool_invoke(request_id, name)
+        elif self.command == "POST" and path.startswith(
+                f"{API_PREFIX}/confirmations/"):
+            confirmation_id = path[len(f"{API_PREFIX}/confirmations/"):]
+            self._handle_confirmation_decision(request_id, confirmation_id)
         elif route == ("GET", f"{API_PREFIX}/events"):
             self._handle_events(request_id)
         else:
@@ -200,9 +226,9 @@ class _Handler(BaseHTTPRequestHandler):
             "degradation_level": 0,
             "domains": list(DOMAINS),
             # Honest capability surface: a lane is listed only when
-            # its adapters are actually available on this machine.
-            "capabilities": lanes.capabilities() if lanes is not None
-                            else {"lanes": [], "tools": []},
+            # its adapters are actually available on this machine;
+            # tools come from the registry's own availability view.
+            "capabilities": self._capabilities(lanes),
             "lanes": lanes.lanes_status() if lanes is not None else {},
         }
         self._send_json(200, body, request_id)
@@ -211,13 +237,26 @@ class _Handler(BaseHTTPRequestHandler):
         self._send_json(200, {"status": "shutting_down"}, request_id)
         self.server.initiate_shutdown()
 
+    def _capabilities(self, lanes: LaneManager | None) -> dict:
+        capabilities = lanes.capabilities() if lanes is not None \
+            else {"lanes": [], "tools": []}
+        tools = self.server.tools
+        if tools is not None:
+            capabilities = dict(capabilities)
+            capabilities["tools"] = tools.capability_names()
+        return capabilities
+
     def _handle_panic(self, request_id: str) -> None:
         lanes = self.server.lanes
-        if lanes is None:
-            self._send_json(200, {"status": "ok", "lanes": {}}, request_id)
-            return
-        result = lanes.panic_stop()
-        self._send_json(200, {"status": "ok", "lanes": result}, request_id)
+        body: dict = {"status": "ok", "lanes": {}}
+        if lanes is not None:
+            body["lanes"] = lanes.panic_stop()
+        tools = self.server.tools
+        if tools is not None:
+            # PanicStop cuts tool execution too: pending
+            # confirmations die and queued calls are dropped.
+            body["tools"] = tools.panic_stop()
+        self._send_json(200, body, request_id)
 
     def _handle_lane_a_start(self, request_id: str) -> None:
         lanes = self.server.lanes
@@ -255,6 +294,105 @@ class _Handler(BaseHTTPRequestHandler):
             return
         body.setdefault("request_id", request_id)
         result = lanes.lane_b.query(body, timeout_s=SCREEN_QUERY_TIMEOUT_S)
+        self._send_json(200, result, request_id)
+
+    # -- tool registry (Phase 3) -------------------------------------------
+
+    def _handle_tools_list(self, request_id: str) -> None:
+        tools = self.server.tools
+        if tools is None:
+            self._send_json(503, _error("tools_unavailable",
+                                        "no tool registry configured"),
+                            request_id)
+            return
+        self._send_json(200, {"status": "ok",
+                              "tools": tools.list_tools()}, request_id)
+
+    def _handle_tools_audit(self, request_id: str) -> None:
+        tools = self.server.tools
+        if tools is None:
+            self._send_json(503, _error("tools_unavailable",
+                                        "no tool registry configured"),
+                            request_id)
+            return
+        limit = 50
+        if "?" in self.path:
+            for pair in self.path.split("?", 1)[1].split("&"):
+                key, _, value = pair.partition("=")
+                if key == "limit":
+                    try:
+                        limit = int(value)
+                    except ValueError:
+                        limit = 50
+        self._send_json(200, {"status": "ok",
+                              "entries": tools.audit.recent(limit)},
+                        request_id)
+
+    def _handle_tool_invoke(self, request_id: str, name: str) -> None:
+        tools = self.server.tools
+        if tools is None:
+            self._send_json(503, _error("tools_unavailable",
+                                        "no tool registry configured"),
+                            request_id)
+            return
+        if not name or "/" in name:
+            self._send_json(404, _error("not_found",
+                                        f"no such tool route: {name!r}"),
+                            request_id)
+            return
+        body = self._read_json_body()
+        if body is None:
+            self._send_json(400, _error("bad_request",
+                                        "request body must be a JSON object"),
+                            request_id)
+            return
+        if "params" not in body or \
+                set(body) - {"params", "dry_run"}:
+            self._send_json(400, _error(
+                "bad_request",
+                "body must be {params: object, dry_run?: boolean}"),
+                request_id)
+            return
+        dry_run = body.get("dry_run", False)
+        if not isinstance(dry_run, bool):
+            self._send_json(400, _error("bad_request",
+                                        "dry_run must be a boolean"),
+                            request_id)
+            return
+        result = tools.invoke(name, body["params"], dry_run=dry_run)
+        self._send_json(200, result, request_id)
+
+    def _handle_confirmation_decision(self, request_id: str,
+                                      confirmation_id: str) -> None:
+        tools = self.server.tools
+        if tools is None:
+            self._send_json(503, _error("tools_unavailable",
+                                        "no tool registry configured"),
+                            request_id)
+            return
+        if not confirmation_id or "/" in confirmation_id:
+            self._send_json(404, _error("not_found",
+                                        "no such confirmation route"),
+                            request_id)
+            return
+        body = self._read_json_body()
+        if body is None or set(body) != {"decision"} or \
+                body.get("decision") not in ("approve", "deny"):
+            self._send_json(400, _error(
+                "bad_request",
+                "body must be {decision: 'approve'|'deny'}"), request_id)
+            return
+        result = tools.decide(confirmation_id,
+                              approve=body["decision"] == "approve")
+        if result is None:
+            self._send_json(404, _error(
+                "confirmation_not_found",
+                f"no confirmation with id {confirmation_id!r}"), request_id)
+            return
+        error = result.get("error") or {}
+        if error.get("code") == "confirmation_expired":
+            self._send_json(410, result, request_id)
+            return
         self._send_json(200, result, request_id)
 
     # -- WebSocket event stream -------------------------------------------

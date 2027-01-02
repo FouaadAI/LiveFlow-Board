@@ -196,6 +196,19 @@ class FakeClient implements DaemonClient {
   }
 
   @override
+  Future<List<ToolEntryInfo>> listTools() async => const [];
+
+  @override
+  Future<ToolResult> invokeTool(String name, Map<String, dynamic> params,
+          {bool dryRun = false}) =>
+      throw UnimplementedError('no tools in this fake');
+
+  @override
+  Future<ToolResult> decideConfirmation(String confirmationId,
+          {required bool approve}) =>
+      throw UnimplementedError('no tools in this fake');
+
+  @override
   Stream<DaemonEvent> events() => const Stream<DaemonEvent>.empty();
 
   @override
@@ -487,6 +500,19 @@ class _UnauthorizedProbeClient implements DaemonClient {
   Future<void> panicStopLanes() async {}
 
   @override
+  Future<List<ToolEntryInfo>> listTools() async => const [];
+
+  @override
+  Future<ToolResult> invokeTool(String name, Map<String, dynamic> params,
+          {bool dryRun = false}) =>
+      throw const DaemonException('unauthorized', 'no', statusCode: 401);
+
+  @override
+  Future<ToolResult> decideConfirmation(String confirmationId,
+          {required bool approve}) =>
+      throw const DaemonException('unauthorized', 'no', statusCode: 401);
+
+  @override
   Stream<DaemonEvent> events() => const Stream<DaemonEvent>.empty();
 
   @override
@@ -522,6 +548,19 @@ class _UnreachableProbeClient implements DaemonClient {
 
   @override
   Future<void> panicStopLanes() async {}
+
+  @override
+  Future<List<ToolEntryInfo>> listTools() async => const [];
+
+  @override
+  Future<ToolResult> invokeTool(String name, Map<String, dynamic> params,
+          {bool dryRun = false}) =>
+      throw const DaemonException('connection_failed', 'refused');
+
+  @override
+  Future<ToolResult> decideConfirmation(String confirmationId,
+          {required bool approve}) =>
+      throw const DaemonException('connection_failed', 'refused');
 
   @override
   Stream<DaemonEvent> events() => const Stream<DaemonEvent>.empty();

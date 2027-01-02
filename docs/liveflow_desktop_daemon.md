@@ -123,6 +123,43 @@ verfügbare Lanes. Fehlen die optionalen Vision-Abhängigkeiten
 meldet die Lanes ehrlich als `unavailable` mit Grund — nie einen
 Crash, nie eine falsche Verfügbarkeit.
 
+### Phase 3 (Tool-Registry + Policy-Gate)
+
+| Route | Zweck | Schema |
+|---|---|---|
+| `GET /v1/tools` | Registry-Listing: pro Tool der kanonische Eintrag plus Live-Verfügbarkeit (`available`, `unavailable_reason`) | `contracts/tools_list_response.schema.json`, `contracts/tool_registry_entry.schema.json` |
+| `POST /v1/tools/{name}/invoke` | Ein Aufruf durch das Policy-Gate: Schema-Prüfung → Pfad-Policy → Risikoklasse. `read_only` läuft direkt (begrenzter Worker-Pool, `timeout_ms` des Eintrags), `side_effect_confirm` erzeugt nur eine offene Bestätigung und antwortet `confirmation_required`, `blocked` wird sichtbar abgelehnt | `contracts/tool_invoke_request.schema.json`, `contracts/tool_result.schema.json` |
+| `POST /v1/confirmations/{id}` | Entscheidung der App (`approve`/`deny`, ein einziges Mal gültig). Approve führt das Tool einmal aus und antwortet mit seinem Ergebnis; abgelaufene Bestätigung → `410 confirmation_expired`, es läuft nichts | `contracts/confirmation_decision.schema.json`, `contracts/confirmation.schema.json` |
+| `GET /v1/tools/audit?limit=N` | Letzte Einträge des Audit-Logs (`tools_audit.jsonl` im Runtime-Verzeichnis): Tool, Aktion, Ergebnis, SHA-256 der Parameter — niemals Parameterwerte | `contracts/audit_entry.schema.json` |
+
+Regeln des Gates (Plan §7.4/§9, Entscheidung D3):
+
+- **Fail-closed bei Dateien:** Parameter, deren Input-Schema
+  `"format": "path"` trägt, müssen innerhalb der `allowed_roots`
+  des Eintrags auflösen; leere Roots = jeder Pfad abgelehnt.
+  Sensible Orte (`.ssh`, `.aws`, Schlüsseldateien, `.env`,
+  Credentials) sind auch innerhalb einer Root gesperrt. Die Roots
+  kommen aus `LIVEFLOW_DAEMON_TOOL_ROOTS` (OS-Pfadliste).
+- **60-Sekunden-Fenster:** Eine Bestätigung ist asynchroner Zustand
+  (kein blockierter Worker). Ablauf = Ablehnung; Entscheidungen
+  sind einmalig. Die App zeigt die Bestätigungs-Karte im neuen
+  Desktop-Design (Aurora Glass) mit Countdown.
+- **Events:** `confirmation.requested` / `confirmation.resolved`
+  (Domain `tools`) gehen über denselben WebSocket-Kanal an die App.
+- **PanicStop:** `POST /v1/panic` löscht zusätzlich alle offenen
+  Bestätigungen und verwirft wartende Tool-Aufrufe. Bereits
+  laufende Handler-Threads kann Python nicht töten; ihre
+  Ergebnisse werden verworfen, die Zahl läuft im Panic-Ergebnis
+  als `running_at_panic` ehrlich mit.
+- **Aktiv in Phase 3:** read_only `system_info`, `calculator`
+  (AST-Auswerter), `window_list`, `dir_list`, `file_read`;
+  side_effect_confirm nur `window_focus` (D3-Empfehlung des Plans:
+  Mechanik vollständig, Aktivierung minimal); blocked
+  `shell_exec`, `code_exec` (ohne Handler registriert, damit
+  Anfragen sichtbar abgelehnt und auditiert werden).
+  `app_launch`, `file_write`, `volume_set` bleiben unregistriert,
+  bis der Phase-3-Audit-Stand gesichtet ist.
+
 **Lane A** (Plan §5.1): Capture-Thread → Drop-oldest-Ringpuffer
 (nur RAM) → Inferenz-Thread (YOLO-n/s-ONNX über OpenVINO, Fallback
 ONNX Runtime; Modell = Download-Asset aus `models/manifest.json`,
@@ -261,3 +298,36 @@ Supervisor, Protokoll und Tests bleiben gleich.
   Performance-Zahlen (FPS, OCR-Latenz, Cache-Treffer, RAM) — dafür
   liegt `tools/bench_lanes.py` bereit. Der Windows-Build-Beweis aus
   Phase 1 (`flutter run -d windows`) steht weiterhin aus.
+
+## 12. Verifikationsstand Phase 3
+
+- Daemon: Registry-/Policy-/Executor-Units (Einträge gegen das
+  §7.4-Schema validiert, Pfade ausserhalb der Roots abgelehnt,
+  sensible Pfade auch innerhalb gesperrt, fail-closed ohne Roots,
+  Blocked-Tools ohne Handler, Dry-Run-Regeln, Rechner-AST lehnt
+  Code ab) und der komplette Bestätigungsfluss gegen einen
+  Fake-Window-Backend (Approve führt aus, Deny/Ablauf/Panic führen
+  nichts aus, Entscheidungen sind einmalig, Audit enthält jede
+  Transition ohne Parameterwerte). HTTP-Ebene: alle vier neuen
+  Routen inkl. Auth, Fehlerformen, `410` bei Ablauf, Timeout-Beweis
+  (langsames Tool blockiert die API nicht) und Contract-Tests für
+  alle neuen Schemas.
+- App: Client-Tests für die Tool-Fläche (Listing-Parsing,
+  `confirmation_required`-Antwort, Entscheidungs-Route,
+  `410 → isConfirmationExpired`), Contract-Tests für die
+  Phase-3-Schemas gegen dieselben kanonischen Dateien,
+  Widget-Tests der Bestätigungs-Karte (Countdown, Ablauf-Sperre,
+  Busy-Sperre) und des Tools-Panels (Registry-Anzeige,
+  Read-only-Direktlauf, window_focus erst nach „Ausführen“).
+- Design: Das Panel und die Bestätigungs-Karte sind die ersten
+  Flächen der neuen Desktop-Designsprache **Aurora Glass**
+  (eigene Sprache statt Mobile-Port, Fouaad-Direktive 2027-01-02)
+  inkl. `SpeakerAvatar` (Aurora-Orb mit Zuständen
+  idle/listening/thinking/speaking).
+- **Nicht** auf der Linux-VM verifizierbar (Laptop-Schritte):
+  der echte Win32-Backend (`EnumWindows`/`SetForegroundWindow`)
+  gegen reale Fenster, der Windows-Build der App
+  (`flutter run -d windows` / Release-Build) mit dem neuen Panel
+  und die Bestätigungs-Karte gegen den echten Daemon unter
+  Windows. Auf Nicht-Windows meldet der Daemon die Fenster-Tools
+  ehrlich als `unavailable`.

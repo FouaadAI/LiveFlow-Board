@@ -17,15 +17,22 @@ import threading
 
 from .api.server import DaemonServer
 from .lanes.manager import LaneManager
+from .registry.executor import ToolService
 from .runtime.config import ConfigError, DaemonConfig
 from .runtime.lifecycle import DaemonState, remove_runtime_file, write_runtime_file
 
 
-def create_server(config: DaemonConfig, lanes: LaneManager | None = None) -> DaemonServer:
+def create_server(config: DaemonConfig, lanes: LaneManager | None = None,
+                  tools: ToolService | None = None) -> DaemonServer:
     state = DaemonState()
     if lanes is None:
         lanes = LaneManager.from_env(config.runtime_dir)
-    server = DaemonServer(config, state, lanes=lanes)
+    if tools is None:
+        # The tool service shares the lanes' event hub so
+        # confirmation.requested events reach the app on the same
+        # stream as the vision events.
+        tools = ToolService.from_env(config.runtime_dir, hub=lanes.hub)
+    server = DaemonServer(config, state, lanes=lanes, tools=tools)
     state.port = server.port
     return server
 

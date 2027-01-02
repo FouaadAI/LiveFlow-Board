@@ -10,6 +10,13 @@
 /// Phase 2 surface: Lane A start/stop, Lane B screen queries, the
 /// lane-level PanicStop and the WebSocket event stream (`/v1/events`,
 /// envelope events — see daemon_event.dart).
+///
+/// Phase 3 surface: the tool registry (`/v1/tools`), invocations
+/// through the daemon's policy gate (`/v1/tools/{name}/invoke`) and
+/// the 60-second confirmation flow (`/v1/confirmations/{id}`). A
+/// `side_effect_confirm` invocation returns a [ToolResult] with
+/// status `confirmation_required` and runs NOTHING until the app
+/// sends the user's decision via [DaemonClient.decideConfirmation].
 library;
 
 import 'dart:async';
@@ -36,6 +43,11 @@ class DaemonException implements Exception {
   /// The requested lane exists in the protocol but its adapters
   /// (camera/detector/screen/OCR) are not available on this machine.
   bool get isLaneUnavailable => statusCode == 503 && code == 'lane_unavailable';
+
+  /// The confirmation was decided after its 60-second window; the
+  /// daemon executed nothing (expiry is a denial, decision D3).
+  bool get isConfirmationExpired =>
+      statusCode == 410 && code == 'confirmation_expired';
 
   @override
   String toString() => 'DaemonException($code, $message, http=$statusCode)';
@@ -315,11 +327,178 @@ class DaemonStatusInfo {
   final DaemonLaneStates? laneStates;
 }
 
+/// One registry entry as the daemon reports it (GET /v1/tools):
+/// the canonical entry (contracts/tool_registry_entry.schema.json)
+/// plus the daemon's live availability view for it.
+class ToolEntryInfo {
+  const ToolEntryInfo({
+    required this.name,
+    required this.version,
+    required this.description,
+    required this.riskLevel,
+    required this.dryRunSupported,
+    required this.timeoutMs,
+    required this.allowedRoots,
+    required this.inputSchema,
+    required this.available,
+    required this.unavailableReason,
+  });
+
+  factory ToolEntryInfo.fromJson(Map<String, dynamic> json) {
+    final entry = json['entry'] as Map<String, dynamic>;
+    return ToolEntryInfo(
+      name: '${entry['name']}',
+      version: (entry['version'] as num).toInt(),
+      description: '${entry['description']}',
+      riskLevel: '${entry['risk_level']}',
+      dryRunSupported: entry['dry_run_supported'] as bool? ?? false,
+      timeoutMs: (entry['timeout_ms'] as num).toInt(),
+      allowedRoots: (entry['allowed_roots'] as List<dynamic>? ?? const [])
+          .map((e) => '$e')
+          .toList(),
+      inputSchema:
+          (entry['input_schema'] as Map<String, dynamic>?) ?? const {},
+      available: json['available'] as bool? ?? false,
+      unavailableReason: json['unavailable_reason'] == null
+          ? null
+          : '${json['unavailable_reason']}',
+    );
+  }
+
+  final String name;
+  final int version;
+  final String description;
+
+  /// read_only | side_effect_confirm | blocked
+  final String riskLevel;
+  final bool dryRunSupported;
+  final int timeoutMs;
+  final List<String> allowedRoots;
+  final Map<String, dynamic> inputSchema;
+  final bool available;
+  final String? unavailableReason;
+
+  bool get isBlocked => riskLevel == 'blocked';
+  bool get needsConfirmation => riskLevel == 'side_effect_confirm';
+}
+
+/// A pending (or decided) tool confirmation — mirrors
+/// contracts/confirmation.schema.json. The card the user decides on
+/// shows [tool] and [params]; [expiresAt] drives the 60-second
+/// countdown (expiry = denial).
+class ToolConfirmation {
+  const ToolConfirmation({
+    required this.id,
+    required this.tool,
+    required this.riskLevel,
+    required this.params,
+    required this.createdAt,
+    required this.expiresAt,
+    required this.status,
+  });
+
+  factory ToolConfirmation.fromJson(Map<String, dynamic> json) {
+    return ToolConfirmation(
+      id: '${json['id']}',
+      tool: '${json['tool']}',
+      riskLevel: '${json['risk_level']}',
+      params: (json['params'] as Map<String, dynamic>?) ?? const {},
+      createdAt: DateTime.parse('${json['created_at']}'),
+      expiresAt: DateTime.parse('${json['expires_at']}'),
+      status: '${json['status']}',
+    );
+  }
+
+  final String id;
+  final String tool;
+  final String riskLevel;
+  final Map<String, dynamic> params;
+  final DateTime createdAt;
+  final DateTime expiresAt;
+
+  /// pending | approved | denied | expired | cancelled | executed
+  final String status;
+
+  /// Time left to decide; zero (or negative) means the window has
+  /// closed and the daemon will refuse execution.
+  Duration remainingAt(DateTime now) => expiresAt.difference(now);
+}
+
+/// The result of one tool invocation or confirmation decision —
+/// mirrors contracts/tool_result.schema.json.
+class ToolResult {
+  const ToolResult({
+    required this.tool,
+    required this.status,
+    required this.dryRun,
+    required this.result,
+    required this.errorCode,
+    required this.errorMessage,
+    required this.elapsedMs,
+    required this.confirmation,
+  });
+
+  factory ToolResult.fromJson(Map<String, dynamic> json) {
+    final error = json['error'];
+    final confirmation = json['confirmation'];
+    return ToolResult(
+      tool: '${json['tool']}',
+      status: '${json['status']}',
+      dryRun: json['dry_run'] as bool? ?? false,
+      result: json['result'],
+      errorCode: error is Map<String, dynamic> ? '${error['code']}' : null,
+      errorMessage:
+          error is Map<String, dynamic> ? '${error['message']}' : null,
+      elapsedMs: (json['elapsed_ms'] as num?)?.toDouble() ?? 0,
+      confirmation: confirmation is Map<String, dynamic>
+          ? ToolConfirmation.fromJson(confirmation)
+          : null,
+    );
+  }
+
+  final String tool;
+
+  /// ok | error | confirmation_required | denied
+  final String status;
+  final bool dryRun;
+
+  /// The tool's JSON result on status `ok`; null otherwise.
+  final Object? result;
+  final String? errorCode;
+  final String? errorMessage;
+  final double elapsedMs;
+
+  /// The confirmation this call created or decided, when any.
+  final ToolConfirmation? confirmation;
+
+  bool get isOk => status == 'ok';
+  bool get needsConfirmation => status == 'confirmation_required';
+}
+
 abstract class DaemonClient {
   Uri get baseUri;
   Future<DaemonHealth> health();
   Future<DaemonStatusInfo> status();
   Future<void> shutdown();
+
+  /// The daemon's tool registry with live availability (Phase 3).
+  Future<List<ToolEntryInfo>> listTools();
+
+  /// Invoke a tool through the daemon's policy gate. A
+  /// `side_effect_confirm` tool returns a [ToolResult] with
+  /// [ToolResult.needsConfirmation] set and runs nothing yet.
+  Future<ToolResult> invokeTool(
+    String name,
+    Map<String, dynamic> params, {
+    bool dryRun = false,
+  });
+
+  /// Send the user's decision for a pending confirmation. Approving
+  /// runs the tool once and returns its [ToolResult]; denying (and
+  /// expiry, which the daemon reports as a [DaemonException] with
+  /// [DaemonException.isConfirmationExpired]) runs nothing.
+  Future<ToolResult> decideConfirmation(String confirmationId,
+      {required bool approve});
 
   /// Lane A: explicit camera start (the camera is OFF by default, D4).
   /// Throws a [DaemonException] with [DaemonException.isLaneUnavailable]
@@ -498,6 +677,46 @@ class HttpDaemonClient implements DaemonClient {
   @override
   Future<void> panicStopLanes() async {
     await _request('POST', '/v1/panic');
+  }
+
+  @override
+  Future<List<ToolEntryInfo>> listTools() async {
+    final body = await _request('GET', '/v1/tools');
+    return (body['tools'] as List<dynamic>? ?? const [])
+        .map((t) => ToolEntryInfo.fromJson(t as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<ToolResult> invokeTool(
+    String name,
+    Map<String, dynamic> params, {
+    bool dryRun = false,
+  }) async {
+    final body = await _request(
+      'POST',
+      '/v1/tools/$name/invoke',
+      jsonBody: <String, dynamic>{'params': params, 'dry_run': dryRun},
+      // The daemon answers within the tool's own timeout (max
+      // 120 s per the entry schema); window_focus answers at once
+      // with confirmation_required, so this only bounds the wait.
+      timeoutOverride: const Duration(seconds: 130),
+    );
+    return ToolResult.fromJson(body);
+  }
+
+  @override
+  Future<ToolResult> decideConfirmation(String confirmationId,
+      {required bool approve}) async {
+    final body = await _request(
+      'POST',
+      '/v1/confirmations/$confirmationId',
+      jsonBody: <String, dynamic>{
+        'decision': approve ? 'approve' : 'deny',
+      },
+      timeoutOverride: const Duration(seconds: 130),
+    );
+    return ToolResult.fromJson(body);
   }
 
   @override
