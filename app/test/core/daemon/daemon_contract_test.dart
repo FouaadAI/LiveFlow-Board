@@ -473,5 +473,189 @@ void main() {
         isEmpty,
       );
     });
+
+    test('Phase 4: a status sample WITH lane_c and resources validates',
+        () {
+      final laneC = {
+        'available': true,
+        'state': 'paused',
+        'capture_engine': 'mss',
+        'ocr_engine': 'rapidocr-onnx',
+        'reason': null,
+        'scans_completed': 3,
+        'quiet_ticks': 5,
+        'tiles_scanned': 36,
+        'findings_total': 7,
+        'index_entries': 11,
+        'index_bytes': 2048,
+        'last_scan_at': '2027-01-02T10:00:00.000Z',
+        'last_frame_hash': '0123456789abcdef',
+        'paused_by_guard': true,
+      };
+      final status = {
+        'status': 'ok',
+        'request_id': 'srv-10',
+        'daemon': {
+          'version': '0.4.0',
+          'pid': 4321,
+          'started_at': '2027-01-02T09:00:00.000Z',
+          'uptime_s': 60.0,
+        },
+        'degradation_level': 1,
+        'domains': ['vision', 'system'],
+        'capabilities': {
+          'lanes': ['lane_a', 'lane_b', 'lane_c'],
+          'tools': <String>[],
+        },
+        'lanes': {
+          'lane_a': {
+            'available': true,
+            'state': 'off',
+            'camera_on': false,
+            'engine': 'openvino',
+            'capture_engine': 'opencv',
+            'reason': null,
+            'fps_cap': 10,
+            'frames_captured': 0,
+            'frames_dropped': 0,
+            'inference_count': 0,
+            'events_emitted': 0,
+            'active_tracks': 0,
+            'metadata_history_enabled': false,
+          },
+          'lane_b': {
+            'available': true,
+            'state': 'ready',
+            'engine': 'rapidocr-onnx',
+            'reason': null,
+            'vlm': 'disabled',
+            'queries': 0,
+            'busy_answers': 0,
+            'cache_entries': 0,
+            'cache_hits': 0,
+            'cache_misses': 0,
+          },
+          'lane_c': laneC,
+        },
+        'resources': {
+          'cpu_percent': 42.5,
+          'ram_percent': 61.0,
+          'gpu_percent': null,
+          'level': 1,
+          'level_since': '2027-01-02T10:00:00.000Z',
+          'sampler': 'psutil',
+        },
+      };
+      expect(
+        _validate(status, _loadSchema('status_response.schema.json')),
+        isEmpty,
+      );
+      // The standalone lane C schema describes the same object.
+      expect(
+        _validate(laneC, _loadSchema('lane_c_state.schema.json')),
+        isEmpty,
+      );
+      // The Dart models parse the same sample into the same values.
+      final lanes = DaemonLaneStates.fromJson(
+          status['lanes'] as Map<String, dynamic>);
+      expect(lanes.laneC!.state, 'paused');
+      expect(lanes.laneC!.pausedByGuard, isTrue);
+      final resources = ResourceInfo.fromJson(
+          status['resources'] as Map<String, dynamic>);
+      expect(resources.level, 1);
+      expect(resources.gpuPercent, isNull);
+    });
+
+    test('Phase 4: screen.scan event payload and scan response fit', () {
+      final scan = {
+        'scan_id': 7,
+        'frame_hash': '0123456789abcdef',
+        'tiles_changed': 2,
+        'tiles_total': 12,
+        'findings': [
+          {
+            'tile': {'col': 1, 'row': 2},
+            'kind': 'error',
+            'text_excerpt': 'Fehler beim Speichern',
+            'confidence': 0.91,
+          },
+          {
+            'tile': {'col': 0, 'row': 0},
+            'kind': 'text',
+            'text_excerpt': 'Hallo',
+          },
+        ],
+        'full_text_ref': 7,
+      };
+      expect(
+        _validate(scan, _loadSchema('screen_scan.schema.json')),
+        isEmpty,
+      );
+      final response = {
+        'status': 'ok',
+        'request_id': 'srv-11',
+        'scan': scan,
+      };
+      expect(
+        _validate(response, _loadSchema('screen_scan_response.schema.json')),
+        isEmpty,
+      );
+      // The same object is the payload of the screen.scan event.
+      final event = DaemonEvent.fromJson({
+        'type': 'screen.scan',
+        'domain': 'vision',
+        'ts': '2027-01-02T10:00:01.000Z',
+        'payload': scan,
+      });
+      expect(event.isScreenScan, isTrue);
+      expect(
+        _validate(event.toJson(), _loadSchema('event_envelope.schema.json')),
+        isEmpty,
+      );
+      final parsed = ScreenScan.fromJson(event.payload);
+      expect(parsed.scanId, 7);
+      expect(parsed.findings.first.kind, 'error');
+      // A bad finding kind is rejected by the contract.
+      final bad = Map<String, dynamic>.of(scan);
+      bad['findings'] = [
+        {
+          'tile': {'col': 0, 'row': 0},
+          'kind': 'magic',
+          'text_excerpt': 'x',
+        },
+      ];
+      expect(
+        _validate(bad, _loadSchema('screen_scan.schema.json')),
+        isNotEmpty,
+      );
+    });
+
+    test('Phase 4: index search response sample fits its schema', () {
+      final response = {
+        'status': 'ok',
+        'request_id': 'srv-12',
+        'query': 'fehler',
+        'total': 1,
+        'results': [
+          {
+            'scan_id': 7,
+            'ts': '2027-01-02T10:00:00.000Z',
+            'tile': {'col': 1, 'row': 2},
+            'kind': 'error',
+            'text_excerpt': 'Fehler beim Speichern',
+          },
+        ],
+      };
+      expect(
+        _validate(
+            response, _loadSchema('screen_search_response.schema.json')),
+        isEmpty,
+      );
+      final results = (response['results'] as List<dynamic>)
+          .map((r) => ScreenSearchResult.fromJson(r as Map<String, dynamic>))
+          .toList();
+      expect(results.single.kind, 'error');
+      expect(results.single.col, 1);
+    });
   });
 }

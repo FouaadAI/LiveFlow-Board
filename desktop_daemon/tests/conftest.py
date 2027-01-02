@@ -66,12 +66,22 @@ def daemon(tmp_path: Path):
 
 def make_fake_manager(tmp_path: Path, *, ocr_delay: float = 0.0,
                       camera_fps: float = 120.0, lane_a_fps: float = 50.0,
-                      history_enabled: bool = False):
-    """A LaneManager wired to the deterministic fake adapters."""
+                      history_enabled: bool = False,
+                      guard_clock=None):
+    """A LaneManager wired to the deterministic fake adapters.
+
+    Phase 4: Lane C shares Lane B's fake screen + OCR (one screen),
+    and the resource guard runs on a FakeSampler that tests set via
+    `manager.guard`'s sampler - the guard thread is NOT started, so
+    tests drive `guard.step()` themselves (with `guard_clock` as the
+    fake monotonic clock when given).
+    """
     from liveflow_daemon.lanes.lane_a_camera import LaneA
     from liveflow_daemon.lanes.lane_b_screen import LaneB
+    from liveflow_daemon.lanes.lane_c_scanner import LaneC
     from liveflow_daemon.lanes.manager import LaneManager
     from liveflow_daemon.runtime.event_hub import EventHub
+    from liveflow_daemon.runtime.resource_guard import FakeSampler, ResourceGuard
     from liveflow_daemon.vision.cache import ScreenResultCache
     from liveflow_daemon.vision.fakes import (
         FakeCameraSource,
@@ -79,6 +89,7 @@ def make_fake_manager(tmp_path: Path, *, ocr_delay: float = 0.0,
         FakeOcrEngine,
         FakeScreenCapture,
     )
+    from liveflow_daemon.vision.scan_index import ScanIndex
     from liveflow_daemon.vision.vlm import DisabledVlm
 
     hub = EventHub()
@@ -88,11 +99,25 @@ def make_fake_manager(tmp_path: Path, *, ocr_delay: float = 0.0,
         metadata_history_dir=tmp_path,
         metadata_history_enabled=history_enabled,
     )
+    screen = FakeScreenCapture()
+    ocr = FakeOcrEngine(delay_s=ocr_delay)
     lane_b = LaneB(
-        FakeScreenCapture(), FakeOcrEngine(delay_s=ocr_delay), DisabledVlm(),
+        screen, ocr, DisabledVlm(),
         ScreenResultCache(tmp_path / "lane_b_cache.sqlite3"),
     )
-    return LaneManager(lane_a=lane_a, lane_b=lane_b, hub=hub)
+    lane_c = LaneC(
+        screen, ocr, hub,
+        ScanIndex(tmp_path / "lane_c_index.sqlite3"),
+        poll_interval_s=0.05, tile_pace_s=0.0,
+        pause_check=lambda: lane_b.status_payload()["state"] == "busy",
+    )
+    guard_kwargs = {}
+    if guard_clock is not None:
+        guard_kwargs["clock"] = guard_clock
+    guard = ResourceGuard(FakeSampler(cpu=10.0, ram=20.0), hub=hub,
+                          interval_s=0.05, **guard_kwargs)
+    return LaneManager(lane_a=lane_a, lane_b=lane_b, hub=hub,
+                       lane_c=lane_c, guard=guard)
 
 
 @pytest.fixture()

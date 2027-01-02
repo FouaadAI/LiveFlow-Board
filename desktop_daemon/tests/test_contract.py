@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from _schemacheck import validate
-from conftest import TEST_TOKEN, http_request
+from conftest import TEST_TOKEN, http_post_json, http_request
 from liveflow_daemon.runtime.events import DOMAINS, make_event, validate_event
 
 CONTRACTS = Path(__file__).resolve().parents[1] / "contracts"
@@ -52,14 +52,18 @@ def test_status_reports_all_domains_and_consistent_capabilities(daemon):
     if sys.platform == "win32":
         expected_tools |= {"window_list", "window_focus"}
     assert set(body["capabilities"]["tools"]) == expected_tools
-    assert body["degradation_level"] == 0
-    # Phase 2: the per-lane detail block exists, and the capability
-    # list names exactly the lanes that report themselves available
-    # (which lanes those are depends on the machine's adapters).
+    # Phase 4: degradation_level is the resource guard's level and the
+    # resources block mirrors it (the real-adapter daemon in this
+    # fixture has a live guard on the system sampler).
+    assert body["degradation_level"] == body["resources"]["level"]
+    assert body["resources"]["sampler"] in ("proc", "windows-ctypes")
+    # The per-lane detail block exists, and the capability list names
+    # exactly the lanes that report themselves available (which lanes
+    # those are depends on the machine's adapters).
     lanes = body["lanes"]
-    assert set(lanes) == {"lane_a", "lane_b"}
+    assert set(lanes) == {"lane_a", "lane_b", "lane_c"}
     expected = [
-        name for name in ("lane_a", "lane_b") if lanes[name]["available"]
+        name for name in ("lane_a", "lane_b", "lane_c") if lanes[name]["available"]
     ]
     assert body["capabilities"]["lanes"] == expected
     assert lanes["lane_a"]["camera_on"] is False  # camera defaults OFF (D4)
@@ -183,3 +187,55 @@ def test_screen_query_schemas():
     del missing["source"]
     assert validate(missing, response_schema) != []
     assert validate(dict(response, source="magic"), response_schema) != []
+
+
+# -- Phase 4 contracts -------------------------------------------------------
+
+
+def test_status_with_lane_c_and_resources_matches_schema(fake_daemon):
+    server, _manager = fake_daemon
+    status, body = http_request(server.port, "GET", "/v1/status", token=TEST_TOKEN)
+    assert status == 200
+    assert validate(body, _schema("status_response.schema.json")) == []
+    assert validate(body["lanes"]["lane_c"], _schema("lane_c_state.schema.json")) == []
+    # The fake guard has not sampled yet: values are honestly null,
+    # the sampler names itself, and the level mirrors degradation.
+    assert body["resources"]["sampler"] == "fake"
+    assert body["resources"]["cpu_percent"] is None
+    assert body["resources"]["level"] == body["degradation_level"] == 0
+    assert body["lanes"]["lane_c"]["state"] == "off"  # scanner defaults OFF
+
+
+def test_screen_scan_event_payload_matches_schema(fake_daemon):
+    server, manager = fake_daemon
+    subscription = manager.hub.subscribe()
+    try:
+        status, body = http_post_json(
+            server.port, "/v1/screen/scan", None, token=TEST_TOKEN
+        )
+        assert status == 200
+        assert validate(body, _schema("screen_scan_response.schema.json")) == []
+        event = subscription.queue.get(timeout=5)
+        assert event["type"] == "screen.scan"
+        assert event["domain"] == "vision"
+        assert validate(event, _schema("event_envelope.schema.json")) == []
+        assert validate(event["payload"], _schema("screen_scan.schema.json")) == []
+        assert event["payload"] == body["scan"]
+    finally:
+        subscription.close()
+
+
+def test_screen_search_response_matches_schema(fake_daemon):
+    server, manager = fake_daemon
+    manager.lane_b._capture.set_scene("Error: disk full")
+    status, _body = http_post_json(
+        server.port, "/v1/screen/scan", None, token=TEST_TOKEN
+    )
+    assert status == 200
+    status, body = http_request(
+        server.port, "GET", "/v1/screen/index/search?q=error", token=TEST_TOKEN
+    )
+    assert status == 200
+    assert validate(body, _schema("screen_search_response.schema.json")) == []
+    assert body["total"] == 1
+    assert body["results"][0]["kind"] == "error"

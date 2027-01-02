@@ -156,6 +156,23 @@ class _FakeClient implements DaemonClient {
       throw UnimplementedError('no lanes in this fake');
 
   @override
+  Future<LaneCState> startLaneC() async =>
+      throw UnimplementedError('no lane C in this fake');
+
+  @override
+  Future<LaneCState> stopLaneC() async =>
+      throw UnimplementedError('no lane C in this fake');
+
+  @override
+  Future<ScreenScan> triggerScreenScan() async =>
+      throw UnimplementedError('no lane C in this fake');
+
+  @override
+  Future<List<ScreenSearchResult>> searchScreenIndex(String query,
+          {int limit = 20}) async =>
+      throw UnimplementedError('no lane C in this fake');
+
+  @override
   Future<void> panicStopLanes() async {}
 
   @override

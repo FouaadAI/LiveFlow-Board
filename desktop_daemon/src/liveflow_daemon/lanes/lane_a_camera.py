@@ -68,6 +68,10 @@ class LaneA:
         self._detector = detector
         self._hub = hub
         self._fps_cap = fps_cap
+        # Resource-guard override (Phase 4, plan SS6.5): while set,
+        # the EFFECTIVE cap is the override (guard level >= 2 caps
+        # Lane A at 5 FPS); status always reports the effective cap.
+        self._fps_override: float | None = None
         self._ring = RingBuffer(slots=ring_slots)
         self._tracker = Tracker()
         self._history_dir = metadata_history_dir
@@ -149,6 +153,21 @@ class LaneA:
             self._publish_status()
         return status
 
+    # -- resource guard (Phase 4) -------------------------------------------
+
+    @property
+    def effective_fps_cap(self) -> float:
+        with self._lock:
+            return self._fps_override if self._fps_override is not None \
+                else self._fps_cap
+
+    def set_fps_override(self, cap: float | None) -> None:
+        """Set/clear the guard's FPS cap override (None = configured cap)."""
+        if cap is not None and cap <= 0:
+            raise ValueError("fps override must be positive or None")
+        with self._lock:
+            self._fps_override = cap
+
     def panic_stop(self) -> dict:
         """PanicStop path: identical stop semantics, called first by
         the daemon's /v1/panic before anything else happens."""
@@ -179,9 +198,11 @@ class LaneA:
             self._ring.push(frame)
 
     def _inference_loop(self) -> None:
-        interval = 1.0 / self._fps_cap
         last_seq = -1
         while not self._stop.is_set():
+            # The effective cap is read per iteration so a guard
+            # override takes effect without restarting the lane.
+            interval = 1.0 / self.effective_fps_cap
             started = time.monotonic()
             frame = self._ring.take_latest(after_seq=last_seq)
             if frame is not None:
@@ -246,7 +267,7 @@ class LaneA:
                 "engine": self._detector.engine_name if self._detector.available() else None,
                 "capture_engine": self._capture.engine_name if self._capture.available() else None,
                 "reason": self._error or self.unavailable_reason,
-                "fps_cap": self._fps_cap,
+                "fps_cap": self.effective_fps_cap,
                 "frames_captured": self._ring.frames_in,
                 "frames_dropped": self._ring.frames_dropped,
                 "inference_count": self._inference_count,

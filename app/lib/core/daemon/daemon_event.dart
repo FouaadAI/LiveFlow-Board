@@ -105,6 +105,15 @@ class DaemonEvent {
   final DateTime ts;
   final Map<String, dynamic> payload;
 
+  /// A completed Lane C scan (Phase 4): [payload] is the scan
+  /// object of contracts/screen_scan.schema.json — parse it with
+  /// `ScreenScan.fromJson(event.payload)` (daemon_client.dart).
+  bool get isScreenScan => type == 'screen.scan' && domain == DaemonDomain.vision;
+
+  /// A daemon lifecycle/status announcement on the system domain.
+  bool get isDaemonStatus =>
+      type == 'daemon.status' && domain == DaemonDomain.system;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'type': type,
         'domain': domain.wireName,

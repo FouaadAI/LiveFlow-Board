@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "liveflow-daemon"
-version = "0.3.0"
-description = "LiveFlow desktop daemon: loopback-only local vision/tool daemon for the LiveFlow Windows desktop shell (Phase 1: lifecycle + auth; Phase 2: Lane A camera + Lane B screen/ROI behind lazy vision adapters; Phase 3: tool registry + policy gate with 60 s confirmations and audit log)."
+version = "0.4.0"
+description = "LiveFlow desktop daemon: loopback-only local vision/tool daemon for the LiveFlow Windows desktop shell (Phase 1: lifecycle + auth; Phase 2: Lane A camera + Lane B screen/ROI behind lazy vision adapters; Phase 3: tool registry + policy gate with 60 s confirmations and audit log; Phase 4: Lane C full-screen scanner with FTS5 index, resource guard with degradation levels, soak tool)."
 requires-python = ">=3.11"
 license = { text = "Proprietary - LiveFlow project" }
 # The daemon CORE stays dependency-free (stdlib only): it starts,

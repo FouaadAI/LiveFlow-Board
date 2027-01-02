@@ -17,6 +17,12 @@
 /// `side_effect_confirm` invocation returns a [ToolResult] with
 /// status `confirmation_required` and runs NOTHING until the app
 /// sends the user's decision via [DaemonClient.decideConfirmation].
+///
+/// Phase 4 surface: Lane C (background screen scanner) start/stop,
+/// manual scans (`/v1/screen/scan`), the scan index search
+/// (`/v1/screen/index/search`) and the resource-guard snapshot in
+/// the status response. Both `lanes.lane_c` and `resources` are
+/// optional on the wire so a pre-Phase-4 daemon still parses.
 library;
 
 import 'dart:async';
@@ -177,18 +183,130 @@ class LaneBState {
   final int cacheMisses;
 }
 
+/// Lane C (background screen scanner) state — mirrors
+/// contracts/lane_c_state.schema.json (Phase 4).
+class LaneCState {
+  const LaneCState({
+    required this.available,
+    required this.state,
+    required this.captureEngine,
+    required this.ocrEngine,
+    required this.reason,
+    required this.scansCompleted,
+    required this.quietTicks,
+    required this.tilesScanned,
+    required this.findingsTotal,
+    required this.indexEntries,
+    required this.indexBytes,
+    required this.lastScanAt,
+    required this.lastFrameHash,
+    required this.pausedByGuard,
+  });
+
+  factory LaneCState.fromJson(Map<String, dynamic> json) {
+    int ints(String key) => (json[key] as num?)?.toInt() ?? 0;
+    String? optString(String key) =>
+        json[key] == null ? null : '${json[key]}';
+    return LaneCState(
+      available: json['available'] as bool? ?? false,
+      state: '${json['state'] ?? 'unavailable'}',
+      captureEngine: optString('capture_engine'),
+      ocrEngine: optString('ocr_engine'),
+      reason: optString('reason'),
+      scansCompleted: ints('scans_completed'),
+      quietTicks: ints('quiet_ticks'),
+      tilesScanned: ints('tiles_scanned'),
+      findingsTotal: ints('findings_total'),
+      indexEntries: ints('index_entries'),
+      indexBytes: ints('index_bytes'),
+      lastScanAt: optString('last_scan_at'),
+      lastFrameHash: optString('last_frame_hash'),
+      pausedByGuard: json['paused_by_guard'] as bool? ?? false,
+    );
+  }
+
+  final bool available;
+
+  /// off | scanning | paused | unavailable | error
+  final String state;
+  final String? captureEngine;
+  final String? ocrEngine;
+
+  /// Why the lane is unavailable / in error; null when all is well.
+  final String? reason;
+  final int scansCompleted;
+  final int quietTicks;
+  final int tilesScanned;
+  final int findingsTotal;
+  final int indexEntries;
+  final int indexBytes;
+
+  /// ISO timestamp of the last completed scan; null before the first.
+  final String? lastScanAt;
+  final String? lastFrameHash;
+
+  /// True while the resource guard (level >= 1) holds the loop.
+  final bool pausedByGuard;
+}
+
+/// Resource-guard snapshot from the status response (Phase 4) —
+/// mirrors the `resources` object in
+/// contracts/status_response.schema.json. A percent is null when
+/// the sampler cannot measure it on this platform; unknown is
+/// reported, never estimated.
+class ResourceInfo {
+  const ResourceInfo({
+    required this.cpuPercent,
+    required this.ramPercent,
+    required this.gpuPercent,
+    required this.level,
+    required this.levelSince,
+    required this.sampler,
+  });
+
+  factory ResourceInfo.fromJson(Map<String, dynamic> json) {
+    double? optDouble(String key) => (json[key] as num?)?.toDouble();
+    return ResourceInfo(
+      cpuPercent: optDouble('cpu_percent'),
+      ramPercent: optDouble('ram_percent'),
+      gpuPercent: optDouble('gpu_percent'),
+      level: (json['level'] as num?)?.toInt() ?? 0,
+      levelSince:
+          json['level_since'] == null ? null : '${json['level_since']}',
+      sampler: '${json['sampler'] ?? ''}',
+    );
+  }
+
+  final double? cpuPercent;
+  final double? ramPercent;
+  final double? gpuPercent;
+
+  /// Degradation level 0–3; mirrors DaemonStatusInfo.degradationLevel.
+  final int level;
+
+  /// ISO timestamp since which [level] has been in effect.
+  final String? levelSince;
+  final String sampler;
+}
+
 class DaemonLaneStates {
-  const DaemonLaneStates({required this.laneA, required this.laneB});
+  const DaemonLaneStates({required this.laneA, required this.laneB, this.laneC});
 
   factory DaemonLaneStates.fromJson(Map<String, dynamic> json) {
+    final laneC = json['lane_c'];
     return DaemonLaneStates(
       laneA: LaneAState.fromJson(json['lane_a'] as Map<String, dynamic>),
       laneB: LaneBState.fromJson(json['lane_b'] as Map<String, dynamic>),
+      // lane_c is absent when a pre-Phase-4 daemon answers.
+      laneC: laneC is Map<String, dynamic> ? LaneCState.fromJson(laneC) : null,
     );
   }
 
   final LaneAState laneA;
   final LaneBState laneB;
+
+  /// Lane C detail (Phase 4); null when an older daemon answers.
+  final LaneCState? laneC;
 }
 
 /// One Lane B request (contracts/screen_query_request.schema.json).
@@ -294,6 +412,114 @@ class ScreenQueryResult {
   final List<String> notes;
 }
 
+/// One classified tile finding of a Lane C scan. [kind] comes from
+/// keyword heuristics over the OCR text — a heuristic label, not
+/// UI understanding (the contract says so, and the panel repeats it).
+class ScreenFinding {
+  const ScreenFinding({
+    required this.col,
+    required this.row,
+    required this.kind,
+    required this.textExcerpt,
+    required this.confidence,
+  });
+
+  factory ScreenFinding.fromJson(Map<String, dynamic> json) {
+    final tile = json['tile'] as Map<String, dynamic>? ?? const {};
+    return ScreenFinding(
+      col: (tile['col'] as num?)?.toInt() ?? 0,
+      row: (tile['row'] as num?)?.toInt() ?? 0,
+      kind: '${json['kind'] ?? 'unknown'}',
+      textExcerpt: '${json['text_excerpt'] ?? ''}',
+      confidence: (json['confidence'] as num?)?.toDouble(),
+    );
+  }
+
+  final int col;
+  final int row;
+
+  /// text | dialog | error | input | unknown
+  final String kind;
+  final String textExcerpt;
+
+  /// OCR confidence when the engine reported one; null otherwise.
+  final double? confidence;
+}
+
+/// One completed Lane C full-screen scan — mirrors
+/// contracts/screen_scan.schema.json. This is the payload of the
+/// `screen.scan` event (domain vision) and the `scan` member of
+/// the POST /v1/screen/scan response.
+class ScreenScan {
+  const ScreenScan({
+    required this.scanId,
+    required this.frameHash,
+    required this.tilesChanged,
+    required this.tilesTotal,
+    required this.findings,
+    required this.fullTextRef,
+  });
+
+  factory ScreenScan.fromJson(Map<String, dynamic> json) {
+    return ScreenScan(
+      scanId: (json['scan_id'] as num?)?.toInt() ?? 0,
+      frameHash: '${json['frame_hash'] ?? ''}',
+      tilesChanged: (json['tiles_changed'] as num?)?.toInt() ?? 0,
+      tilesTotal: (json['tiles_total'] as num?)?.toInt() ?? 0,
+      findings: (json['findings'] as List<dynamic>? ?? const [])
+          .map((f) => ScreenFinding.fromJson(f as Map<String, dynamic>))
+          .toList(),
+      fullTextRef: (json['full_text_ref'] as num?)?.toInt(),
+    );
+  }
+
+  final int scanId;
+  final String frameHash;
+  final int tilesChanged;
+  final int tilesTotal;
+  final List<ScreenFinding> findings;
+
+  /// The scan_id under which the full per-tile text lives in the
+  /// daemon index; null when nothing was indexed.
+  final int? fullTextRef;
+}
+
+/// One hit of the Lane C index search — mirrors one `results`
+/// entry in contracts/screen_search_response.schema.json.
+class ScreenSearchResult {
+  const ScreenSearchResult({
+    required this.scanId,
+    required this.ts,
+    required this.col,
+    required this.row,
+    required this.kind,
+    required this.textExcerpt,
+  });
+
+  factory ScreenSearchResult.fromJson(Map<String, dynamic> json) {
+    final tile = json['tile'] as Map<String, dynamic>? ?? const {};
+    return ScreenSearchResult(
+      scanId: (json['scan_id'] as num?)?.toInt() ?? 0,
+      ts: '${json['ts'] ?? ''}',
+      col: (tile['col'] as num?)?.toInt() ?? 0,
+      row: (tile['row'] as num?)?.toInt() ?? 0,
+      kind: '${json['kind'] ?? 'unknown'}',
+      textExcerpt: '${json['text_excerpt'] ?? ''}',
+    );
+  }
+
+  final int scanId;
+
+  /// ISO timestamp of the scan this hit belongs to.
+  final String ts;
+  final int col;
+  final int row;
+
+  /// text | dialog | error | input | unknown
+  final String kind;
+  final String textExcerpt;
+}
+
 class DaemonStatusInfo {
   const DaemonStatusInfo({
     required this.version,
@@ -306,6 +532,7 @@ class DaemonStatusInfo {
     required this.tools,
     required this.requestId,
     this.laneStates,
+    this.resources,
   });
 
   final String version;
@@ -325,6 +552,10 @@ class DaemonStatusInfo {
 
   /// Per-lane detail (Phase 2); null when a Phase 1 daemon answers.
   final DaemonLaneStates? laneStates;
+
+  /// Resource-guard snapshot (Phase 4); null when a pre-Phase-4
+  /// daemon answers (the schema keeps it optional for that reason).
+  final ResourceInfo? resources;
 }
 
 /// One registry entry as the daemon reports it (GET /v1/tools):
@@ -511,6 +742,23 @@ abstract class DaemonClient {
   /// Lane B: one screen/ROI analysis (OCR-first, hash-cached).
   Future<ScreenQueryResult> screenQuery(ScreenQueryRequest request);
 
+  /// Lane C: start the background scan loop (frame-diff gate +
+  /// OCR on changed tiles). Throws a [DaemonException] with
+  /// [DaemonException.isLaneUnavailable] when no capture/OCR
+  /// adapter is available on this machine.
+  Future<LaneCState> startLaneC();
+
+  /// Lane C stop; idempotent on the daemon side.
+  Future<LaneCState> stopLaneC();
+
+  /// Lane C: one manual full-screen scan right now (works while
+  /// the background loop is off, too).
+  Future<ScreenScan> triggerScreenScan();
+
+  /// Search the Lane C scan index (newest first).
+  Future<List<ScreenSearchResult>> searchScreenIndex(String query,
+      {int limit = 20});
+
   /// Lane-level PanicStop: both lanes stop immediately; the daemon
   /// process itself keeps running (the supervisor's full stop is a
   /// separate, stronger step).
@@ -552,8 +800,12 @@ class HttpDaemonClient implements DaemonClient {
     String path, {
     Duration? timeoutOverride,
     Map<String, dynamic>? jsonBody,
+    Map<String, String>? queryParameters,
   }) async {
-    final uri = baseUri.resolve(path);
+    var uri = baseUri.resolve(path);
+    if (queryParameters != null && queryParameters.isNotEmpty) {
+      uri = uri.replace(queryParameters: queryParameters);
+    }
     final headers = <String, String>{
       'Authorization': 'Bearer $_token',
       'X-Request-Id': _nextRequestId(),
@@ -628,6 +880,7 @@ class HttpDaemonClient implements DaemonClient {
     List<String> strings(Object? raw) =>
         (raw as List<dynamic>? ?? const []).map((e) => '$e').toList();
     final lanesRaw = body['lanes'];
+    final resourcesRaw = body['resources'];
     return DaemonStatusInfo(
       version: '${daemon['version']}',
       pid: (daemon['pid'] as num).toInt(),
@@ -640,6 +893,9 @@ class HttpDaemonClient implements DaemonClient {
       requestId: '${body['request_id']}',
       laneStates: lanesRaw is Map<String, dynamic> && lanesRaw.isNotEmpty
           ? DaemonLaneStates.fromJson(lanesRaw)
+          : null,
+      resources: resourcesRaw is Map<String, dynamic>
+          ? ResourceInfo.fromJson(resourcesRaw)
           : null,
     );
   }
@@ -672,6 +928,43 @@ class HttpDaemonClient implements DaemonClient {
       timeoutOverride: const Duration(seconds: 35),
     );
     return ScreenQueryResult.fromJson(body);
+  }
+
+  @override
+  Future<LaneCState> startLaneC() async {
+    final body = await _request('POST', '/v1/lanes/c/start');
+    return LaneCState.fromJson(body['lane_c'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<LaneCState> stopLaneC() async {
+    final body = await _request('POST', '/v1/lanes/c/stop');
+    return LaneCState.fromJson(body['lane_c'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<ScreenScan> triggerScreenScan() async {
+    final body = await _request(
+      'POST',
+      '/v1/screen/scan',
+      // A full-screen OCR scan may legitimately take seconds; the
+      // daemon itself caps its answer at 30 s (same bound as Lane B).
+      timeoutOverride: const Duration(seconds: 35),
+    );
+    return ScreenScan.fromJson(body['scan'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<List<ScreenSearchResult>> searchScreenIndex(String query,
+      {int limit = 20}) async {
+    final body = await _request(
+      'GET',
+      '/v1/screen/index/search',
+      queryParameters: {'q': query, 'limit': '$limit'},
+    );
+    return (body['results'] as List<dynamic>? ?? const [])
+        .map((r) => ScreenSearchResult.fromJson(r as Map<String, dynamic>))
+        .toList();
   }
 
   @override

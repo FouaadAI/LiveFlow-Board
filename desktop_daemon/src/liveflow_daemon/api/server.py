@@ -8,7 +8,12 @@ Routes (all under /v1, all require `Authorization: Bearer <token>`):
   POST /v1/panic           PanicStop: stop both lanes immediately
   POST /v1/lanes/a/start   start Lane A (camera; default is OFF, D4)
   POST /v1/lanes/a/stop    stop Lane A (idempotent)
+  POST /v1/lanes/c/start   start Lane C background scanning (default OFF)
+  POST /v1/lanes/c/stop    stop Lane C background scanning
   POST /v1/screen/query    Lane B screen/ROI analysis (JSON body)
+  POST /v1/screen/scan     Lane C manual full-screen snapshot
+  GET  /v1/screen/index/search?q=...&limit=...
+                           Lane C FTS5 index search (newest first)
   GET  /v1/tools           tool registry (entries + availability)
   POST /v1/tools/{name}/invoke
                            run a tool through the policy gate; a
@@ -39,6 +44,7 @@ import json
 import queue
 import sys
 import threading
+import urllib.parse
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -169,8 +175,16 @@ class _Handler(BaseHTTPRequestHandler):
             self._handle_lane_a_start(request_id)
         elif route == ("POST", f"{API_PREFIX}/lanes/a/stop"):
             self._handle_lane_a_stop(request_id)
+        elif route == ("POST", f"{API_PREFIX}/lanes/c/start"):
+            self._handle_lane_c_start(request_id)
+        elif route == ("POST", f"{API_PREFIX}/lanes/c/stop"):
+            self._handle_lane_c_stop(request_id)
         elif route == ("POST", f"{API_PREFIX}/screen/query"):
             self._handle_screen_query(request_id)
+        elif route == ("POST", f"{API_PREFIX}/screen/scan"):
+            self._handle_screen_scan(request_id)
+        elif route == ("GET", f"{API_PREFIX}/screen/index/search"):
+            self._handle_screen_search(request_id)
         elif route == ("GET", f"{API_PREFIX}/tools"):
             self._handle_tools_list(request_id)
         elif route == ("GET", f"{API_PREFIX}/tools/audit"):
@@ -221,9 +235,14 @@ class _Handler(BaseHTTPRequestHandler):
                 "started_at": state.started_at,
                 "uptime_s": round(state.uptime_s, 3),
             },
-            # Resource-guard degradation levels 0-3 arrive with the
-            # guard in Phase 4; the lanes report their own state below.
-            "degradation_level": 0,
+            # Phase 4: the degradation level IS the resource guard's
+            # level, and the resources block is its snapshot. Without
+            # a manager the honest fallback is level 0 / sampler none.
+            "degradation_level": lanes.degradation_level if lanes is not None else 0,
+            "resources": lanes.resources_payload() if lanes is not None else {
+                "cpu_percent": None, "ram_percent": None, "gpu_percent": None,
+                "level": 0, "level_since": None, "sampler": "none",
+            },
             "domains": list(DOMAINS),
             # Honest capability surface: a lane is listed only when
             # its adapters are actually available on this machine;
@@ -277,6 +296,94 @@ class _Handler(BaseHTTPRequestHandler):
             return
         status = lanes.lane_a.stop()
         self._send_json(200, {"status": "ok", "lane_a": status}, request_id)
+
+    # -- Lane C (Phase 4) ----------------------------------------------------
+
+    def _lane_c_or_503(self, request_id: str):
+        """The configured Lane C, or a 503 already sent (returns None)."""
+        lanes = self.server.lanes
+        if lanes is None or lanes.lane_c is None:
+            self._send_json(503, _error("lane_unavailable", "no lanes configured"),
+                            request_id)
+            return None
+        lane_c = lanes.lane_c
+        if not lane_c.available:
+            self._send_json(
+                503,
+                _error("lane_unavailable",
+                       lane_c.unavailable_reason or "lane C unavailable"),
+                request_id,
+            )
+            return None
+        return lane_c
+
+    def _handle_lane_c_start(self, request_id: str) -> None:
+        lane_c = self._lane_c_or_503(request_id)
+        if lane_c is None:
+            return
+        try:
+            status = lane_c.start()
+        except LaneUnavailableError as error:
+            self._send_json(503, _error("lane_unavailable", str(error)), request_id)
+            return
+        self._send_json(200, {"status": "ok", "lane_c": status}, request_id)
+
+    def _handle_lane_c_stop(self, request_id: str) -> None:
+        lane_c = self._lane_c_or_503(request_id)
+        if lane_c is None:
+            return
+        status = lane_c.stop()
+        self._send_json(200, {"status": "ok", "lane_c": status}, request_id)
+
+    def _handle_screen_scan(self, request_id: str) -> None:
+        lane_c = self._lane_c_or_503(request_id)
+        if lane_c is None:
+            return
+        try:
+            scan = lane_c.scan_now(timeout_s=SCREEN_QUERY_TIMEOUT_S)
+        except LaneUnavailableError as error:
+            self._send_json(503, _error("lane_unavailable", str(error)), request_id)
+            return
+        except TimeoutError:
+            self._send_json(
+                503,
+                _error("scan_timeout",
+                       "a scan was already running and did not finish "
+                       "within the request timeout"),
+                request_id,
+            )
+            return
+        self._send_json(200, {"status": "ok", "scan": scan}, request_id)
+
+    def _handle_screen_search(self, request_id: str) -> None:
+        lanes = self.server.lanes
+        if lanes is None or lanes.lane_c is None:
+            self._send_json(503, _error("lane_unavailable", "no lanes configured"),
+                            request_id)
+            return
+        params = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        query = (params.get("q") or [""])[0]
+        if not query.strip():
+            self._send_json(400, _error("bad_request", "query parameter q is required"),
+                            request_id)
+            return
+        raw_limit = (params.get("limit") or ["20"])[0]
+        try:
+            limit = int(raw_limit)
+        except ValueError:
+            self._send_json(400, _error("bad_request", "limit must be an integer"),
+                            request_id)
+            return
+        limit = max(1, min(limit, 100))
+        # The index stays searchable even when capture/OCR are gone:
+        # it is stored text, not a live adapter.
+        results = lanes.lane_c.search_index(query, limit)
+        self._send_json(
+            200,
+            {"status": "ok", "query": query, "total": len(results),
+             "results": results},
+            request_id,
+        )
 
     def _handle_screen_query(self, request_id: str) -> None:
         lanes = self.server.lanes

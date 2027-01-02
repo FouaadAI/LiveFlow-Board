@@ -18,6 +18,7 @@ import '../../core/services/app_services.dart';
 import '../../core/services/user_backup.dart';
 import '../common/coverage_badges.dart';
 import '../common/widgets.dart';
+import '../desktop/scanner_panel.dart';
 import '../desktop/tools_panel.dart';
 import '../desktop/vision_panel.dart';
 
@@ -370,6 +371,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // 2027-01-02 — the desktop design is its own language,
           // not a port of the mobile look).
           ToolsPanel(supervisor: services.daemonSupervisor!),
+          const SizedBox(height: 12),
+          // Phase 4: Lane C background screen scanner + resource
+          // guard, same Aurora Glass desktop design.
+          ScannerPanel(supervisor: services.daemonSupervisor!),
           const SizedBox(height: 12),
         ],
         SectionCard(

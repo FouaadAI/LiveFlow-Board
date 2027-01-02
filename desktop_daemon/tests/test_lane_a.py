@@ -40,7 +40,8 @@ def test_lane_a_default_off_and_indicator(fake_daemon):
     assert lane_a["available"] is True
     assert lane_a["state"] == "off"
     assert lane_a["camera_on"] is False  # D4: default OFF
-    assert body["capabilities"]["lanes"] == ["lane_a", "lane_b"]
+    # Phase 4: Lane C joins the available lanes on the fake adapters.
+    assert body["capabilities"]["lanes"] == ["lane_a", "lane_b", "lane_c"]
 
 
 def test_lane_a_start_stop_cycle(fake_daemon):

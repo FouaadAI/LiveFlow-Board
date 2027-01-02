@@ -517,4 +517,236 @@ void main() {
       await server.close(force: true);
     });
   });
+
+  group('Phase 4 lane C', () {
+    HttpDaemonClient clientWith(MockClientHandler handler) {
+      return HttpDaemonClient(
+        baseUri: Uri.parse('http://127.0.0.1:45678'),
+        token: 'token-abc',
+        httpClient: MockClient(handler),
+      );
+    }
+
+    Map<String, dynamic> laneCJson({required bool scanning}) => {
+          'available': true,
+          'state': scanning ? 'scanning' : 'off',
+          'capture_engine': 'mss',
+          'ocr_engine': 'rapidocr-onnx',
+          'reason': null,
+          'scans_completed': 3,
+          'quiet_ticks': 5,
+          'tiles_scanned': 36,
+          'findings_total': 7,
+          'index_entries': 11,
+          'index_bytes': 2048,
+          'last_scan_at': '2027-01-02T10:00:00.000Z',
+          'last_frame_hash': '0123456789abcdef',
+          'paused_by_guard': false,
+        };
+
+    Map<String, dynamic> laneAJson() => {
+          'available': true,
+          'state': 'off',
+          'camera_on': false,
+          'engine': 'openvino',
+          'capture_engine': 'opencv',
+          'reason': null,
+          'fps_cap': 10,
+          'frames_captured': 0,
+          'frames_dropped': 0,
+          'inference_count': 0,
+          'events_emitted': 0,
+          'active_tracks': 0,
+          'metadata_history_enabled': false,
+        };
+
+    Map<String, dynamic> laneBJson() => {
+          'available': true,
+          'state': 'ready',
+          'engine': 'rapidocr-onnx',
+          'reason': null,
+          'vlm': 'disabled',
+          'queries': 0,
+          'busy_answers': 0,
+          'cache_entries': 0,
+          'cache_hits': 0,
+          'cache_misses': 0,
+        };
+
+    Map<String, dynamic> statusBody({required bool phase4}) => {
+          'status': 'ok',
+          'request_id': 'srv-c1',
+          'daemon': {
+            'version': '0.4.0',
+            'pid': 4321,
+            'started_at': '2027-01-02T09:00:00.000Z',
+            'uptime_s': 60.0,
+          },
+          'degradation_level': phase4 ? 1 : 0,
+          'domains': ['vision', 'system'],
+          'capabilities': {
+            'lanes': ['lane_a', 'lane_b', 'lane_c'],
+            'tools': <String>[],
+          },
+          'lanes': {
+            'lane_a': laneAJson(),
+            'lane_b': laneBJson(),
+            if (phase4) 'lane_c': laneCJson(scanning: true),
+          },
+          if (phase4)
+            'resources': {
+              'cpu_percent': 42.5,
+              'ram_percent': 61.0,
+              'gpu_percent': null,
+              'level': 1,
+              'level_since': '2027-01-02T10:00:00.000Z',
+              'sampler': 'psutil',
+            },
+        };
+
+    test('status parses lane_c and resources', () async {
+      final client = clientWith((request) async {
+        return http.Response(jsonEncode(statusBody(phase4: true)), 200);
+      });
+      final status = await client.status();
+      final laneC = status.laneStates?.laneC;
+      expect(laneC, isNotNull);
+      expect(laneC!.state, 'scanning');
+      expect(laneC.captureEngine, 'mss');
+      expect(laneC.ocrEngine, 'rapidocr-onnx');
+      expect(laneC.scansCompleted, 3);
+      expect(laneC.indexEntries, 11);
+      expect(laneC.indexBytes, 2048);
+      expect(laneC.lastFrameHash, '0123456789abcdef');
+      expect(laneC.pausedByGuard, isFalse);
+      final resources = status.resources;
+      expect(resources, isNotNull);
+      expect(resources!.cpuPercent, 42.5);
+      expect(resources.ramPercent, 61.0);
+      expect(resources.gpuPercent, isNull);
+      expect(resources.level, 1);
+      expect(resources.levelSince, '2027-01-02T10:00:00.000Z');
+      expect(resources.sampler, 'psutil');
+      client.close();
+    });
+
+    test('status without lane_c/resources parses them as null', () async {
+      final client = clientWith((request) async {
+        return http.Response(jsonEncode(statusBody(phase4: false)), 200);
+      });
+      final status = await client.status();
+      expect(status.laneStates, isNotNull);
+      expect(status.laneStates!.laneC, isNull);
+      expect(status.resources, isNull);
+      client.close();
+    });
+
+    test('startLaneC/stopLaneC post and parse the lane_c state', () async {
+      final paths = <String>[];
+      final client = clientWith((request) async {
+        paths.add('${request.method} ${request.url.path}');
+        final scanning = request.url.path.endsWith('/start');
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'request_id': 'srv-c2',
+            'lane_c': laneCJson(scanning: scanning),
+          }),
+          200,
+        );
+      });
+      final started = await client.startLaneC();
+      expect(started.state, 'scanning');
+      final stopped = await client.stopLaneC();
+      expect(stopped.state, 'off');
+      expect(paths, ['POST /v1/lanes/c/start', 'POST /v1/lanes/c/stop']);
+      client.close();
+    });
+
+    test('triggerScreenScan posts and parses the scan object', () async {
+      late http.Request captured;
+      final client = clientWith((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'request_id': 'srv-c3',
+            'scan': {
+              'scan_id': 7,
+              'frame_hash': '0123456789abcdef',
+              'tiles_changed': 2,
+              'tiles_total': 12,
+              'findings': [
+                {
+                  'tile': {'col': 1, 'row': 2},
+                  'kind': 'error',
+                  'text_excerpt': 'Fehler beim Speichern',
+                  'confidence': 0.91,
+                },
+                {
+                  'tile': {'col': 0, 'row': 0},
+                  'kind': 'text',
+                  'text_excerpt': 'Hallo',
+                },
+              ],
+              'full_text_ref': 7,
+            },
+          }),
+          200,
+        );
+      });
+      final scan = await client.triggerScreenScan();
+      expect(captured.method, 'POST');
+      expect(captured.url.path, '/v1/screen/scan');
+      expect(scan.scanId, 7);
+      expect(scan.tilesChanged, 2);
+      expect(scan.tilesTotal, 12);
+      expect(scan.fullTextRef, 7);
+      expect(scan.findings, hasLength(2));
+      expect(scan.findings.first.col, 1);
+      expect(scan.findings.first.row, 2);
+      expect(scan.findings.first.kind, 'error');
+      expect(scan.findings.first.confidence, 0.91);
+      expect(scan.findings.last.confidence, isNull);
+      client.close();
+    });
+
+    test('searchScreenIndex sends query parameters and parses results',
+        () async {
+      late http.Request captured;
+      final client = clientWith((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'request_id': 'srv-c4',
+            'query': 'fehler',
+            'total': 1,
+            'results': [
+              {
+                'scan_id': 7,
+                'ts': '2027-01-02T10:00:00.000Z',
+                'tile': {'col': 1, 'row': 2},
+                'kind': 'error',
+                'text_excerpt': 'Fehler beim Speichern',
+              },
+            ],
+          }),
+          200,
+        );
+      });
+      final results = await client.searchScreenIndex('fehler', limit: 5);
+      expect(captured.method, 'GET');
+      expect(captured.url.path, '/v1/screen/index/search');
+      expect(captured.url.queryParameters, {'q': 'fehler', 'limit': '5'});
+      expect(results, hasLength(1));
+      expect(results.single.scanId, 7);
+      expect(results.single.ts, '2027-01-02T10:00:00.000Z');
+      expect(results.single.col, 1);
+      expect(results.single.row, 2);
+      expect(results.single.kind, 'error');
+      expect(results.single.textExcerpt, 'Fehler beim Speichern');
+      client.close();
+    });
+  });
 }

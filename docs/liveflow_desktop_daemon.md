@@ -194,6 +194,63 @@ RAM (`--fake` prüft nur die Harness-Mechanik deterministisch).
 Die echten Zahlen sind Laptop-Schritte; ohne Vision-Extra meldet
 das Skript die Lanes ehrlich als nicht verfügbar.
 
+### Phase 4 (Lane C: Bildschirm-Scanner + Ressourcen-Wächter)
+
+| Route | Zweck | Schema |
+|---|---|---|
+| `POST /v1/lanes/c/start` | Lane-C-Hintergrund-Schleife starten (Scanner ist **Default aus**; der manuelle Snapshot unten braucht die Schleife nicht); `503 lane_unavailable` mit ehrlichem Grund, wenn Capture/OCR fehlen | `contracts/lane_c_state.schema.json` |
+| `POST /v1/lanes/c/stop` | Lane-C-Schleife stoppen (idempotent) | `contracts/lane_c_state.schema.json` |
+| `POST /v1/screen/scan` | Manueller Vollbild-Scan (Snapshot): läuft auch ohne gestartete Schleife; `503 lane_unavailable` / `503 scan_timeout` | `contracts/screen_scan_response.schema.json` |
+| `GET /v1/screen/index/search?q=…&limit=N` | Volltextsuche im Lane-C-Index (FTS5, neueste Treffer zuerst; `q` Pflicht → sonst `400`; `limit` Default 20, Max 100) | `contracts/screen_search_response.schema.json` |
+
+`GET /v1/status` trägt ab Phase 4 zusätzlich `lanes.lane_c`
+(`lane_c_state`) und das optionale Feld `resources`
+(`{cpu_percent, ram_percent, gpu_percent, level, level_since,
+sampler}`); `degradation_level` ist jetzt die echte Stufe des
+Ressourcen-Wächters statt des Platzhalters 0.
+
+**Lane C** (Plan §6.3): Diff-Gate alle 0,5 s — ein
+320-px-Graustufen-Thumbnail wird per dHash (64 Bit) und
+Pixel-Diff-Anteil mit dem letzten **gescannten** Frame verglichen;
+Scan nur bei Hamming-Distanz ≥ 6 **oder** > 2 % geänderter Pixel.
+Ein ruhender Desktop erzeugt **null** Scans (Zähler `quiet_ticks`
+im Status). Der Scan zerlegt das Vollbild in 512×512-Tiles
+(Überlappung 32 px; 1920×1080 = 12 Tiles), OCR-verarbeitet aber
+nur Tiles, die sich gegen den Vorgänger-Scan geändert haben
+(Tempo-Deckel: max. 2 Tiles pro 250 ms; unveränderte Tiles
+übernehmen ihren Index-Eintrag). Zwischen den Tiles gewinnt
+Lane B jederzeit (Pause-Check). Findings sind ausgewiesene
+**Schlüsselwort-Heuristiken** über dem OCR-Text
+(`error` > `dialog` > `input` > `text`) — kein
+Oberflächen-Verständnis. Jeder Scan schreibt seine Tile-Texte in
+den daemon-eigenen SQLite-Index (`lane_c_index.sqlite3`, FTS5,
+WAL) und publiziert ein `screen.scan`-Event (Domain `vision`).
+Der Index rotiert bei 1 GB (älteste Scans werden gelöscht);
+gespeichert werden ausschließlich OCR-Texte und Metadaten —
+**keine Bilddaten** (gleiche Privacy-Konstruktionsregel wie
+Lane A). `POST /v1/panic` stoppt auch Lane C.
+
+**Ressourcen-Wächter** (Plan §6.5): Ein Sampler misst alle 2 s
+(Env `LIVEFLOW_DAEMON_GUARD_INTERVAL_S`) CPU/RAM (POSIX:
+`/proc`; Windows: ctypes) — die iGPU ist aus dem Daemon heraus
+nicht messbar und wird ehrlich als `null` geführt, nie geschätzt.
+Stufen über ein ≥10-s-Fenster: **1** = CPU > 75 % oder RAM > 80 %
+→ Lane C pausiert; **2** = CPU > 90 % → zusätzlich Lane-A-FPS auf
+5 gedrosselt (Override, wird beim Abklingen automatisch
+aufgehoben); **3** = RAM > 92 % → Lane A wird gestoppt (bewusst
+**ohne** Auto-Neustart — die Kamera schaltet der Nutzer wieder
+ein). Deeskalation: eine Stufe pro erfülltem Leer-Fenster (kein
+Flattern). Jeder Stufenwechsel geht als `daemon.status`-Event
+(Domain `system`) an die App und wird dort angezeigt —
+Degradation ist nie still.
+
+**Soak-Test:** `desktop_daemon/tools/soak_test.py` fährt den
+echten Server auf Fake-Adaptern (Lane A + C laufend, Guard mit
+Skript-Sampler inkl. Hochlast-Phase), pollt Health/Status,
+wechselt Szenen und misst RSS-Verlauf, Zähler und Rest-Threads
+nach API-Shutdown; JSON-Report, Exit 0 nur bei RSS-Wachstum
+< 5 %, 0 Fehlern und keinem verwaisten Thread.
+
 ## 6. Event-Hülle (Domain-Tag)
 
 Alle Events (ab Phase 2 per WebSocket, app-seitig schon heute für die

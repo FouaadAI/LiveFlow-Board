@@ -208,6 +208,56 @@ class FakeClient implements DaemonClient {
           {required bool approve}) =>
       throw UnimplementedError('no tools in this fake');
 
+  // -- Phase 4 lane C surface (scripted) --------------------------------
+
+  bool laneCScanning = false;
+
+  LaneCState _laneC() => LaneCState(
+        available: true,
+        state: laneCScanning ? 'scanning' : 'off',
+        captureEngine: 'fake',
+        ocrEngine: 'fake-ocr',
+        reason: null,
+        scansCompleted: 0,
+        quietTicks: 0,
+        tilesScanned: 0,
+        findingsTotal: 0,
+        indexEntries: 0,
+        indexBytes: 0,
+        lastScanAt: null,
+        lastFrameHash: null,
+        pausedByGuard: false,
+      );
+
+  @override
+  Future<LaneCState> startLaneC() async {
+    laneCalls.add('lane_c_start');
+    laneCScanning = true;
+    return _laneC();
+  }
+
+  @override
+  Future<LaneCState> stopLaneC() async {
+    laneCalls.add('lane_c_stop');
+    laneCScanning = false;
+    return _laneC();
+  }
+
+  @override
+  Future<ScreenScan> triggerScreenScan() async => const ScreenScan(
+        scanId: 1,
+        frameHash: '0123456789abcdef',
+        tilesChanged: 0,
+        tilesTotal: 12,
+        findings: [],
+        fullTextRef: null,
+      );
+
+  @override
+  Future<List<ScreenSearchResult>> searchScreenIndex(String query,
+          {int limit = 20}) async =>
+      const [];
+
   @override
   Stream<DaemonEvent> events() => const Stream<DaemonEvent>.empty();
 
@@ -497,6 +547,23 @@ class _UnauthorizedProbeClient implements DaemonClient {
       throw const DaemonException('unauthorized', 'no', statusCode: 401);
 
   @override
+  Future<LaneCState> startLaneC() async =>
+      throw const DaemonException('unauthorized', 'no', statusCode: 401);
+
+  @override
+  Future<LaneCState> stopLaneC() async =>
+      throw const DaemonException('unauthorized', 'no', statusCode: 401);
+
+  @override
+  Future<ScreenScan> triggerScreenScan() async =>
+      throw const DaemonException('unauthorized', 'no', statusCode: 401);
+
+  @override
+  Future<List<ScreenSearchResult>> searchScreenIndex(String query,
+          {int limit = 20}) async =>
+      throw const DaemonException('unauthorized', 'no', statusCode: 401);
+
+  @override
   Future<void> panicStopLanes() async {}
 
   @override
@@ -544,6 +611,23 @@ class _UnreachableProbeClient implements DaemonClient {
 
   @override
   Future<ScreenQueryResult> screenQuery(ScreenQueryRequest request) async =>
+      throw const DaemonException('connection_failed', 'refused');
+
+  @override
+  Future<LaneCState> startLaneC() async =>
+      throw const DaemonException('connection_failed', 'refused');
+
+  @override
+  Future<LaneCState> stopLaneC() async =>
+      throw const DaemonException('connection_failed', 'refused');
+
+  @override
+  Future<ScreenScan> triggerScreenScan() async =>
+      throw const DaemonException('connection_failed', 'refused');
+
+  @override
+  Future<List<ScreenSearchResult>> searchScreenIndex(String query,
+          {int limit = 20}) async =>
       throw const DaemonException('connection_failed', 'refused');
 
   @override
